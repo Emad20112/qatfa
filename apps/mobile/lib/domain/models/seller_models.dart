@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// نموذج الوسائط الملتقطة والمضغوطة تلقائياً بصيغة WebP
 class CapturedMediaInfo {
   final String id;
@@ -7,6 +9,8 @@ class CapturedMediaInfo {
   final int widthPx;
   final int heightPx;
   final DateTime capturedAt;
+  final Uint8List? bytes;
+  final String? localPath;
 
   const CapturedMediaInfo({
     required this.id,
@@ -16,6 +20,8 @@ class CapturedMediaInfo {
     this.widthPx = 1080,
     this.heightPx = 810,
     required this.capturedAt,
+    this.bytes,
+    this.localPath,
   });
 
   double get compressionRatio =>

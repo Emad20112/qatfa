@@ -758,7 +758,7 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
                     ),
                     const SizedBox(height: AppSpacing.s2),
                     Text(
-                      'يتم الضغط فوراً إلى WebP أقل من 100KB لتوفير الباقة',
+                      'يتم الضغط فورياً إلى WebP بأقل من 200KB لحماية باقات الإنترنت',
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.8),
                         fontSize: 11,
@@ -785,11 +785,21 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
                       color: AppColors.primaryGreenDark,
                       borderRadius: AppSpacing.radius12,
                     ),
-                    child: const Icon(
-                      Icons.eco_rounded,
-                      color: Color(0xFF4ADE80),
-                      size: 32,
-                    ),
+                    child: media.bytes != null
+                        ? ClipRRect(
+                            borderRadius: AppSpacing.radius12,
+                            child: Image.memory(
+                              media.bytes!,
+                              width: 64,
+                              height: 64,
+                              fit: BoxFit.cover,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.eco_rounded,
+                            color: Color(0xFF4ADE80),
+                            size: 32,
+                          ),
                   ),
                   const SizedBox(width: AppSpacing.s12),
                   Expanded(
@@ -806,7 +816,7 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
                         ),
                         const SizedBox(height: AppSpacing.s2),
                         Text(
-                          '${media.widthPx}×${media.heightPx} • تم تقليص الحجم ${media.compressionRatio.toStringAsFixed(0)}% (${media.compressedWebpSizeKb}KB WebP)',
+                          '${media.widthPx}×${media.heightPx} • توفير ${media.compressionRatio.toStringAsFixed(0)}% من البيانات (${media.compressedWebpSizeKb}KB < 200KB)',
                           style: TextStyle(
                             fontSize: 11.5,
                             color: colors.textSecondary,

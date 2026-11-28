@@ -1,7 +1,12 @@
 import '../../domain/models/seller_models.dart';
+import 'camera_image_service.dart';
 
 /// خدمة الكاميرا، ضغط WebP الفوري، والقوائم المجهزة للمقاوتي
 class SellerLocalService {
+  final CameraImageCompressionService _cameraService;
+
+  SellerLocalService({CameraImageCompressionService? cameraService})
+      : _cameraService = cameraService ?? CameraImageCompressionService();
   SellerPresets _presets = const SellerPresets(
     availableTypes: [
       'عنسي',
@@ -95,8 +100,12 @@ class SellerLocalService {
     return List<SellerDropItem>.unmodifiable(_drops);
   }
 
-  /// التقاط صورة حية وضغطها تلقائياً إلى صيغة WebP (< 100KB، 1080px)
+  /// التقاط صورة حية وضغطها تلقائياً إلى صيغة WebP (< 200KB، 1080px)
   Future<CapturedMediaInfo> captureAndCompressWebP({String? hintLabel}) async {
+    final media = await _cameraService.captureAndCompress(hintLabel: hintLabel);
+    if (media != null) {
+      return media;
+    }
     final now = DateTime.now();
     final safeTag = (hintLabel ?? 'drop')
         .replaceAll(RegExp(r'\s+'), '_')
