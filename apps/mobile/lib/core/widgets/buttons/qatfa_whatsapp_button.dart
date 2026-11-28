@@ -13,6 +13,7 @@ class QatfaWhatsAppButton extends StatelessWidget {
   final double height;
   final double? width;
   final bool isCompact;
+  final VoidCallback? onPressed;
 
   const QatfaWhatsAppButton({
     super.key,
@@ -23,6 +24,7 @@ class QatfaWhatsAppButton extends StatelessWidget {
     this.height = 42.0,
     this.width,
     this.isCompact = false,
+    this.onPressed,
   });
 
   Future<void> _launchWhatsApp(BuildContext context) async {
@@ -66,7 +68,7 @@ class QatfaWhatsAppButton extends StatelessWidget {
       height: height,
       width: width,
       child: ElevatedButton(
-        onPressed: () => _launchWhatsApp(context),
+        onPressed: onPressed ?? () => _launchWhatsApp(context),
         style: ElevatedButton.styleFrom(
           backgroundColor: colors.whatsapp,
           foregroundColor: Colors.white,

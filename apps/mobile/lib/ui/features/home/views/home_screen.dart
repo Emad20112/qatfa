@@ -9,6 +9,8 @@ import '../../../../core/widgets/feedback/qatfa_shimmer_box.dart';
 import '../../../../core/widgets/feedback/qatfa_trust_badge_bar.dart';
 import '../../../../core/widgets/inputs/qatfa_search_field.dart';
 import '../../../../core/widgets/navigation/qatfa_app_bar_header.dart';
+import '../../../../core/widgets/navigation/qatfa_bottom_nav_bar.dart';
+import '../../../../core/widgets/navigation/qatfa_section_header.dart';
 import '../../../../data/models/qatfa_models.dart';
 import '../../../../data/repositories/qatfa_repositories_impl.dart';
 import '../../drop_detail/views/drop_detail_screen.dart';
@@ -38,6 +40,9 @@ class _HomeScreenState extends State<HomeScreen> {
   late final DropsFeedViewModel _viewModel;
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+
+  /// معرفات القطفات المفضلة محلياً
+  final Set<String> _favoriteIds = <String>{};
 
   @override
   void initState() {
@@ -163,10 +168,11 @@ class _HomeScreenState extends State<HomeScreen> {
           backgroundColor: colors.surfaceElevated,
           body: Column(
             children: [
-              // الترويسة التراثية العلوية
+              // الترويسة التراثية العلوية (شعار كبير في المنتصف)
               QatfaAppBarHeader(
                 locationText: state.selectedCity,
-                notificationCount: 2,
+                notificationCount: 3,
+                logoHeight: 66,
                 onLocationTap: _openCitySelector,
                 onNotificationTap: () {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -194,11 +200,11 @@ class _HomeScreenState extends State<HomeScreen> {
                             AppSpacing.s16,
                             AppSpacing.s12,
                             AppSpacing.s16,
-                            AppSpacing.s8,
+                            AppSpacing.s10,
                           ),
                           child: QatfaSearchField(
                             controller: _searchController,
-                            hintText: 'ابحث عن نوع القات (همداني، أرحبي، شامي...) أو المقاوتي...',
+                            hintText: 'ابحث عن نوع القات أو اسم المقاوتي...',
                             onChanged: _viewModel.updateSearchQuery,
                             onFilterTap: _openSmartBudgetSearch,
                           ),
@@ -233,14 +239,32 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
 
-                      // بانر العرض المميز البطل (Hero Drop Banner)
+                      // عنوان القسم الرئيسي مع الرابط النصي (قبل البانر طبقاً للصورة)
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(
                             AppSpacing.s16,
-                            AppSpacing.s12,
+                            AppSpacing.s14,
                             AppSpacing.s16,
-                            AppSpacing.s12,
+                            AppSpacing.s10,
+                          ),
+                          child: QatfaSectionHeader(
+                            title: 'قطفات اليوم المتجددة',
+                            subtitle:
+                                '${state.drops.length} عرض متوفر الآن في ${state.selectedCity}',
+                            icon: Icons.spa_rounded,
+                            onActionTap: () => _viewModel.updateQatType(
+                              QatfaClassificationConstants.allFilter,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // بانر العرض المميز البطل (Hero Drop Banner)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.s16,
                           ),
                           child: HeroDropBanner(
                             onActionTap: () {
@@ -255,54 +279,33 @@ class _HomeScreenState extends State<HomeScreen> {
                       // شريط ركائز الثقة
                       const SliverToBoxAdapter(
                         child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: AppSpacing.s16,
+                          padding: EdgeInsets.fromLTRB(
+                            AppSpacing.s16,
+                            AppSpacing.s12,
+                            AppSpacing.s16,
+                            0,
                           ),
                           child: QatfaTrustBadgeBar(),
                         ),
                       ),
 
-                      // عنوان القسم وشارة التحديث المباشر
+                      // عنوان قسم البطاقات
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(
                             AppSpacing.s16,
                             AppSpacing.s16,
                             AppSpacing.s16,
-                            AppSpacing.s8,
+                            AppSpacing.s10,
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    'قطفات اليوم المتجددة',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      color: colors.textPrimary,
-                                    ),
-                                  ),
-                                  const SizedBox(width: AppSpacing.s8),
-                                  Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFF22C55E),
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Text(
-                                '${state.drops.length} عرض متوفر',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                            ],
+                          child: QatfaSectionHeader(
+                            title: 'أحدث القطفات القريبة منك',
+                            subtitle:
+                                'مختارة بعناية من مفرشي ${state.selectedCity}',
+                            icon: Icons.eco_rounded,
+                            onActionTap: () => _viewModel.updateQatType(
+                              QatfaClassificationConstants.allFilter,
+                            ),
                           ),
                         ),
                       ),
@@ -310,15 +313,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       // محتوى الشبكة أو التحميل الشبحي
                       if (state.isLoading)
                         SliverPadding(
-                          padding: AppSpacing.p16,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.s16,
+                          ),
                           sliver: SliverGrid(
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  childAspectRatio: 0.62,
-                                  crossAxisSpacing: AppSpacing.s12,
-                                  mainAxisSpacing: AppSpacing.s12,
-                                ),
+                            gridDelegate: _gridDelegate(context),
                             delegate: SliverChildBuilderDelegate(
                               (context, index) => const QatfaShimmerBox(),
                               childCount: 4,
@@ -356,42 +355,43 @@ class _HomeScreenState extends State<HomeScreen> {
                         )
                       else
                         SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.s16,
-                            AppSpacing.s4,
-                            AppSpacing.s16,
-                            AppSpacing.s16,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.s16,
                           ),
-                          sliver: Builder(
-                            builder: (context) {
-                              final isTablet = MediaQuery.sizeOf(context).width >= 600;
-                              return SliverGrid(
-                                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: isTablet ? 3 : 2,
-                                  childAspectRatio: isTablet ? 0.65 : 0.60,
-                                  crossAxisSpacing: isTablet ? AppSpacing.s16 : AppSpacing.s12,
-                                  mainAxisSpacing: isTablet ? AppSpacing.s16 : AppSpacing.s12,
-                                ),
-                                delegate: SliverChildBuilderDelegate(
-                                  (context, index) {
-                                    final drop = state.drops[index];
-                                    return DropGridCard(
-                                      title: drop.title,
-                                      sellerName: drop.sellerName,
-                                      price: '${drop.price}',
-                                      oldPrice: drop.oldPrice != null
-                                          ? '${drop.oldPrice}'
-                                          : null,
-                                      imageUrl: drop.imageUrl,
-                                      phoneNumber: drop.sellerPhone,
-                                      isFresh: drop.isFresh,
-                                      onTap: () => _navigateToDropDetail(drop),
-                                    );
-                                  },
-                                  childCount: state.drops.length,
-                                ),
-                              );
-                            },
+                          sliver: SliverGrid(
+                            gridDelegate: _gridDelegate(context),
+                            delegate: SliverChildBuilderDelegate(
+                              (context, index) {
+                                final drop = state.drops[index];
+                                final isFav = _favoriteIds.contains(drop.id);
+                                return DropGridCard(
+                                  title: drop.title,
+                                  sellerName: drop.sellerName,
+                                  price: '${drop.price}',
+                                  oldPrice: drop.oldPrice != null
+                                      ? '${drop.oldPrice}'
+                                      : null,
+                                  imageUrl: drop.imageUrl,
+                                  phoneNumber: drop.sellerPhone,
+                                  isFresh: drop.isFresh,
+                                  marketName: drop.marketName,
+                                  city: drop.city,
+                                  rating: drop.rating,
+                                  reviewsCount: drop.reviewsCount,
+                                  unit: drop.unit,
+                                  isFavorite: isFav,
+                                  onFavoriteTap: () => setState(() {
+                                    if (isFav) {
+                                      _favoriteIds.remove(drop.id);
+                                    } else {
+                                      _favoriteIds.add(drop.id);
+                                    }
+                                  }),
+                                  onTap: () => _navigateToDropDetail(drop),
+                                );
+                              },
+                              childCount: state.drops.length,
+                            ),
                           ),
                         ),
 
@@ -406,7 +406,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
 
-                      const SliverToBoxAdapter(child: SizedBox(height: 40)),
+                      // مساحة سفلية تمنع تغطية آخر البطاقات بالشريط العائم
+                      SliverToBoxAdapter(
+                        child: SizedBox(
+                          height: QatfaBottomNavBar.totalExtent(context) + 16,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -415,6 +420,19 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       },
+    );
+  }
+
+  /// هندسة الشبكة الموحدة بين الهاتف واللوحي (أعمدة وأبعاد البطاقة)
+  SliverGridDelegateWithFixedCrossAxisCount _gridDelegate(
+    BuildContext context,
+  ) {
+    final isTablet = MediaQuery.sizeOf(context).width >= 600;
+    return SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: isTablet ? 3 : 2,
+      childAspectRatio: isTablet ? 0.62 : 0.60,
+      crossAxisSpacing: isTablet ? AppSpacing.s16 : AppSpacing.s12,
+      mainAxisSpacing: isTablet ? AppSpacing.s16 : AppSpacing.s12,
     );
   }
 }

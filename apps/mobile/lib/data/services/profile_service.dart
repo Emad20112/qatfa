@@ -1,44 +1,64 @@
 import '../../domain/models/profile_models.dart';
+import 'auth_session.dart';
 
 /// خدمة إدارة بيانات الملف الشخصي وإعدادات الحساب
 class ProfileService {
-  UserProfile _profile = const UserProfile(
-    id: 'usr-yunis-01',
-    fullName: 'يونس العفيف',
-    phoneNumber: '+967 712 345 678',
+  static const UserProfile guestProfile = UserProfile(
+    id: 'guest',
+    fullName: 'ضيف قطفة',
+    phoneNumber: '',
     governorate: 'صنعاء',
-    storeName: 'مفرش العفيف للقات المختار',
-    isVerified: true,
+    storeName: '',
+    isVerified: false,
     rating: 5.0,
     activeRole: AccountRole.buyer,
-    successfulInquiriesCount: 8,
-    activeBookingsCount: 3,
-    favoriteDropsCount: 12,
-    unreadNotificationsCount: 3,
+    successfulInquiriesCount: 0,
+    activeBookingsCount: 0,
+    favoriteDropsCount: 0,
+    unreadNotificationsCount: 0,
     muteReviewNotifications: false,
     pushNewDropsEnabled: true,
-    favoriteMarkets: [
-      FavoriteMarketStall(
-        id: 'fav-m-1',
-        marketName: 'سوق الملح المركزي',
-        governorate: 'صنعاء',
-        stallLabel: 'مفرش العم صالح - رقم 14',
-        isOpenNow: true,
-      ),
-      FavoriteMarketStall(
-        id: 'fav-m-2',
-        marketName: 'سوق علي محسن',
-        governorate: 'صنعاء',
-        stallLabel: 'مفرش السالمي - رقم 8',
-        isOpenNow: true,
-      ),
-    ],
+    favoriteMarkets: [],
+    isGuest: true,
   );
 
-  Future<UserProfile> fetchProfile() async => _profile;
+  UserProfile _profile = guestProfile;
+
+  Future<UserProfile> fetchProfile() async {
+    final session = AuthSession.instance;
+    if (session.isAuthenticated && session.currentUser != null) {
+      final user = session.currentUser!;
+      if (_profile.isGuest || _profile.id != user.id) {
+        _profile = UserProfile(
+          id: user.id,
+          fullName: user.fullName,
+          phoneNumber: user.phoneNumber,
+          governorate: 'صنعاء',
+          storeName: user.isSeller ? 'مفرش القات المختار' : '',
+          isVerified: user.isActive,
+          rating: 5.0,
+          activeRole: user.isSeller ? AccountRole.seller : AccountRole.buyer,
+          successfulInquiriesCount: 0,
+          activeBookingsCount: 0,
+          favoriteDropsCount: 0,
+          unreadNotificationsCount: 0,
+          isGuest: false,
+        );
+      }
+    } else {
+      if (!_profile.isGuest) {
+        _profile = guestProfile;
+      }
+    }
+    return _profile;
+  }
 
   Future<UserProfile> updateProfile(UserProfile updated) async {
     _profile = updated;
     return _profile;
+  }
+
+  void resetToGuest() {
+    _profile = guestProfile;
   }
 }

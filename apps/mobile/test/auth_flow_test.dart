@@ -143,11 +143,12 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('تسجيل الدخول / إنشاء حساب'), findsOneWidget);
-      expect(find.text('الاسم الكامل (اختياري للعملاء / مطلوب للمقاوتة)'), findsOneWidget);
+      expect(find.text('مرحباً بك في قَطفة 🌿'), findsOneWidget);
+      expect(find.text('بيانات الدخول السريع'), findsOneWidget);
+      expect(find.text('الاسم الكامل'), findsOneWidget);
       expect(find.text('رقم الهاتف اليمني'), findsOneWidget);
       expect(find.text('+967'), findsOneWidget);
-      expect(find.text('إرسال رمز التحقق'), findsOneWidget);
+      expect(find.text('إرسال رمز التحقق (OTP)'), findsOneWidget);
 
       // إدخال الاسم ورقم الهاتف
       final nameField = find.byType(TextField).at(0);
@@ -157,10 +158,10 @@ void main() {
       await tester.enterText(phoneField, '772233445');
       await tester.pump();
 
-      expect(find.text('يمن موبايل'), findsOneWidget);
+      expect(find.text('يمن موبايل'), findsWidgets);
 
       // الضغط على إرسال رمز التحقق
-      await tester.tap(find.text('إرسال رمز التحقق'));
+      await tester.tap(find.text('إرسال رمز التحقق (OTP)'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 

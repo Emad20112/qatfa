@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qatfa/core/theme/app_theme.dart';
 import 'package:qatfa/core/widgets/cards/booking_card.dart';
+import 'package:qatfa/data/models/auth_models.dart';
 import 'package:qatfa/data/repositories/bookings_repository.dart';
 import 'package:qatfa/data/repositories/profile_repository.dart';
 import 'package:qatfa/data/repositories/seller_repository.dart';
+import 'package:qatfa/data/services/auth_session.dart';
 import 'package:qatfa/domain/models/seller_models.dart';
 import 'package:qatfa/ui/features/bookings/view_models/bookings_view_model.dart';
 import 'package:qatfa/ui/features/bookings/views/bookings_screen.dart';
@@ -231,6 +233,8 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(() => AuthSession.instance.logout());
+
       final vm = ProfileViewModel(repository: ProfileRepository());
 
       await tester.pumpWidget(
@@ -241,13 +245,30 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('يونس العفيف'), findsOneWidget);
-      expect(find.text('مستخدم موثق'), findsOneWidget);
-      expect(find.text('مشتري'), findsOneWidget);
-      expect(find.text('تواصل ناجح'), findsOneWidget);
+      // 1. الوضع الافتراضي كضيف: لا يظهر زر تسجيل الخروج وتظهر بطاقة الضيف
+      expect(find.text('ضيف قطفة الكريم'), findsOneWidget);
+      expect(find.text('تسجيل الدخول / إنشاء حساب'), findsOneWidget);
       expect(find.text('البيانات الشخصية'), findsOneWidget);
       expect(find.text('الأسواق والمفارش المفضلة'), findsOneWidget);
       expect(find.text('سجل الطلبات والحجوزات'), findsOneWidget);
+      expect(find.text('تسجيل الخروج'), findsNothing);
+
+      // 2. تسجيل دخول مستخدم واختبار مزايا الحساب المسجل وتبديل الدور
+      AuthSession.instance.setAuthenticated(
+        const AuthUser(
+          id: 'usr-yunis-01',
+          phoneNumber: '+967 712 345 678',
+          fullName: 'يونس العفيف',
+          role: 'CUSTOMER',
+        ),
+        'mock-token',
+      );
+      await vm.loadProfile();
+      await tester.pumpAndSettle();
+
+      expect(find.text('يونس العفيف'), findsOneWidget);
+      expect(find.text('مشتري'), findsOneWidget);
+      expect(find.text('تواصل ناجح'), findsOneWidget);
       expect(find.text('تسجيل الخروج'), findsOneWidget);
 
       // Switch role to seller

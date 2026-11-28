@@ -9,6 +9,7 @@ class QatfaPhoneButton extends StatelessWidget {
   final String? label;
   final bool isCircle;
   final double size;
+  final VoidCallback? onPressed;
 
   const QatfaPhoneButton({
     super.key,
@@ -16,9 +17,14 @@ class QatfaPhoneButton extends StatelessWidget {
     this.label,
     this.isCircle = true,
     this.size = 42.0,
+    this.onPressed,
   });
 
   Future<void> _makeCall() async {
+    if (onPressed != null) {
+      onPressed!();
+      return;
+    }
     final cleanNumber = phoneNumber.replaceAll(RegExp(r'\s+'), '');
     final uri = Uri.parse('tel:$cleanNumber');
     try {

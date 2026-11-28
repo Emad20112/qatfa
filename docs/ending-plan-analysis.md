@@ -150,7 +150,7 @@ graph TD
        DATABASE_URL=postgres://postgres.[PROJECT-REF]:[YOUR-PASSWORD]@aws-0-[REGION].pooler.supabase.com:6543/postgres?pgbouncer=true
        ```
     2. أو تعبئة المتغيرات التفصيلية من إعدادات Supabase Dashboard -> **Project Settings** -> **Database**:
-       - `DB_HOST`: مضيف قاعدة البيانات (مثال: `db.seclhdqigljzmjjxvbyi.supabase.co` أو رابط الـ Pooler).
+       - `DB_HOST`: مضيف قاعدة البيانات ({مثال: `db.seclhdqigljzmjjxvbyi.supabase.co` أو رابط الـ Pooler).
        - `DB_PORT`: المنفذ (عادة `5432` أو `6543` للـ Pooler).
        - `DB_USER`: اسم المستخدم (غالباً `postgres` أو `postgres.seclhdqigljzmjjxvbyi`).
        - `DB_PASSWORD`: كلمة السر الخاصة بقاعدة بيانات المشروع في Supabase.

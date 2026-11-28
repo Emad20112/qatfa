@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_shadows.dart';
@@ -7,7 +8,11 @@ import '../../../../core/widgets/buttons/qatfa_icon_button.dart';
 import '../../../../core/widgets/buttons/qatfa_phone_button.dart';
 import '../../../../core/widgets/buttons/qatfa_whatsapp_button.dart';
 import '../../../../core/widgets/chips/qatfa_status_badge.dart';
+import '../../../../core/widgets/dialogs/auth_required_bottom_sheet.dart';
 import '../../../../data/models/qatfa_models.dart';
+import '../../../../data/services/auth_session.dart';
+import '../../reports/views/report_bottom_sheet.dart';
+import '../../reviews/views/review_bottom_sheet.dart';
 
 /// شاشة تفاصيل القطفة الكاملة ومواصفاتها (DropDetailScreen)
 /// مطابقة للصورة 5 في مجلد apps/mobile/images_ui/5778591430203871632_120.jpg
@@ -419,6 +424,30 @@ class _DropDetailScreenState extends State<DropDetailScreen> {
                   Row(
                     children: [
                       QatfaIconButton(
+                        icon: Icons.outlined_flag_rounded,
+                        onPressed: () async {
+                          if (AuthSession.instance.isGuest) {
+                            final nav = Navigator.of(context);
+                            final toLogin = await AuthRequiredBottomSheet.show(
+                              context,
+                              actionTitle: 'تقديم بلاغ عن القطفة أو البائع',
+                            );
+                            if (toLogin == true && mounted) {
+                              nav.pushNamed('/login');
+                            }
+                            return;
+                          }
+                          if (!mounted) return;
+                          ReportBottomSheet.show(
+                            context,
+                            targetType: 'PRODUCT',
+                            targetId: drop.id,
+                            targetTitle: drop.title,
+                          );
+                        },
+                      ),
+                      const SizedBox(width: AppSpacing.s8),
+                      QatfaIconButton(
                         icon: Icons.share_outlined,
                         onPressed: _shareSmartLink,
                       ),
@@ -428,7 +457,18 @@ class _DropDetailScreenState extends State<DropDetailScreen> {
                             ? Icons.favorite_rounded
                             : Icons.favorite_outline_rounded,
                         iconColor: _isFavorite ? Colors.red : null,
-                        onPressed: () {
+                        onPressed: () async {
+                          if (AuthSession.instance.isGuest) {
+                            final nav = Navigator.of(context);
+                            final toLogin = await AuthRequiredBottomSheet.show(
+                              context,
+                              actionTitle: 'إضافة القطفة إلى المفضلة',
+                            );
+                            if (toLogin == true && mounted) {
+                              nav.pushNamed('/login');
+                            }
+                            return;
+                          }
                           setState(() => _isFavorite = !_isFavorite);
                         },
                       ),
@@ -517,6 +557,116 @@ class _DropDetailScreenState extends State<DropDetailScreen> {
                       style: TextStyle(
                         fontSize: 11,
                         color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.s8),
+                Row(
+                  children: [
+                    InkWell(
+                      onTap: () async {
+                        if (AuthSession.instance.isGuest) {
+                          final nav = Navigator.of(context);
+                          final toLogin = await AuthRequiredBottomSheet.show(
+                            context,
+                            actionTitle: 'تقييم المقاوتي ومشاركة تجربتك',
+                          );
+                          if (toLogin == true && mounted) {
+                            nav.pushNamed('/login');
+                          }
+                          return;
+                        }
+                        if (!mounted) return;
+                        ReviewBottomSheet.show(
+                          context,
+                          storeId: drop.id,
+                          sellerName: drop.sellerName,
+                          marketName: drop.marketName,
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: const Color(0xFFF59E0B)
+                                .withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Icon(
+                              Icons.star_outline_rounded,
+                              size: 14,
+                              color: Color(0xFFD97706),
+                            ),
+                            SizedBox(width: 4),
+                            Text(
+                              'تقييم المقاوتي',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFD97706),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.s8),
+                    InkWell(
+                      onTap: () async {
+                        if (AuthSession.instance.isGuest) {
+                          final toLogin = await AuthRequiredBottomSheet.show(
+                            context,
+                            actionTitle: 'تقديم بلاغ عن البائع',
+                          );
+                          if (toLogin == true && mounted) {
+                            Navigator.of(context).pushNamed('/login');
+                          }
+                          return;
+                        }
+                        ReportBottomSheet.show(
+                          context,
+                          targetType: 'SELLER',
+                          targetId: drop.sellerPhone,
+                          targetTitle: drop.sellerName,
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.surfaceElevated,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: colors.border),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.flag_outlined,
+                              size: 13,
+                              color: colors.textSecondary,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'إبلاغ',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -680,6 +830,27 @@ class _DropDetailScreenState extends State<DropDetailScreen> {
               isCircle: false,
               label: 'اتصال',
               size: 48,
+              onPressed: () async {
+                if (AuthSession.instance.isGuest) {
+                  final nav = Navigator.of(context);
+                  final toLogin = await AuthRequiredBottomSheet.show(
+                    context,
+                    actionTitle: 'الاتصال المباشر بالمقاوتي',
+                  );
+                  if (toLogin == true && mounted) {
+                    nav.pushNamed('/login');
+                  }
+                  return;
+                }
+                final cleanNumber =
+                    drop.sellerPhone.replaceAll(RegExp(r'\s+'), '');
+                final uri = Uri.parse('tel:$cleanNumber');
+                try {
+                  if (await canLaunchUrl(uri)) {
+                    await launchUrl(uri);
+                  }
+                } catch (_) {}
+              },
             ),
             const SizedBox(width: AppSpacing.s12),
 
@@ -691,6 +862,37 @@ class _DropDetailScreenState extends State<DropDetailScreen> {
                 price: '${drop.price} ريال',
                 label: 'محادثة وحجز واتساب',
                 height: 48,
+                onPressed: () async {
+                  if (AuthSession.instance.isGuest) {
+                    final nav = Navigator.of(context);
+                    final toLogin = await AuthRequiredBottomSheet.show(
+                      context,
+                      actionTitle: 'مراسلة وحجز القطفة عبر واتساب',
+                    );
+                    if (toLogin == true && mounted) {
+                      nav.pushNamed('/login');
+                    }
+                    return;
+                  }
+                  String cleanNumber =
+                      drop.sellerPhone.replaceAll(RegExp(r'\D'), '');
+                  if (cleanNumber.startsWith('0')) {
+                    cleanNumber = cleanNumber.substring(1);
+                  }
+                  if (!cleanNumber.startsWith('967')) {
+                    cleanNumber = '967$cleanNumber';
+                  }
+                  final msg =
+                      'السلام عليكم يا غالي، أستفسر عن قطفة (${drop.title}) بسعر ${drop.price} ريال، هل لا زالت متوفرة؟';
+                  final uri = Uri.parse(
+                      'https://wa.me/$cleanNumber?text=${Uri.encodeComponent(msg)}');
+                  try {
+                    if (await canLaunchUrl(uri)) {
+                      await launchUrl(uri,
+                          mode: LaunchMode.externalApplication);
+                    }
+                  } catch (_) {}
+                },
               ),
             ),
           ],

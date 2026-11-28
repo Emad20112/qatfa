@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/buttons/qatfa_primary_button.dart';
 import '../../../../core/widgets/cards/stat_counter_card.dart';
+import '../../../../core/widgets/dialogs/auth_required_bottom_sheet.dart';
 import '../../../../core/widgets/navigation/qatfa_app_bar_header.dart';
 import '../../../../core/widgets/navigation/qatfa_bottom_nav_bar.dart';
 import '../../../../domain/models/profile_models.dart';
@@ -560,7 +561,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     icon: Icons.person_outline_rounded,
                                     iconColor: colors.primary,
                                     iconBg: colors.primaryContainer,
-                                    onTap: () => _showEditProfileSheet(profile),
+                                    onTap: () async {
+                                      if (profile.isGuest) {
+                                        final nav = Navigator.of(context);
+                                        final toLogin =
+                                            await AuthRequiredBottomSheet.show(
+                                          context,
+                                          actionTitle: 'تعديل البيانات الشخصية',
+                                        );
+                                        if (toLogin == true && mounted) {
+                                          nav.pushNamed('/login').then((_) =>
+                                              _viewModel.loadProfile());
+                                        }
+                                        return;
+                                      }
+                                      _showEditProfileSheet(profile);
+                                    },
                                   ),
                                   _ProfileActionTile(
                                     title: 'الأسواق والمفارش المفضلة',
@@ -569,8 +585,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     icon: Icons.location_on_outlined,
                                     iconColor: colors.primary,
                                     iconBg: colors.primaryContainer,
-                                    onTap: () =>
-                                        _showFavoriteMarketsSheet(profile),
+                                    onTap: () async {
+                                      if (profile.isGuest) {
+                                        final nav = Navigator.of(context);
+                                        final toLogin =
+                                            await AuthRequiredBottomSheet.show(
+                                          context,
+                                          actionTitle:
+                                              'الأسواق والمفارش المفضلة',
+                                        );
+                                        if (toLogin == true && mounted) {
+                                          nav.pushNamed('/login').then((_) =>
+                                              _viewModel.loadProfile());
+                                        }
+                                        return;
+                                      }
+                                      _showFavoriteMarketsSheet(profile);
+                                    },
                                   ),
                                   _ProfileActionTile(
                                     title: 'المفضلة',
@@ -579,7 +610,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     icon: Icons.favorite_rounded,
                                     iconColor: colors.agate,
                                     iconBg: colors.agateContainer,
-                                    onTap: () {
+                                    onTap: () async {
+                                      if (profile.isGuest) {
+                                        final nav = Navigator.of(context);
+                                        final toLogin =
+                                            await AuthRequiredBottomSheet.show(
+                                          context,
+                                          actionTitle: 'عرض القطفات المفضلة',
+                                        );
+                                        if (toLogin == true && mounted) {
+                                          nav.pushNamed('/login').then((_) =>
+                                              _viewModel.loadProfile());
+                                        }
+                                        return;
+                                      }
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(
                                           content: Text(
@@ -597,7 +641,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     icon: Icons.assignment_outlined,
                                     iconColor: colors.primary,
                                     iconBg: colors.primaryContainer,
-                                    onTap: _openBookings,
+                                    onTap: () async {
+                                      if (profile.isGuest) {
+                                        final nav = Navigator.of(context);
+                                        final toLogin =
+                                            await AuthRequiredBottomSheet.show(
+                                          context,
+                                          actionTitle:
+                                              'سجل الطلبات والحجوزات',
+                                        );
+                                        if (toLogin == true && mounted) {
+                                          nav.pushNamed('/login').then((_) =>
+                                              _viewModel.loadProfile());
+                                        }
+                                        return;
+                                      }
+                                      _openBookings();
+                                    },
                                   ),
                                   _ProfileActionTile(
                                     title: 'الإشعارات',
@@ -626,16 +686,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     iconBg: colors.primaryContainer,
                                     onTap: _showSupportSheet,
                                   ),
-                                  _ProfileActionTile(
-                                    title: 'تسجيل الخروج',
-                                    subtitle: 'الخروج من حسابك بأمان',
-                                    icon: Icons.logout_rounded,
-                                    iconColor: colors.statusSoldOut,
-                                    iconBg: colors.statusSoldOut
-                                        .withValues(alpha: 0.14),
-                                    isDangerTile: true,
-                                    onTap: _confirmLogout,
-                                  ),
+                                  if (!profile.isGuest)
+                                    _ProfileActionTile(
+                                      title: 'تسجيل الخروج',
+                                      subtitle: 'الخروج من حسابك بأمان',
+                                      icon: Icons.logout_rounded,
+                                      iconColor: colors.statusSoldOut,
+                                      iconBg: colors.statusSoldOut
+                                          .withValues(alpha: 0.14),
+                                      isDangerTile: true,
+                                      onTap: _confirmLogout,
+                                    ),
                                 ],
                               ),
                             ),
@@ -699,6 +760,119 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildProfileHeroCard(QatfaColors colors, UserProfile profile) {
+    if (profile.isGuest) {
+      return Container(
+        margin: const EdgeInsets.fromLTRB(
+          AppSpacing.s16,
+          AppSpacing.s12,
+          AppSpacing.s16,
+          0,
+        ),
+        padding: AppSpacing.p20,
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: AppSpacing.radius20,
+          border: Border.all(color: colors.border),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer.withValues(alpha: 0.7),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: colors.primary, width: 2),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      Icons.person_outline_rounded,
+                      size: 32,
+                      color: colors.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.s14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            'ضيف قطفة الكريم',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.primaryContainer,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              'زائر',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: colors.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'سجّل دخولك للوصول إلى كافة الميزات والمفضلة والتواصل المباشر مع المقاوتة',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.textSecondary,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.s16),
+            SizedBox(
+              width: double.infinity,
+              child: QatfaPrimaryButton(
+                label: 'تسجيل الدخول / إنشاء حساب',
+                leadingIcon: const Icon(
+                  Icons.login_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                onPressed: () {
+                  Navigator.of(context).pushNamed('/login').then((_) {
+                    _viewModel.loadProfile();
+                  });
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final isSeller = profile.activeRole == AccountRole.seller;
 
     return Container(

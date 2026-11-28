@@ -38,6 +38,7 @@ class UserProfile {
   final bool muteReviewNotifications;
   final bool pushNewDropsEnabled;
   final List<FavoriteMarketStall> favoriteMarkets;
+  final bool isGuest;
 
   const UserProfile({
     required this.id,
@@ -55,6 +56,7 @@ class UserProfile {
     this.muteReviewNotifications = false,
     this.pushNewDropsEnabled = true,
     this.favoriteMarkets = const [],
+    this.isGuest = false,
   });
 
   UserProfile copyWith({
@@ -73,6 +75,7 @@ class UserProfile {
     bool? muteReviewNotifications,
     bool? pushNewDropsEnabled,
     List<FavoriteMarketStall>? favoriteMarkets,
+    bool? isGuest,
   }) {
     return UserProfile(
       id: id ?? this.id,
@@ -93,6 +96,7 @@ class UserProfile {
           muteReviewNotifications ?? this.muteReviewNotifications,
       pushNewDropsEnabled: pushNewDropsEnabled ?? this.pushNewDropsEnabled,
       favoriteMarkets: favoriteMarkets ?? this.favoriteMarkets,
+      isGuest: isGuest ?? this.isGuest,
     );
   }
 }

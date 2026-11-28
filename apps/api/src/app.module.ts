@@ -10,6 +10,7 @@ import { GeoModule } from "./modules/geo/geo.module";
 import { SystemModule } from "./modules/system/system.module";
 import { AdminModule } from "./modules/admin/admin.module";
 import { StorageModule } from "./modules/storage/storage.module";
+import { FeedbackModule } from "./modules/feedback/feedback.module";
 import { SpaController } from "./common/spa.controller";
 
 @Module({
@@ -28,6 +29,7 @@ import { SpaController } from "./common/spa.controller";
     SystemModule,
     AdminModule,
     StorageModule,
+    FeedbackModule,
   ],
   controllers: [SpaController],
 })

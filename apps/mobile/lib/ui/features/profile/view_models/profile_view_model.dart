@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../../../../data/repositories/profile_repository.dart';
+import '../../../../data/services/auth_session.dart';
+import '../../../../data/services/profile_service.dart';
 import '../../../../domain/models/profile_models.dart';
 
 /// ViewModel شاشة الملف الشخصي وإعدادات الحساب
@@ -63,7 +65,9 @@ class ProfileViewModel extends ChangeNotifier {
   }
 
   void logout() {
-    _isLoggedOut = true;
+    AuthSession.instance.logout();
+    _profile = ProfileService.guestProfile;
+    _isLoggedOut = false;
     notifyListeners();
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_typography.dart';
 
 /// شريط ركائز الثقة الثلاثي (Trust Badges Bar)
 /// يطابق الشريط الموجود أسفل البانر في الصورة 4 والصورة 5
@@ -10,55 +11,90 @@ class QatfaTrustBadgeBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s8,
+        vertical: AppSpacing.s10,
+      ),
       decoration: BoxDecoration(
-        color: colors.primaryContainer.withValues(alpha: 0.6),
-        borderRadius: AppSpacing.radius12,
-        border: Border.all(color: colors.border, width: 0.8),
+        color: isDark ? colors.surface : const Color(0xFFF2F8F2),
+        borderRadius: AppSpacing.radius16,
+        border: Border.all(
+          color: isDark ? colors.border : const Color(0xFFDCEBDA),
+        ),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _buildItem(
-            icon: Icons.verified_user_rounded,
-            label: 'مقاوتة موثقون ميدانياً',
-            color: colors.primary,
+          Expanded(
+            child: _buildItem(
+              icon: Icons.verified_user_rounded,
+              label: 'موثقون',
+              colors: colors,
+            ),
           ),
-          Container(width: 1, height: 16, color: colors.border),
-          _buildItem(
-            icon: Icons.access_time_rounded,
-            label: 'قطفات اليوم فقط',
-            color: colors.secondary,
+          _divider(colors),
+          Expanded(
+            child: _buildItem(
+              icon: Icons.access_time_filled_rounded,
+              label: 'قطفات اليوم',
+              colors: colors,
+            ),
           ),
-          Container(width: 1, height: 16, color: colors.border),
-          _buildItem(
-            icon: Icons.camera_alt_outlined,
-            label: 'صور حقيقية 100%',
-            color: colors.primary,
+          _divider(colors),
+          Expanded(
+            child: _buildItem(
+              icon: Icons.camera_alt_rounded,
+              label: 'صور حقيقية',
+              colors: colors,
+            ),
           ),
         ],
       ),
     );
   }
 
+  Widget _divider(QatfaColors colors) {
+    return Container(
+      width: 1,
+      height: 22,
+      color: colors.border,
+      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
+    );
+  }
+
   Widget _buildItem({
     required IconData icon,
     required String label,
-    required Color color,
+    required QatfaColors colors,
   }) {
     return Row(
-      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, size: 14, color: color),
+        Container(
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            color: colors.primary,
+            borderRadius: AppSpacing.radius8,
+          ),
+          child: Icon(icon, size: 13, color: Colors.white),
+        ),
         const SizedBox(width: AppSpacing.s4),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 10.5,
-            fontWeight: FontWeight.bold,
-            color: color,
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontFamilyFallback: AppTypography.fontFallbacks,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w800,
+              color: colors.textPrimary,
+            ),
           ),
         ),
       ],

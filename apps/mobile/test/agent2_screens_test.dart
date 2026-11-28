@@ -85,7 +85,7 @@ void main() {
 
       expect(find.byType(QatfaAppBarHeader), findsOneWidget);
       expect(find.text('قطفة مميزة من أجود الأنواع'), findsOneWidget);
-      expect(find.text('مقاوتة موثقون ميدانياً'), findsOneWidget);
+      expect(find.text('موثقون'), findsOneWidget);
       expect(find.text('همداني'), findsOneWidget);
 
       await vm.loadInitialDrops();

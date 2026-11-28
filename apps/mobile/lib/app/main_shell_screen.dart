@@ -34,6 +34,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // تنسيق الشريط العائم: ملتصق بأسفل الشاشة بدون مساحة بيضاء إضافية
+      extendBody: true,
       body: IndexedStack(
         index: _currentIndex,
         children: [

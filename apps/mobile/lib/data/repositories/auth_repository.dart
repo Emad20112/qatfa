@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../models/auth_models.dart';
+import '../services/auth_session.dart';
 import '../services/dio_client.dart';
 
 abstract class IAuthRepository {
@@ -75,6 +76,7 @@ class AuthRepository implements IAuthRepository {
       final result = AuthResult.fromJson(data);
       _token = result.token;
       _currentUser = result.user;
+      AuthSession.instance.setAuthenticated(result.user, result.token);
       return result;
     } on DioException {
       // في حالة تعذر الوصول للخادم أثناء الاختبارات أو العرض غير المتصل
@@ -93,19 +95,21 @@ class AuthRepository implements IAuthRepository {
       );
       _token = result.token;
       _currentUser = result.user;
+      AuthSession.instance.setAuthenticated(result.user, result.token);
       return result;
     }
   }
 
   @override
   Future<AuthUser?> getCurrentUser() async {
-    return _currentUser;
+    return _currentUser ?? AuthSession.instance.currentUser;
   }
 
   @override
   Future<void> logout() async {
     _token = null;
     _currentUser = null;
+    AuthSession.instance.logout();
   }
 
   String? get token => _token;

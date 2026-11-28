@@ -51,6 +51,7 @@ class AppSpacing {
   static const double r16 = 16.0;
   static const double r20 = 20.0;
   static const double r24 = 24.0;
+  static const double r28 = 28.0;
   static const double rFull = 999.0;
 
   static const BorderRadius radius8 = BorderRadius.all(Radius.circular(r8));
@@ -58,5 +59,6 @@ class AppSpacing {
   static const BorderRadius radius16 = BorderRadius.all(Radius.circular(r16));
   static const BorderRadius radius20 = BorderRadius.all(Radius.circular(r20));
   static const BorderRadius radius24 = BorderRadius.all(Radius.circular(r24));
+  static const BorderRadius radius28 = BorderRadius.all(Radius.circular(r28));
   static const BorderRadius radiusFull = BorderRadius.all(Radius.circular(rFull));
 }
