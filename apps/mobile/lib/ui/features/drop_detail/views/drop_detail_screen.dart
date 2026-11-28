@@ -9,6 +9,7 @@ import '../../../../core/widgets/buttons/qatfa_phone_button.dart';
 import '../../../../core/widgets/buttons/qatfa_whatsapp_button.dart';
 import '../../../../core/widgets/chips/qatfa_status_badge.dart';
 import '../../../../core/widgets/dialogs/auth_required_bottom_sheet.dart';
+import '../../../../core/utils/whatsapp_helper.dart';
 import '../../../../data/models/qatfa_models.dart';
 import '../../../../data/services/auth_session.dart';
 import '../../reports/views/report_bottom_sheet.dart';
@@ -859,7 +860,16 @@ class _DropDetailScreenState extends State<DropDetailScreen> {
               child: QatfaWhatsAppButton(
                 phoneNumber: drop.sellerPhone,
                 dropTitle: drop.title,
-                price: '${drop.price} ريال',
+                price: '${drop.price} ريال يمني / ${drop.unit}',
+                bookingCode: WhatsAppBookingHelper.generateBookingCode(drop.id),
+                qatType: drop.qatType,
+                qualityGrade: drop.qualityGrade,
+                sellerName: drop.sellerName,
+                marketName: drop.marketName,
+                stallLocation: drop.stallLocation,
+                harvestTime: drop.harvestTimeText,
+                buyerName: AuthSession.instance.currentUser?.fullName,
+                buyerPhone: AuthSession.instance.currentUser?.phoneNumber,
                 label: 'محادثة وحجز واتساب',
                 height: 48,
                 onPressed: () async {
@@ -874,24 +884,27 @@ class _DropDetailScreenState extends State<DropDetailScreen> {
                     }
                     return;
                   }
-                  String cleanNumber =
-                      drop.sellerPhone.replaceAll(RegExp(r'\D'), '');
-                  if (cleanNumber.startsWith('0')) {
-                    cleanNumber = cleanNumber.substring(1);
-                  }
-                  if (!cleanNumber.startsWith('967')) {
-                    cleanNumber = '967$cleanNumber';
-                  }
-                  final msg =
-                      'السلام عليكم يا غالي، أستفسر عن قطفة (${drop.title}) بسعر ${drop.price} ريال، هل لا زالت متوفرة؟';
-                  final uri = Uri.parse(
-                      'https://wa.me/$cleanNumber?text=${Uri.encodeComponent(msg)}');
-                  try {
-                    if (await canLaunchUrl(uri)) {
-                      await launchUrl(uri,
-                          mode: LaunchMode.externalApplication);
-                    }
-                  } catch (_) {}
+
+                  final bookingCode =
+                      WhatsAppBookingHelper.generateBookingCode(drop.id);
+                  final msg = WhatsAppBookingHelper.buildDropBookingMessage(
+                    bookingCode: bookingCode,
+                    dropTitle: drop.title,
+                    qatType: drop.qatType,
+                    qualityGrade: drop.qualityGrade,
+                    price: '${drop.price} ريال يمني / ${drop.unit}',
+                    sellerName: drop.sellerName,
+                    marketName: drop.marketName,
+                    stallLocation: drop.stallLocation,
+                    harvestTime: drop.harvestTimeText,
+                    buyerName: AuthSession.instance.currentUser?.fullName,
+                    buyerPhone: AuthSession.instance.currentUser?.phoneNumber,
+                  );
+
+                  await WhatsAppBookingHelper.launchWhatsApp(
+                    phoneNumber: drop.sellerPhone,
+                    message: msg,
+                  );
                 },
               ),
             ),

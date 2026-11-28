@@ -20,6 +20,7 @@ class BookingCard extends StatelessWidget {
   final VoidCallback? onCancelTap;
   final VoidCallback? onDetailsTap;
   final VoidCallback? onRateTap;
+  final VoidCallback? onWhatsAppTap;
 
   const BookingCard({
     super.key,
@@ -35,6 +36,7 @@ class BookingCard extends StatelessWidget {
     this.onCancelTap,
     this.onDetailsTap,
     this.onRateTap,
+    this.onWhatsAppTap,
   });
 
   @override
@@ -188,7 +190,27 @@ class BookingCard extends StatelessWidget {
               ),
             ),
           )
-        else if (statusType == QatfaStatusType.confirmed)
+        else if (statusType == QatfaStatusType.confirmed) ...[
+          if (onWhatsAppTap != null) ...[
+            InkWell(
+              onTap: onWhatsAppTap,
+              borderRadius: AppSpacing.radiusFull,
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: colors.whatsapp,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.chat_bubble_outline_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.s8),
+          ],
           Expanded(
             child: QatfaPhoneButton(
               phoneNumber: phoneNumber,
@@ -197,6 +219,7 @@ class BookingCard extends StatelessWidget {
               size: 38,
             ),
           ),
+        ],
         const SizedBox(width: AppSpacing.s8),
         if (onDetailsTap != null)
           Expanded(

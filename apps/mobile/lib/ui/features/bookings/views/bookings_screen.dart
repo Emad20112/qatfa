@@ -10,6 +10,8 @@ import '../../../../core/widgets/cards/booking_card.dart';
 import '../../../../core/widgets/chips/qatfa_status_badge.dart';
 import '../../../../core/widgets/navigation/qatfa_app_bar_header.dart';
 import '../../../../core/widgets/navigation/qatfa_bottom_nav_bar.dart';
+import '../../../../core/utils/whatsapp_helper.dart';
+import '../../../../data/services/auth_session.dart';
 import '../../../../domain/models/booking_models.dart';
 import '../view_models/bookings_view_model.dart';
 
@@ -159,6 +161,25 @@ class _BookingsScreenState extends State<BookingsScreen> {
                           phoneNumber: booking.phoneNumber,
                           dropTitle: booking.title,
                           price: '$formattedPrice ر.ي',
+                          bookingCode: WhatsAppBookingHelper.generateBookingCode(booking.id),
+                          sellerName: booking.sellerName,
+                          marketName: booking.marketName,
+                          stallLocation: booking.stallNumber,
+                          harvestTime: booking.expectedTimeText,
+                          buyerName: AuthSession.instance.currentUser?.fullName,
+                          buyerPhone: AuthSession.instance.currentUser?.phoneNumber,
+                          customMessage: WhatsAppBookingHelper.buildBookingFollowupMessage(
+                            bookingCode: WhatsAppBookingHelper.generateBookingCode(booking.id),
+                            title: booking.title,
+                            sellerName: booking.sellerName,
+                            marketName: booking.marketName,
+                            stallNumber: booking.stallNumber,
+                            price: '$formattedPrice ر.ي',
+                            quantity: booking.quantity,
+                            expectedTimeText: booking.expectedTimeText,
+                            buyerName: AuthSession.instance.currentUser?.fullName,
+                            buyerPhone: AuthSession.instance.currentUser?.phoneNumber,
+                          ),
                           label: 'مراسلة واتساب',
                           height: 44,
                         ),
@@ -404,6 +425,25 @@ class _BookingsScreenState extends State<BookingsScreen> {
                                                       QatfaStatusType.completed
                                                   ? () => _showRatingSheet(item)
                                                   : null,
+                                              onWhatsAppTap: () async {
+                                                final code = WhatsAppBookingHelper.generateBookingCode(item.id);
+                                                final msg = WhatsAppBookingHelper.buildBookingFollowupMessage(
+                                                  bookingCode: code,
+                                                  title: item.title,
+                                                  sellerName: item.sellerName,
+                                                  marketName: item.marketName,
+                                                  stallNumber: item.stallNumber,
+                                                  price: '${_priceFormat.format(item.priceYer)} ر.ي',
+                                                  quantity: item.quantity,
+                                                  expectedTimeText: item.expectedTimeText,
+                                                  buyerName: AuthSession.instance.currentUser?.fullName,
+                                                  buyerPhone: AuthSession.instance.currentUser?.phoneNumber,
+                                                );
+                                                await WhatsAppBookingHelper.launchWhatsApp(
+                                                  phoneNumber: item.phoneNumber,
+                                                  message: msg,
+                                                );
+                                              },
                                             );
                                           },
                                         ),

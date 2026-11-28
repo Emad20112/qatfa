@@ -1,14 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
+import '../../utils/whatsapp_helper.dart';
 
 /// زر مراسلة وحجز الواتساب الفوري المجهز (WhatsApp Action Button)
-/// يفتح فورياً محادثة الواتساب مع المقاوتي برسالة استفسار جاهزة
+/// يفتح فورياً محادثة الواتساب مع المقاوتي برسالة استفسار وحجز مجهزة تتضمن كود وتفاصيل الحجز
 class QatfaWhatsAppButton extends StatelessWidget {
   final String phoneNumber;
   final String? dropTitle;
   final String? price;
+  final String? bookingCode;
+  final String? qatType;
+  final String? qualityGrade;
+  final String? sellerName;
+  final String? marketName;
+  final String? stallLocation;
+  final String? harvestTime;
+  final String? buyerName;
+  final String? buyerPhone;
+  final String? customMessage;
   final String label;
   final double height;
   final double? width;
@@ -20,6 +30,16 @@ class QatfaWhatsAppButton extends StatelessWidget {
     required this.phoneNumber,
     this.dropTitle,
     this.price,
+    this.bookingCode,
+    this.qatType,
+    this.qualityGrade,
+    this.sellerName,
+    this.marketName,
+    this.stallLocation,
+    this.harvestTime,
+    this.buyerName,
+    this.buyerPhone,
+    this.customMessage,
     this.label = 'حجز واتساب',
     this.height = 42.0,
     this.width,
@@ -28,36 +48,33 @@ class QatfaWhatsAppButton extends StatelessWidget {
   });
 
   Future<void> _launchWhatsApp(BuildContext context) async {
-    // تجهيز رقم الهاتف اليمني بالصيغة الدولية
-    String cleanNumber = phoneNumber.replaceAll(RegExp(r'\D'), '');
-    if (cleanNumber.startsWith('0')) {
-      cleanNumber = cleanNumber.substring(1);
-    }
-    if (!cleanNumber.startsWith('967')) {
-      cleanNumber = '967$cleanNumber';
+    final String message;
+
+    if (customMessage != null && customMessage!.trim().isNotEmpty) {
+      message = customMessage!;
+    } else if (dropTitle != null) {
+      final code = bookingCode ?? WhatsAppBookingHelper.generateBookingCode('DROP');
+      message = WhatsAppBookingHelper.buildDropBookingMessage(
+        bookingCode: code,
+        dropTitle: dropTitle!,
+        qatType: qatType ?? dropTitle!,
+        qualityGrade: qualityGrade ?? 'ممتاز',
+        price: price ?? 'حسب الاتفاق',
+        sellerName: sellerName ?? 'المقاوتي',
+        marketName: marketName ?? 'السوق الشعبي',
+        stallLocation: stallLocation,
+        harvestTime: harvestTime,
+        buyerName: buyerName,
+        buyerPhone: buyerPhone,
+      );
+    } else {
+      message = 'السلام عليكم ورحمة الله يا غالي، أستفسر عن القطفة المعروضة في منصة قطفة، هل لا زالت متوفرة؟';
     }
 
-    // تجهيز الرسالة المهذبة التلقائية
-    String message = 'السلام عليكم يا غالي، أستفسر عن قطفة معروضة في تطبيق قطفة';
-    if (dropTitle != null) {
-      message += ' ($dropTitle)';
-    }
-    if (price != null) {
-      message += ' بسعر $price';
-    }
-    message += '، هل لا زالت متوفرة؟';
-
-    final uri = Uri.parse(
-      'https://wa.me/$cleanNumber?text=${Uri.encodeComponent(message)}',
+    await WhatsAppBookingHelper.launchWhatsApp(
+      phoneNumber: phoneNumber,
+      message: message,
     );
-
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
-    } catch (_) {
-      // التعامل الصامت مع الأخطاء
-    }
   }
 
   @override
