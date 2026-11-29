@@ -14,7 +14,7 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "lint": "tsc --noEmit",
-    "test": "node --test test/",
+    "test": "node --test test/database-config.test.mjs test/database-guard.test.mjs test/database-migrations.test.mjs",
     "test:db": "npx tsc -p tsconfig.json --outDir dist-smoke && node --test test/database-config.test.mjs test/database-guard.test.mjs",
     "test:db:migrations": "npx tsc -p tsconfig.migrations.json && node --test test/database-migrations.test.mjs",
     "test:db:e2e": "npx tsc -p tsconfig.json --outDir dist-smoke && node --test test/api-e2e.test.mjs",

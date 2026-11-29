@@ -1,5 +1,4 @@
 import type { TypeOrmModuleOptions } from "@nestjs/typeorm";
-import type { LogLevel } from "typeorm";
 import { SAFE_SQL_LOG_LEVELS } from "./logging";
 import { AllEntities } from "../index";
 import type { DatabaseConfig } from "./database.config";
@@ -16,6 +15,12 @@ import { resolveMigrationFiles } from "./resolve-migrations";
 export function buildTypeOrmOptions(
   config: DatabaseConfig,
 ): TypeOrmModuleOptions {
+  if (config.mode !== "postgres") {
+    throw new Error(
+      "buildTypeOrmOptions requires a PostgreSQL configuration; in-memory is not supported.",
+    );
+  }
+
   const common: TypeOrmModuleOptions = {
     type: "postgres" as const,
     entities: AllEntities,
@@ -26,6 +31,12 @@ export function buildTypeOrmOptions(
     // تُستخدم للتحقق من حالة الـ Migrations فقط (لا تُنفَّذ تلقائياً).
     migrations: resolveMigrationFiles(),
     logging: config.logging ? [...SAFE_SQL_LOG_LEVELS] : false,
+    // إعادة المحاولة يتحكم بها Start/Retry:
+    // 1. عدم تكرار محاولة الاتصال داخل TypeOrmModule كي لا ينشئ
+    //    مضاعفاً (TypeOrm retries × DatabaseInitializer retries).
+    // 2. retryDelay موحّد مع سياستنا.
+    retryAttempts: 1,
+    retryDelay: config.startupRetryDelayMs,
     extra: {
       max: config.poolSize,
       connectionTimeoutMillis: config.connectTimeoutMs,

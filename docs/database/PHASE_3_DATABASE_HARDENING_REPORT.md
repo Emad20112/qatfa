@@ -27,9 +27,9 @@
 | Migrations لا تعمل من نسخ Backend            | **PASS**                                    |
 | استراتيجية نشر موثّقة                        | **PASS**                                    |
 | أسرار القاعدة غير مكشوفة في السجلات/المستودع | **PASS**                                    |
-| الاختبارات الفعلية ناجحة                     | **PASS** (36/36 قابلة للتشغيل)              |
+| الاختبارات الفعلية ناجحة                     | **PASS** (31 ناجح / 0 فشل / 5 متخطاة تحتاج PostgreSQL) |
 | عدم تضرر تغييرات الوكلاء الآخرين             | **PASS**                                    |
-| Commits عربية منفصلة                         | **PASS** (4 commits)                        |
+| Commits عربية منفصلة                         | **PASS** (6 commits)                        |
 
 ---
 
@@ -120,7 +120,7 @@ node apps/api/dist/database/migration-runner.js --revert   # undo last
 ### 2.8 الأمان
 
 - **حُذف** `scripts/sync-supabase.js` (كان يستخدم `synchronize: true` على قاعدة مشتركة).
-- `.gitignore`: استثناء `!.env.example` و`!**/.env.example` مع بقاء `.env` مستبعداً؛ إضافة `dist-migrations/` و`dist-smoke/`.
+- `.gitignore`: استثناء `!.env.example` و`!**/.env.example` مع بقاء `.env` مستبعداً؛ إضافة `apps/api/dist-migrations/` و`apps/api/dist-smoke/`.
 - `.env.example` (متتبع حديثاً): كل الأسرار بقيم placeholder، `DB_PASSWORD` فارغة.
 - `apps/api/.env.example` (جديد، متتبع): نموذج كامل بأسماء المتغيرات فقط.
 
@@ -157,6 +157,7 @@ docs/database/PHASE_3_DATABASE_HARDENING_REPORT.md
 apps/api/src/database/database.module.ts
 apps/api/src/database/entities/user-session.entity.ts
 apps/api/src/app.module.ts
+apps/api/src/main.ts
 apps/api/src/modules/system/system.controller.ts
 apps/api/src/modules/system/system.module.ts
 apps/api/package.json
@@ -276,17 +277,20 @@ pnpm dev
 ## 10. نتائج الاختبارات الفعلية
 
 ```
-node --test database-config, database-guard, database-migrations, api-e2e
-# tests 41
-# pass 36
+cd apps/api && npm test
+# tests 36
+# pass 31
 # fail 0
 # skipped 5   ← كلها في database-migrations.test.mjs (TEST_DATABASE_URL)
 ```
 
 ```
 npx tsc --noEmit -p apps/api/tsconfig.json   → TSC=0
+npm run lint (من الجذر)                      → OK
+npm run build --workspace=apps/api           → OK (dist يحتوي Migrations + migration-runner)
 npx tsc -p tsconfig.migrations.json          → OK
 npx tsc -p tsconfig.json --outDir dist-smoke → OK
+node --test test/api-e2e.test.mjs            → 8 pass / 0 fail
 ```
 
 ### 10.1 Configuration (18) — PASS
@@ -304,11 +308,15 @@ npx tsc -p tsconfig.json --outDir dist-smoke → OK
 - `scripts/sync-supabase.js` غير موجود.
 - `db_SYNC=true` يوقف Migration Job.
 
-### 10.3 Startup (3) — PASS (تشغيل فعلي للعملية)
+### 10.3 Startup (5) — PASS (تشغيل فعلي للعملية)
 
 - `STARTUP-01`: production بلا أي إعدادات → `Database configuration is incomplete. Application startup aborted.` وخروج ≠ 0.
-- `STARTUP-03`: تشغيل `dist-smoke/main.js` بـ `NODE_ENV=production` وبيئة مفرّغة → خروج ≠ 0، بلا أيسجل In-Memory.
-- تحقق يدوي: تشغيل التطبيق بـ `DB_ALLOW_IN_MEMORY=true` → `/system/health` = **200**، `/system/readiness` = **503**.
+- `STARTUP-02`: `DB_SYNC=true` يوقف Migration Job ويُخرج رسالة `DB_SYNC is not supported`.
+- `STARTUP-03`: التطبيق الحقيقي (`dist/main.js`) في الإنتاج مع `DB_ALLOW_IN_MEMORY=true` → **خروج ≠ 0** وبلا أي سجل In-Memory.
+- `STARTUP-04`: التطبيق في الإنتاج بلا إعدادات PostgreSQL → خروج ≠ 0 مع `Application startup aborted`.
+- `STARTUP-05`: فشل الاتصال (بيانات اعتماد في الذاكرة) → خروج ≠ 0، **ولا تظهر كلمة المرور** في الإخراج.
+- تشغيل يدوي: `DB_SSL=false` في الإنتاج يُرفض؛ تشغيل التطبيق في وضع اختباري → `/system/health` = **200**، `/system/readiness` = **503**.
+- ملاحظة تنفيذ: `NestFactory.create(..., { abortOnError: false })` + `.catch(process.exit(1))` في `main.ts` لضمان رسالة فشل موحّدة وآمنة بدلاً من إنهاء صامت.
 
 ### 10.4 E2E (8) — PASS
 
@@ -353,7 +361,7 @@ node --test test/database-migrations.test.mjs
 | 6   | `docker-compose.yml` يستخدم كلمات مرور افتراضية في `environment` — DEV فقط                                              | التشغيل في الإنتاج يعتمد متغيرات `.env` حقيقية                                         |
 | 7   | `apps/mobile/*` تظهر معدّلة في working tree                                                                             | لوكيل آخر — **لم تُلمس** ولم تُدرج في أي Commit                                        |
 | 8   | ملف `.png` غير متتبع في الجذر                                                                                           | لوكيل آخر — لم يُلمس                                                                   |
-| 9   | `apps/api/package.json` لم يعد يشغّل jest (غير مثبت)                                                                    | `test` الآن = `node --test test/`                                                      |
+| 9   | `apps/api/package.json` لم يعد يشغّل jest (غير مثبت)                                                                    | `test` الآن = `node --test` على ملفات config/guard/migrations                                          |
 
 **لم يُخصّص:** PgBouncer، ولا تحسينات غير متعلقة بالنطاق.
 
@@ -367,6 +375,8 @@ node --test test/database-migrations.test.mjs
 | 2   | `d4d10b6` | `feat(db): إعداد بنية TypeORM Migrations و Baseline Schema و Migration Job مستقل`          | migrations/, migration-runner.ts, run-seed.ts, tsconfig.migrations.json, package.json(s), اختبارات الترحيل |
 | 3   | `bbddf6c` | `feat(db): إضافة التحقق من الاتصال وفحوصات Liveness/Readiness قبل استقبال الطلبات`         | initializer, health, lifecycle, app.module, system, api-e2e                                                |
 | 4   | `081348f` | `chore(db): توثيق متغيرات البيئة وإضافة Migration Job في النشر وحذف سكربت المزامنة الخطير` | .env.example (×2), .gitignore, Dockerfile.api, docker-compose.yml, حذف sync-supabase.js                    |
+| 5   | `df6240f` | `docs(db): إزالة عنوان مكرر من نموذج متغيرات البيئة`                                        | .env.example                                                                                                |
+| 6   | `d9146bd` | `fix(db): رسالة إقلاع آمنة وموحدة عند فشل تهيئة قاعدة البيانات`                            | main.ts, data-source.options.ts, api/package.json, database-guard.test.mjs, REPORT                         |
 
 > لم يُنفَّذ **Push / Merge / PR / Deploy** (بانتظار طلب صريح).
 

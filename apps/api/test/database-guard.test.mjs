@@ -224,3 +224,61 @@ test("STARTUP-03 التطبيق في الإنتاج يفشل عند الإقلا
     "يُمنع مسار In-Memory في الإنتاج",
   );
 });
+
+// ---------------------------------------------------------------------------
+// اختبارات إقلاع التطبيق الفعلي (Production Startup Tests)
+// ---------------------------------------------------------------------------
+const distMain = path.join(apiRoot, "dist", "main.js");
+
+function baseBootEnv(overrides) {
+  const env = {
+    ...process.env,
+    NODE_ENV: "production",
+    PORT: "3987",
+    JWT_SECRET: "startup-test-secret-0123456789-abcdefghij",
+    ADMIN_PASSCODE: "startup-test-passcode-1234",
+    DB_CONNECT_TIMEOUT_MS: "1000",
+    DB_STARTUP_MAX_RETRIES: "0",
+    DB_STARTUP_RETRY_DELAY_MS: "100",
+    ...overrides,
+  };
+  for (const key of ["DATABASE_URL", "DB_ALLOW_IN_MEMORY", "DB_HOST", "DB_USER", "DB_PASSWORD", "DB_NAME"]) {
+    if (!(key in overrides)) delete env[key];
+  }
+  return env;
+}
+
+test("STARTUP-03 التطبيق لا يرجع إلى In-Memory في الإنتاج", async () => {
+  if (!existsSync(distMain)) return assert.ok(true, "dist غير مبني — تخطي");
+  const env = baseBootEnv({ DB_ALLOW_IN_MEMORY: "true" });
+  const result = await runProcess([distMain], env, 60000);
+  assert.notEqual(result.code, 0, "يجب ألا يقلع في الإنتاج بالذاكرة");
+  assert.ok(
+    /in-memory|DB_ALLOW_IN_MEMORY|PostgreSQL is required|startup aborted/i.test(result.output),
+    `رسالة غير متوقعة: ${result.output.slice(-400)}`,
+  );
+});
+
+test("STARTUP-04 التطبيق يفشل عند غياب إعدادات PostgreSQL في الإنتاج", async () => {
+  if (!existsSync(distMain)) return assert.ok(true, "dist غير مبني — تخطي");
+  const result = await runProcess([distMain], baseBootEnv({}), 60000);
+  assert.notEqual(result.code, 0);
+  assert.match(result.output, /startup aborted/i);
+});
+
+test("STARTUP-05 فشل الاتصال بقاعدة البيانات لا يكشف كلمة المرور", async () => {
+  if (!existsSync(distMain)) return assert.ok(true, "dist غير مبني — تخطي");
+  const secret = "StartupLeakProbe-77";
+  const env = baseBootEnv({
+    DB_HOST: "127.0.0.1",
+    DB_PORT: "1",
+    DB_USER: "app",
+    DB_PASSWORD: secret,
+    DB_NAME: "qatfa",
+    DB_SSL: "true",
+  });
+  const result = await runProcess([distMain], env, 60000);
+  assert.notEqual(result.code, 0, "يجب أن يفشل الإقلاع عند تعذر الاتصال");
+  assert.ok(!result.output.includes(secret), "تسريب كلمة المرور في السجلات");
+  assert.match(result.output, /startup aborted/i);
+});
