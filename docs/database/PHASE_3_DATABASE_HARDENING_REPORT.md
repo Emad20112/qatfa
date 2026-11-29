@@ -29,7 +29,7 @@
 | أسرار القاعدة غير مكشوفة في السجلات/المستودع | **PASS**                                    |
 | الاختبارات الفعلية ناجحة                     | **PASS** (31 ناجح / 0 فشل / 5 متخطاة تحتاج PostgreSQL) |
 | عدم تضرر تغييرات الوكلاء الآخرين             | **PASS**                                    |
-| Commits عربية منفصلة                         | **PASS** (6 commits)                        |
+| Commits عربية منفصلة                         | **PASS** (7 commits)                        |
 
 ---
 
@@ -375,8 +375,9 @@ node --test test/database-migrations.test.mjs
 | 2   | `d4d10b6` | `feat(db): إعداد بنية TypeORM Migrations و Baseline Schema و Migration Job مستقل`          | migrations/, migration-runner.ts, run-seed.ts, tsconfig.migrations.json, package.json(s), اختبارات الترحيل |
 | 3   | `bbddf6c` | `feat(db): إضافة التحقق من الاتصال وفحوصات Liveness/Readiness قبل استقبال الطلبات`         | initializer, health, lifecycle, app.module, system, api-e2e                                                |
 | 4   | `081348f` | `chore(db): توثيق متغيرات البيئة وإضافة Migration Job في النشر وحذف سكربت المزامنة الخطير` | .env.example (×2), .gitignore, Dockerfile.api, docker-compose.yml, حذف sync-supabase.js                    |
-| 5   | `df6240f` | `docs(db): إزالة عنوان مكرر من نموذج متغيرات البيئة`                                        | .env.example                                                                                                |
-| 6   | `d9146bd` | `fix(db): رسالة إقلاع آمنة وموحدة عند فشل تهيئة قاعدة البيانات`                            | main.ts, data-source.options.ts, api/package.json, database-guard.test.mjs, REPORT                         |
+| 5   | `75ea089` | `docs(db): إزالة عنوان مكرر من نموذج متغيرات البيئة`                                        | .env.example                                                                                                |
+| 6   | `ee44e51` | `docs(db): تقرير تنفيذ المرحلة الثالثة ونتائج الاختبارات وخطة النشر والاستعادة`          | docs/database/PHASE_3_DATABASE_HARDENING_REPORT.md                                                          |
+| 7   | `a1b6bbc` | `fix(db): رسالة إقلاع آمنة وموحدة عند فشل تهيئة قاعدة البيانات`                            | main.ts, data-source.options.ts, api/package.json, database-guard.test.mjs, REPORT                         |
 
 > لم يُنفَّذ **Push / Merge / PR / Deploy** (بانتظار طلب صريح).
 
