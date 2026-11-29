@@ -1,11 +1,19 @@
 import { DataSource } from 'typeorm';
-import { AllEntities } from '../index';
 import { Governorate } from '../entities/governorate.entity';
 import { District } from '../entities/district.entity';
 import { Market } from '../entities/market.entity';
 import { AppVersion } from '../entities/app-version.entity';
 import { Currency, AppUpdateType } from '@qatfa/shared-types';
 
+/**
+ * بذر البيانات المرجعية (محافظات/مديريات/أسواق/إصدار التطبيق).
+ *
+ * Idempotent لكل سجل على حدة: يتحقق من وجود السجل بمفتاح منطقي
+ * (الاسم العربي/المنصة) قبل الإضافة، لذلك يمكن تشغيله بأمان أكثر من مرة
+ * وعلى قاعدة تحتوي بيانات جزئية دون تكرار أو فشل.
+ *
+ * لا يُنفّذ تلقائياً عند إقلاع التطبيق — عبر `pnpm db:seed` فقط.
+ */
 export async function runDatabaseSeed(dataSource: DataSource) {
   const govRepo = dataSource.getRepository(Governorate);
   const districtRepo = dataSource.getRepository(District);
@@ -13,79 +21,68 @@ export async function runDatabaseSeed(dataSource: DataSource) {
   const versionRepo = dataSource.getRepository(AppVersion);
 
   // 1. بذر المحافظات والأسواق الشعبية لليمن
-  const countGov = await govRepo.count();
-  if (countGov === 0) {
-    // محافظة صنعاء
-    const sanaa = await govRepo.save({
-      nameAr: "صنعاء (الأمانة)",
-      nameEn: "Sanaa",
-      defaultCurrency: Currency.YER_OLD,
+  // ---------------------------------------------------------------------
+  // 1. المحافظات (إضافة السجل الناقص فقط)
+  // ---------------------------------------------------------------------
+  const ensureGovernorate = async (nameAr: string, nameEn: string, currency: Currency) => {
+    const existing = await govRepo.findOne({ where: { nameAr } });
+    if (existing) return existing;
+    return govRepo.save({ nameAr, nameEn, defaultCurrency: currency, isActive: true });
+  };
+
+  const sanaa = await ensureGovernorate("صنعاء (الأمانة)", "Sanaa", Currency.YER_OLD);
+  const aden = await ensureGovernorate("عدن", "Aden", Currency.YER_NEW);
+
+  // ---------------------------------------------------------------------
+  // 2. المديريات (مفتاح منطقي: المحافظة + الاسم العربي)
+  // ---------------------------------------------------------------------
+  const ensureDistrict = async (governorateId: number, nameAr: string, nameEn: string) => {
+    const existing = await districtRepo.findOne({ where: { governorateId, nameAr } });
+    if (existing) return existing;
+    return districtRepo.save({ governorateId, nameAr, nameEn, isActive: true });
+  };
+
+  const sabain = await ensureDistrict(sanaa.id, "مديرية السبعين", "Al-Sabain");
+  const moeain = await ensureDistrict(sanaa.id, "مديرية معين", "Moeen");
+  const sheikh = await ensureDistrict(aden.id, "الشيخ عثمان", "Sheikh Othman");
+
+  // ---------------------------------------------------------------------
+  // 3. الأسواق الشعبية (مفتاح منطقي: المديرية + الاسم العربي)
+  // ---------------------------------------------------------------------
+  const ensureMarket = async (
+    districtId: number,
+    nameAr: string,
+    nameEn: string,
+    centerLatitude: number,
+    centerLongitude: number,
+  ) => {
+    const existing = await marketRepo.findOne({ where: { districtId, nameAr } });
+    if (existing) return existing;
+    return marketRepo.save({
+      districtId,
+      nameAr,
+      nameEn,
+      centerLatitude,
+      centerLongitude,
       isActive: true,
     });
+  };
 
-    const sabain = await districtRepo.save({
-      governorateId: sanaa.id,
-      nameAr: "مديرية السبعين",
-      nameEn: "Al-Sabain",
-      isActive: true,
-    });
+  await ensureMarket(sabain.id, "سوق شميلة الشعبي", "Shumaila Market", 15.3182, 44.2254);
+  await ensureMarket(moeain.id, "سوق مذبح وعلي محسن", "Ali Mohsen Market", 15.3694, 44.1782);
+  await ensureMarket(
+    sheikh.id,
+    "سوق قات الشيخ عثمان المركزي",
+    "Sheikh Othman Central Market",
+    12.8687,
+    44.9961,
+  );
 
-    const moeain = await districtRepo.save({
-      governorateId: sanaa.id,
-      nameAr: "مديرية معين",
-      nameEn: "Moeen",
-      isActive: true,
-    });
-
-    await marketRepo.save([
-      {
-        districtId: sabain.id,
-        nameAr: "سوق شميلة الشعبي",
-        nameEn: "Shumaila Market",
-        centerLatitude: 15.3182,
-        centerLongitude: 44.2254,
-        isActive: true,
-      },
-      {
-        districtId: moeain.id,
-        nameAr: "سوق مذبح وعلي محسن",
-        nameEn: "Ali Mohsen Market",
-        centerLatitude: 15.3694,
-        centerLongitude: 44.1782,
-        isActive: true,
-      },
-    ]);
-
-    // محافظة عدن
-    const aden = await govRepo.save({
-      nameAr: "عدن",
-      nameEn: "Aden",
-      defaultCurrency: Currency.YER_NEW,
-      isActive: true,
-    });
-
-    const sheikh = await districtRepo.save({
-      governorateId: aden.id,
-      nameAr: "الشيخ عثمان",
-      nameEn: "Sheikh Othman",
-      isActive: true,
-    });
-
-    await marketRepo.save([
-      {
-        districtId: sheikh.id,
-        nameAr: "سوق قات الشيخ عثمان المركزي",
-        nameEn: "Sheikh Othman Central Market",
-        centerLatitude: 12.8687,
-        centerLongitude: 44.9961,
-        isActive: true,
-      },
-    ]);
-  }
-
-  // 2. بذر إعدادات الإصدار الافتراضي لموبايل قطفة (وفق ميثاق docs/24 و docs/27)
-  const countVersion = await versionRepo.count();
-  if (countVersion === 0) {
+  // ---------------------------------------------------------------------
+  // 4. إعدادات الإصدار الافتراضي (مفتاح منطقي: المنصة)
+  // ---------------------------------------------------------------------
+  const existingVersion = await versionRepo.findOne({ where: { platform: "android" } });
+  if (!existingVersion) {
     await versionRepo.save({
       platform: "android",
       latestVersion: "1.0.0",
