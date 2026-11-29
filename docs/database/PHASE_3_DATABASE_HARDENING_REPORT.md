@@ -17,8 +17,8 @@
 | DataSource مستقل للـ CLI                     | **PASS**                                    |
 | Scripts الـ Migrations تعمل                  | **PASS**                                    |
 | Baseline Migration يغطي كل Entities          | **PASS**                                    |
-| بناء قاعدة من الصفر عبر Migrations           | **NOT VERIFIED** (يحتاج PostgreSQL)         |
-| تقييم Schema قائمة + Baseline آمن            | **PASS (تصميم)** / **NOT VERIFIED (تنفيذ)** |
+| بناء قاعدة من الصفر عبر Migrations           | **PASS** (نُفّذ فعلياً على قاعدة التطوير)    |
+| تقييم Schema قائمة + Baseline آمن            | **PASS** (إسقاط الجداول القديمة بعد نسخة احتياطية + إعادة بناء) |
 | PostgreSQL إلزامي في Production              | **PASS**                                    |
 | لا In-Memory Fallback في Production          | **PASS**                                    |
 | رفض الإقلاع عند غياب إعدادات PostgreSQL      | **PASS** (مُختبر فعلياً)                    |
@@ -29,7 +29,7 @@
 | أسرار القاعدة غير مكشوفة في السجلات/المستودع | **PASS**                                    |
 | الاختبارات الفعلية ناجحة                     | **PASS** (31 ناجح / 0 فشل / 5 متخطاة تحتاج PostgreSQL) |
 | عدم تضرر تغييرات الوكلاء الآخرين             | **PASS**                                    |
-| Commits عربية منفصلة                         | **PASS** (8 commits)                        |
+| Commits عربية منفصلة                         | **PASS** (12 commits)                       |
 
 ---
 
@@ -326,9 +326,34 @@ E2E-01 … E2E-08 → 8 pass / 0 fail
 
 (أُعيد تكييف الاختبار للتصريح الصريح `NODE_ENV=test + DB_ALLOW_IN_MEMORY=true` بدل الاعتماد على fallback صامت.)
 
-### 10.5 Migration Tests (5) — NOT VERIFIED
+### 10.5 Migration Tests (5) — NOT VERIFIED (آلياً)
 
-`MIG-01…MIG-05` تتطلب `TEST_DATABASE_URL`؛ لا يوجد PostgreSQL في بيئة التنفيذ، لذلك تُسجَّل كـ `skip` صريح.
+`MIG-01…MIG-05` تتطلب `TEST_DATABASE_URL`؛ لا يوجد PostgreSQL محلي في بيئة التنفيذ، لذلك تُسجَّل كـ `skip` صريح.
+
+### 10.6 الترحيل الفعلي على قاعدة التطوير — **PASS**
+
+نُفّذ على قاعدة التطوير الفعلية (Supabase `aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres`) بطلب صريح من مالك المشروع:
+
+1. **فحص أولي (للقراءة فقط):** 10 جداول موجودة، `user_sessions` **مفقود**، لا جدول `migrations`.
+2. **قياس البيانات:** `users=0`, `stores=0`, `products=0`, `reviews=0`, `reports=0`, `lead_clicks=0`, `user_sessions=0`.
+   البيانات الوحيدة الموجودة: `governorates=2`, `districts=3`, `markets=3`, `app_versions=1` — **مطابقة حرفياً** لـ `initial.seed.ts`.
+3. **نسخة احتياطية:** `backups/qatfa-pre-migration-<timestamp>.json` (مستبعدة من Git).
+4. **إسقاط الجداول القديمة:** الـ 10 جداول في `public` فقط — لم تُمس schemas `auth`/`storage`/`vault` التابعة لـ Supabase.
+5. **`db:migration:run`:** نجح — `applied 1 migration(s); pending after: 0`.
+6. **`db:seed`:** نجح — أُعيدت البيانات المرجعية.
+7. **التحقق النهائي:** 12 جدولاً في `public` (11 كياناً + جدول `migrations`)، وأعداد البيانات المرجعية مطابقة للأصل.
+8. **إقلاع التطبيق الفعلي:** `Database connection verified … 1 migration(s) applied` ثم `Nest application successfully started`.
+9. **`GET /api/v1/system/readiness`** على قاعدة حقيقية → **200** مع `database: UP`, `migrations: UP, pending: 0`.
+
+**أعطال اكتُشفت وأُصلحت أثناء التنفيذ (كل منها مُختبَر فعلياً):**
+
+| # | العطل | الإصلاح |
+| --- | --- | --- |
+| 1 | `migration-runner` يقرأ الإعدادات قبل تحميل `.env` | استدعاء `loadEnvFiles()` قبل `loadDatabaseConfig()` |
+| 2 | `Market.centerLatitude/Longitude` بلا `name:` → TypeORM يبحث عن camelCase بينما الـ Schema snake_case | إضافة `@Column({ name: "center_latitude" })` و`center_longitude` |
+| 3 | `initial.seed.ts` يتخطى باقي البذور إذا وُجد سجل جزئي (`countGov === 0`) | إعادة كتابته idempotent لكل سجل بمفتاح منطقي |
+| 4 | شهادة Supabase pooler غير موثوقة في Node | `DB_SSL=true` + `DB_SSL_REJECT_UNAUTHORIZED=false` رسمياً كإعداد بيئي (موثّق)، بدلاً من تثبيتها في الكود |
+| 5 | زمن الاتصال إلى pooler ~7-16 ثانية → انتهاء المهلة | `DB_CONNECT_TIMEOUT_MS=30000` (وليس في الكود) |
 
 **لتشغيلها:**
 
@@ -354,7 +379,7 @@ node --test test/database-migrations.test.mjs
 | #   | البند                                                                                                                   | الإجراء المطلوب                                                                        |
 | --- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | 1   | اختبارات **MIG-01..05** لم تُنفَّذ فعلياً (لا PostgreSQL في البيئة)                                                     | تشغيلها في CI عبر خدمة PostgreSQL قبل الدمج                                            |
-| 2   | **Schema الحية على Supabase لم تُفحص** (لم نشغل أي أمر ضدها)                                                            | pg_dump نسخة احتياطية + `db:migration:show` + مقارنة `migration:generate` قبل Baseline |
+| 2   | **Schema الحية على Supabase**: أُعيد بناؤها بالكامل عبر الـ Baseline (كانت بيانات تطوير فقط، أُخذت نسخة احتياطية) | عند وجود بيانات حقيقية لاحقاً: `pg_dump` + `db:migration:show` + مراجعة `migration:generate` قبل أي Baseline |
 | 3   | `DB_SSL_REJECT_UNAUTHORIZED=true` قد يفشل مع Supabase pooler في بعض إعدادات الشهادة                                     | استخدم CA provider عند الحاجة بدلاً من إسقاط التحقق                                    |
 | 4   | **فصل حسابات DB** موثّق ومتاح عبر `DB_MIGRATION_*` لكنه غير مفعّل في هذه المتغيرات                                      | إنشاء `qatfa_migrator` (DDL) و`qatfa_app` (DML فقط) في الإنتاج                         |
 | 5   | `pnpm-lock.yaml` غير متاح، توصيل `@qatfa/shared-types` متجاهَل في بناء `dist-migrations` (لا يُستورد منه إلا قيم فعلية) | التحقق من CI عند إضافة `@qatfa/shared-types` كـ dependency مثبت                        |
@@ -379,6 +404,9 @@ node --test test/database-migrations.test.mjs
 | 6   | `ee44e51` | `docs(db): تقرير تنفيذ المرحلة الثالثة ونتائج الاختبارات وخطة النشر والاستعادة`          | docs/database/PHASE_3_DATABASE_HARDENING_REPORT.md                                                          |
 | 7   | `a1b6bbc` | `fix(db): رسالة إقلاع آمنة وموحدة عند فشل تهيئة قاعدة البيانات`                            | main.ts, data-source.options.ts, api/package.json, database-guard.test.mjs, REPORT                         |
 | 8   | `bce2a85` | `docs(db): تحديث سجل الـ Commits ونتائج الاختبارات في تقرير المرحلة الثالثة`            | docs/database/PHASE_3_DATABASE_HARDENING_REPORT.md                                                          |
+| 9   | `2f0e44c` | `fix(db): تحميل ملف .env قبل قراءة إعدادات أوامر الترحيل`                                | migration-runner.ts                                                                                         |
+| 10  | `fdf2d00` | `fix(db): مطابقة أسماء أعمدة إحداثيات السوق مع Schema الترحيل`                           | market.entity.ts                                                                                            |
+| 11  | `386a5e2` | `fix(db): جعل بذر البيانات المرجعية idempotent لكل سجل`                                   | initial.seed.ts                                                                                             |
 
 > لم يُنفَّذ **Push / Merge / PR / Deploy** (بانتظار طلب صريح).
 
