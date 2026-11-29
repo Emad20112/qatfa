@@ -13,7 +13,13 @@
     "start": "node apps/api/dist/main.js",
     "start:api": "npm run start:dev --workspace=apps/api",
     "lint": "npx tsc --noEmit -p apps/api/tsconfig.json && npm run lint --workspace=apps/admin",
-    "test": "npm run test --workspace=apps/api"
+    "test": "npm run test --workspace=apps/api",
+    "db:migration:show": "pnpm --filter @qatfa/api db:migration:show",
+    "db:migration:generate": "pnpm --filter @qatfa/api db:migration:generate",
+    "db:migration:create": "pnpm --filter @qatfa/api db:migration:create",
+    "db:migration:run": "pnpm --filter @qatfa/api db:migration:run",
+    "db:migration:revert": "pnpm --filter @qatfa/api db:migration:revert",
+    "db:seed": "pnpm --filter @qatfa/api db:seed"
   },
   "devDependencies": {
     "typescript": "^5.7.3"
