@@ -64,8 +64,8 @@ class ProfileViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void logout() {
-    AuthSession.instance.logout();
+  Future<void> logout() async {
+    await AuthSession.instance.logout();
     _profile = ProfileService.guestProfile;
     _isLoggedOut = false;
     notifyListeners();

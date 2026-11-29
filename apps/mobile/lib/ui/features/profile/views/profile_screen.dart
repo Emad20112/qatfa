@@ -444,7 +444,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
 
     if (confirmed == true) {
-      _viewModel.logout();
+      await _viewModel.logout();
     }
   }
 
