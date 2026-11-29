@@ -15,6 +15,7 @@ import { DataSource } from "typeorm";
 import {
   loadDatabaseConfig,
   describeDatabaseTarget,
+  loadEnvFiles,
 } from "./config/database.config";
 import { createCliDataSource } from "./config/data-source";
 
@@ -108,6 +109,8 @@ async function main(): Promise<void> {
   const revert = args.includes("--revert");
   const showOnly = args.includes("--show");
 
+  // تحميل .env قبل قراءة الإعدادات (أوامر CLI تعمل خارج Nest/ConfigModule).
+  loadEnvFiles(process.env, [".env", "apps/api/.env"]);
   const config = loadDatabaseConfig(process.env);
   if (config.mode !== "postgres") {
     console.error(
