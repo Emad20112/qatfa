@@ -20,6 +20,7 @@ import { AppVersion } from "./entities/app-version.entity";
 import { Review } from "./entities/review.entity";
 import { Report } from "./entities/report.entity";
 import { LeadClick } from "./entities/lead-click.entity";
+import { UserSession } from "./entities/user-session.entity";
 
 // MOCKED — in-memory TypeORM repository store (no PostgreSQL required; data resets on restart)
 class InMemoryStore {
@@ -284,6 +285,7 @@ class InMemoryStore {
     this.tables.set(Review, []);
     this.tables.set(Report, []);
     this.tables.set(LeadClick, []);
+    this.tables.set(UserSession, []);
   }
 }
 
@@ -541,6 +543,7 @@ export class InMemoryRepository<T extends Record<string, any>> {
     Review,
     Report,
     LeadClick,
+    UserSession,
   ]);
 
   constructor(

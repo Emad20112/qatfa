@@ -7,11 +7,28 @@ import {
 import { ConfigService } from "@nestjs/config";
 import Redis, { RedisOptions } from "ioredis";
 
+export interface RateLimitResult {
+  allowed: boolean;
+  remaining: number;
+  resetAfter: number;
+  total: number;
+}
+
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
   private client: Redis | null = null;
   private isConnected = false;
+
+  // مخزن احتياطي في الذاكرة لبيئة الاختبارات المعزولة (Isolated Unit Tests Fallback)
+  private readonly memoryRateLimitMap = new Map<
+    string,
+    { count: number; expiresAt: number }
+  >();
+  private readonly memoryStorageMap = new Map<
+    string,
+    { value: string; expiresAt: number }
+  >();
 
   constructor(private readonly configService: ConfigService) {}
 
@@ -32,7 +49,6 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       connectTimeout: 2000,
       retryStrategy: (times) => {
         if (times > 3) {
-          // التراجع وعدم محاولة الاتصال المتكرر لعدم استنزاف الموارد
           return null;
         }
         return Math.min(times * 500, 2000);
@@ -49,7 +65,9 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
       this.client.on("error", (err) => {
         this.isConnected = false;
-        this.logger.warn(`⚠️ تعذر الاتصال بـ Redis (${err.message}) - سيتم التراجع لقاعدة البيانات المباشرة`);
+        this.logger.warn(
+          `⚠️ تعذر الاتصال بـ Redis (${err.message}) - سيتم التراجع للوضع الاحتياطي`,
+        );
       });
 
       this.client.on("close", () => {
@@ -78,33 +96,184 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     return this.isConnected && this.client !== null && this.client.status === "ready";
   }
 
-  async get<T = any>(key: string): Promise<T | null> {
-    if (!this.isReady || !this.client) return null;
-    try {
-      const data = await this.client.get(key);
-      if (!data) return null;
-      return JSON.parse(data) as T;
-    } catch (err: any) {
-      this.logger.debug(`فشل قراءة الكاش للمفتاح ${key}: ${err.message}`);
+  getClient(): Redis | null {
+    return this.client;
+  }
+
+  /**
+   * تنفيذ فحص وتحديد معدل الطلبات بصورة ذرية (Atomic Rate Limiter) عبر Redis Lua Script
+   * @param key مفتاح القيد (مثل الهاتف أو الـ IP)
+   * @param limit الحد الأقصى المسموح للطلبات
+   * @param windowSeconds نافذة التقييد بالثواني
+   * @param failClosed سياسة الإغلاق عند فشل Redis للعمليات الحساسة
+   */
+  async rateLimit(
+    key: string,
+    limit: number,
+    windowSeconds: number,
+    failClosed = false,
+  ): Promise<RateLimitResult> {
+    const isTest = process.env.NODE_ENV === "test";
+
+    // إذا كان Redis متصلاً وجاهزاً: تنفيذ سكربت Lua الذري
+    if (this.isReady && this.client) {
+      try {
+        // Lua script لضمان المعاملة الذرية (Atomic Execution):
+        // 1. زيادة العداد
+        // 2. إذا كان أول طلب، ضبط الـ TTL
+        // 3. إرجاع العداد والوقت المتبقي
+        const luaScript = `
+          local current = redis.call('INCR', KEYS[1])
+          if tonumber(current) == 1 then
+            redis.call('EXPIRE', KEYS[1], ARGV[1])
+          end
+          local ttl = redis.call('TTL', KEYS[1])
+          return { current, ttl }
+        `;
+
+        const res = (await this.client.eval(
+          luaScript,
+          1,
+          key,
+          windowSeconds.toString(),
+        )) as [number, number];
+
+        const count = Number(res[0]);
+        const ttl = Number(res[1]) > 0 ? Number(res[1]) : windowSeconds;
+
+        return {
+          allowed: count <= limit,
+          remaining: Math.max(0, limit - count),
+          resetAfter: ttl,
+          total: count,
+        };
+      } catch (err: any) {
+        this.logger.error(`فشل استدعاء Redis RateLimit: ${err.message}`);
+        if (failClosed && !isTest) {
+          return {
+            allowed: false,
+            remaining: 0,
+            resetAfter: windowSeconds,
+            total: limit + 1,
+          };
+        }
+      }
+    }
+
+    // إذا تعذر الوصول لـ Redis وكانت العملية حساسة وتستوجب Fail-Closed
+    if (failClosed && !isTest) {
+      this.logger.warn(`تعذر الاتصال بـ Redis وتطبيق سياسة Fail-Closed للمفتاح ${key}`);
+      return {
+        allowed: false,
+        remaining: 0,
+        resetAfter: windowSeconds,
+        total: limit + 1,
+      };
+    }
+
+    // وضع الذاكرة التراجعي لبيئة الاختبارات والتطوير الخفيف
+    const now = Date.now();
+    const entry = this.memoryRateLimitMap.get(key);
+
+    if (!entry || entry.expiresAt <= now) {
+      this.memoryRateLimitMap.set(key, {
+        count: 1,
+        expiresAt: now + windowSeconds * 1000,
+      });
+      return {
+        allowed: true,
+        remaining: Math.max(0, limit - 1),
+        resetAfter: windowSeconds,
+        total: 1,
+      };
+    }
+
+    entry.count += 1;
+    const remainingTtl = Math.max(1, Math.ceil((entry.expiresAt - now) / 1000));
+    return {
+      allowed: entry.count <= limit,
+      remaining: Math.max(0, limit - entry.count),
+      resetAfter: remainingTtl,
+      total: entry.count,
+    };
+  }
+
+  /**
+   * حفظ جلسة أو قيمة مع مدة انتهاء صلاحية محددة
+   */
+  async setWithTtl(key: string, value: any, ttlSeconds: number): Promise<boolean> {
+    const payload = typeof value === "string" ? value : JSON.stringify(value);
+    if (this.isReady && this.client) {
+      try {
+        await this.client.set(key, payload, "EX", ttlSeconds);
+        return true;
+      } catch (err: any) {
+        this.logger.debug(`فشل setWithTtl على Redis: ${err.message}`);
+      }
+    }
+
+    // Fallback للذاكرة
+    this.memoryStorageMap.set(key, {
+      value: payload,
+      expiresAt: Date.now() + ttlSeconds * 1000,
+    });
+    return true;
+  }
+
+  /**
+   * جلب جلسة أو قيمة مؤقتة
+   */
+  async getWithTtl<T = any>(key: string): Promise<T | null> {
+    if (this.isReady && this.client) {
+      try {
+        const data = await this.client.get(key);
+        if (!data) return null;
+        try {
+          return JSON.parse(data) as T;
+        } catch {
+          return data as unknown as T;
+        }
+      } catch (err: any) {
+        this.logger.debug(`فشل getWithTtl على Redis: ${err.message}`);
+      }
+    }
+
+    // Fallback للذاكرة
+    const entry = this.memoryStorageMap.get(key);
+    if (!entry) return null;
+    if (entry.expiresAt <= Date.now()) {
+      this.memoryStorageMap.delete(key);
       return null;
+    }
+    try {
+      return JSON.parse(entry.value) as T;
+    } catch {
+      return entry.value as unknown as T;
     }
   }
 
+  async get<T = any>(key: string): Promise<T | null> {
+    return this.getWithTtl<T>(key);
+  }
+
   async set(key: string, value: any, ttlSeconds?: number): Promise<void> {
-    if (!this.isReady || !this.client) return;
-    try {
-      const payload = JSON.stringify(value);
-      if (ttlSeconds && ttlSeconds > 0) {
-        await this.client.set(key, payload, "EX", ttlSeconds);
-      } else {
+    if (ttlSeconds && ttlSeconds > 0) {
+      await this.setWithTtl(key, value, ttlSeconds);
+      return;
+    }
+    const payload = typeof value === "string" ? value : JSON.stringify(value);
+    if (this.isReady && this.client) {
+      try {
         await this.client.set(key, payload);
+      } catch (err: any) {
+        this.logger.debug(`فشل كتابة الكاش للمفتاح ${key}: ${err.message}`);
       }
-    } catch (err: any) {
-      this.logger.debug(`فشل كتابة الكاش للمفتاح ${key}: ${err.message}`);
     }
   }
 
   async del(key: string): Promise<void> {
+    this.memoryStorageMap.delete(key);
+    this.memoryRateLimitMap.delete(key);
     if (!this.isReady || !this.client) return;
     try {
       await this.client.del(key);

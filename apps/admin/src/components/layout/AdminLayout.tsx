@@ -395,7 +395,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({
                     type="button"
                     onClick={() => {
                       setProfileMenuOpen(false);
-                      logout();
+                      void logout();
                     }}
                     className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 cursor-pointer mt-1"
                   >

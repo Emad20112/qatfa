@@ -2,115 +2,222 @@ import {
   Injectable,
   UnauthorizedException,
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Logger,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
+import { ConfigService } from "@nestjs/config";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
+import * as crypto from "node:crypto";
 import { User } from "../../database/entities/user.entity";
 import { UserRole } from "@qatfa/shared-types";
+import { RedisService } from "../../common/redis/redis.service";
+import { maskPhoneNumber } from "../../common/utils/redaction.util";
+import { SessionService, SessionRequestContext } from "./session/session.service";
+import { TokenService, TokenAudience } from "./token.service";
+import { UserSession } from "../../database/entities/user-session.entity";
+
+export interface IssuedSessionResult {
+  token: string;
+  accessToken: string;
+  tokenType: "Bearer";
+  accessTokenExpiresIn: number;
+  refreshToken: string;
+  session: { id: string; platform: string };
+  user: User;
+  isNewUser: boolean;
+}
 
 export interface OtpLogEntry {
   id: string;
   phoneNumber: string;
   fullName?: string;
-  code: string;
+  code?: string;
   createdAt: string;
   expiresAt: string;
   isUsed: boolean;
   status: "ACTIVE" | "EXPIRED" | "USED";
 }
 
-interface CachedOtp {
-  code: string;
+interface OtpSessionData {
+  hash: string;
   fullName?: string;
   expiresAt: number;
-  lastRequestedAt: number;
   failedAttempts: number;
+  createdAt: number;
 }
 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
-  // مخزن ذاكرة مؤقت لرموز الـ OTP مع تتبع المحاولات ومعدل الطلب
-  private readonly otpCache = new Map<string, CachedOtp>();
 
-  // سجل مركزي لرموز الـ OTP يتاح للوحة التحكم لمتابعة وتجربة رموز الدخول
+  // سجل مركزي للعمليات التشغيلية متاح للإدارة دون كشف الرموز الصريحة
   private readonly otpLogs: OtpLogEntry[] = [];
 
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
+    private readonly redisService: RedisService,
+    private readonly sessionService: SessionService,
+    private readonly tokenService: TokenService,
   ) {}
 
   /**
-   * طلب رمز تحقق OTP وإرساله لسجل لوحة التحكم
+   * توحيد وتنسيق رقم الهاتف بالصيغة الدولية اليمنية القياسية (+967XXXXXXXXX)
+   */
+  normalizePhoneNumber(phoneNumber: string): string {
+    let clean = (phoneNumber || "").replace(/[\s\-\(\)]/g, "");
+    if (!clean.startsWith("+")) {
+      if (clean.startsWith("00967")) {
+        clean = "+" + clean.substring(2);
+      } else if (clean.startsWith("967")) {
+        clean = "+" + clean;
+      } else if (clean.startsWith("0")) {
+        clean = "+967" + clean.substring(1);
+      } else {
+        clean = "+967" + clean;
+      }
+    }
+    return clean;
+  }
+
+  /**
+   * تجزئة وتشفير رمز OTP باستخدام HMAC-SHA256 لمنع التخزين الصريح
+   */
+  private hashOtp(cleanPhone: string, code: string): string {
+    const secret =
+      this.configService.get<string>("OTP_HMAC_SECRET") ||
+      this.configService.get<string>("JWT_SECRET") ||
+      "qatfa_super_secure_otp_hmac_secret_2026";
+    return crypto
+      .createHmac("sha256", secret)
+      .update(`${cleanPhone}:${code}`)
+      .digest("hex");
+  }
+
+  /**
+   * مقارنة آمنة زمنياً (Timing-Safe Comparison) للرمز المدخل ضد التجزئة المخزنة
+   */
+  private verifyOtpHash(
+    cleanPhone: string,
+    candidateCode: string,
+    storedHash: string,
+  ): boolean {
+    const candidateHash = this.hashOtp(cleanPhone, candidateCode);
+    const candidateBuf = Buffer.from(candidateHash, "hex");
+    const storedBuf = Buffer.from(storedHash, "hex");
+    if (candidateBuf.length !== storedBuf.length) {
+      return false;
+    }
+    return crypto.timingSafeEqual(candidateBuf, storedBuf);
+  }
+
+  /**
+   * طلب رمز تحقق OTP وإرساله مع قيود أمان صارمة وموزعة عبر Redis
    */
   async requestOtp(
     phoneNumber: string,
     fullName?: string,
-  ): Promise<{ retryAfterSeconds: number; demoOtp?: string }> {
-    // تنسيق وتوحيد رقم الهاتف بالصيغة الدولية اليمنية +967
-    let cleanPhone = phoneNumber.replace(/\s+/g, "");
-    if (!cleanPhone.startsWith("+")) {
-      if (cleanPhone.startsWith("967")) {
-        cleanPhone = "+" + cleanPhone;
-      } else {
-        cleanPhone = "+967" + cleanPhone;
+    clientIp?: string,
+  ): Promise<{ retryAfterSeconds: number }> {
+    const cleanPhone = this.normalizePhoneNumber(phoneNumber);
+
+    // 1. فحص مهلة إعادة الإرسال (Cooldown: 60 ثانية كحد أدنى لنفس الرقم)
+    const cooldownKey = `cooldown:otp:${cleanPhone}`;
+    const cooldownActive = await this.redisService.get(cooldownKey);
+    if (cooldownActive) {
+      throw new HttpException(
+        "يرجى الانتظار دقيقة واحدة قبل طلب إعادة إرسال رمز التحقق",
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    // 2. فحص وتطبيق Rate Limiting لكل رقم هاتف: أقصى حد 3 طلبات لكل 10 دقائق (600 ثانية)
+    // مع تطبيق سياسة Fail-Closed للعمليات الحساسة
+    const phoneLimit = await this.redisService.rateLimit(
+      `ratelimit:otp:phone:${cleanPhone}`,
+      3,
+      600,
+      true,
+    );
+    if (!phoneLimit.allowed) {
+      this.logger.warn(
+        `تجاوز حد طلبات OTP لرقم الهاتف ${maskPhoneNumber(cleanPhone)}`,
+      );
+      throw new HttpException(
+        "تم تجاوز الحد المسموح به من طلبات رمز التحقق، يرجى المحاولة بعد قليل",
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    // 3. فحص وتطبيق Rate Limiting لكل عنوان IP: أقصى حد 10 طلبات في الساعة (3600 ثانية)
+    if (clientIp) {
+      const ipLimit = await this.redisService.rateLimit(
+        `ratelimit:otp:ip:${clientIp}`,
+        10,
+        3600,
+        false,
+      );
+      if (!ipLimit.allowed) {
+        this.logger.warn(`تجاوز حد طلبات OTP لعنوان الـ IP [${clientIp}]`);
+        throw new HttpException(
+          "تم تجاوز الحد المسموح به من الطلبات، يرجى المحاولة لاحقاً",
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
       }
     }
 
+    // 4. توليد رمز OTP تشفيري عشوائي آمن (CSPRNG) مكون من 6 أرقام بالضبط
+    const otpCode = crypto.randomInt(100000, 1000000).toString();
+    const otpHash = this.hashOtp(cleanPhone, otpCode);
+
     const now = Date.now();
-    const existing = this.otpCache.get(cleanPhone);
+    const ttlSeconds = 5 * 60; // 5 دقائق صلاحية الرمز
+    const expiresAtMs = now + ttlSeconds * 1000;
 
-    // حماية معدل الطلب: منع تكرار الطلب خلال أقل من 25 ثانية
-    if (existing && now - existing.lastRequestedAt < 25 * 1000) {
-      const waitRemaining = Math.ceil(
-        (25 * 1000 - (now - existing.lastRequestedAt)) / 1000,
-      );
-      throw new BadRequestException(
-        `يرجى الانتظار ${waitRemaining} ثانية قبل إعادة إرسال رمز التحقق`,
-      );
-    }
-
-    // توليد رمز OTP مكون من 6 أرقام عشوائية
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAtMs = now + 5 * 60 * 1000; // صلاحية 5 دقائق
-
-    this.otpCache.set(cleanPhone, {
-      code: otpCode,
-      fullName: fullName?.trim() || existing?.fullName,
+    // 5. حفظ جلسة OTP المشفرة في Redis مع مدة الصلاحية التلقائية TTL
+    const sessionKey = `otp:session:${cleanPhone}`;
+    const sessionData: OtpSessionData = {
+      hash: otpHash,
+      fullName: fullName?.trim(),
       expiresAt: expiresAtMs,
-      lastRequestedAt: now,
       failedAttempts: 0,
-    });
+      createdAt: now,
+    };
+    await this.redisService.setWithTtl(sessionKey, sessionData, ttlSeconds);
 
-    // تسجيل الرمز في سجل لوحة التحكم الإدارية
+    // 6. تثبيت قيد مهلة إعادة الإرسال (Cooldown) لـ 60 ثانية
+    await this.redisService.setWithTtl(cooldownKey, "1", 60);
+
+    // 7. توثيق العملية في السجل التشغيلي للمراقبة الإدارية (مع حجب الرمز الصريح تماماً)
     const logEntry: OtpLogEntry = {
-      id: "otp_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+      id: "otp_" + Date.now() + "_" + crypto.randomUUID().substring(0, 8),
       phoneNumber: cleanPhone,
-      fullName: fullName?.trim() || existing?.fullName || "مستخدم جديد",
-      code: otpCode,
+      fullName: fullName?.trim() || "مستخدم جديد",
+      code: "******", // حجب كامل للرمز حتى للمشرفين
       createdAt: new Date(now).toISOString(),
       expiresAt: new Date(expiresAtMs).toISOString(),
       isUsed: false,
       status: "ACTIVE",
     };
 
-    // إدراج الرمز في بداية القائمة والاحتفاظ بآخر 100 رمز
     this.otpLogs.unshift(logEntry);
     if (this.otpLogs.length > 100) {
       this.otpLogs.pop();
     }
 
+    // 8. تسجيل أمني آمن (بدون كشف الرمز الصريح أو رقم الهاتف الكامل)
     this.logger.log(
-      `تم توليد رمز OTP للرقم ${cleanPhone} (${fullName || "غير محدد"}): [${otpCode}] ومشاركته مع لوحة التحكم`,
+      `تم إنشاء طلب رمز OTP بنجاح لرقم الهاتف ${maskPhoneNumber(cleanPhone)}`,
     );
 
+    // إرجاع مهلة الانتظار فقط دون أي رمز تجريبي
     return {
       retryAfterSeconds: 60,
-      demoOtp: process.env.NODE_ENV !== "production" ? otpCode : undefined,
     };
   }
 
@@ -122,46 +229,60 @@ export class AuthService {
     code: string,
     fullName?: string,
     role?: string,
-  ): Promise<{ token: string; user: User; isNewUser: boolean }> {
-    let cleanPhone = phoneNumber.replace(/\s+/g, "");
-    if (!cleanPhone.startsWith("+")) {
-      if (cleanPhone.startsWith("967")) {
-        cleanPhone = "+" + cleanPhone;
-      } else {
-        cleanPhone = "+967" + cleanPhone;
-      }
+    context?: Partial<SessionRequestContext>,
+  ): Promise<IssuedSessionResult> {
+    const cleanPhone = this.normalizePhoneNumber(phoneNumber);
+    const sessionKey = `otp:session:${cleanPhone}`;
+
+    // التحقق من وجود جلسة OTP سارية في Redis
+    const session = await this.redisService.getWithTtl<OtpSessionData>(sessionKey);
+
+    if (!session) {
+      throw new UnauthorizedException(
+        "لم يتم طلب رمز تحقق لهذا الرقم أو انتهت صلاحيته",
+      );
     }
 
-    const cached = this.otpCache.get(cleanPhone);
-    const isValidTestCode =
-      process.env.NODE_ENV !== "production" && code === "123456";
-
-    if (!isValidTestCode) {
-      if (!cached) {
-        throw new UnauthorizedException("لم يتم طلب رمز تحقق لهذا الرقم أو انتهت صلاحيته");
-      }
-
-      if (cached.expiresAt < Date.now()) {
-        this.otpCache.delete(cleanPhone);
-        throw new UnauthorizedException("انتهت صلاحية رمز التحقق (أكثر من 5 دقائق)");
-      }
-
-      if (cached.code !== code) {
-        cached.failedAttempts += 1;
-        if (cached.failedAttempts >= 5) {
-          this.otpCache.delete(cleanPhone);
-          throw new UnauthorizedException(
-            "تم تجاوز عدد المحاولات الخاطئة المسموح بها، يرجى طلب رمز جديد",
-          );
-        }
-        throw new UnauthorizedException("رمز التحقق غير صحيح، يرجى إعادة المحاولة");
-      }
+    if (session.expiresAt < Date.now()) {
+      await this.redisService.del(sessionKey);
+      throw new UnauthorizedException(
+        "انتهت صلاحية رمز التحقق (أكثر من 5 دقائق)",
+      );
     }
 
-    // تم التحقق بنجاح: استهلاك الرمز لمرة واحدة
-    this.otpCache.delete(cleanPhone);
+    // مطابقة الرمز المدخل تشفيرياً (لا وجود لأي رمز ثابت مثل 123456)
+    const isCodeValid = this.verifyOtpHash(cleanPhone, code.trim(), session.hash);
 
-    // تحديث حالة السجل في لوحة التحكم الإدارية
+    if (!isCodeValid) {
+      session.failedAttempts = (session.failedAttempts || 0) + 1;
+
+      // عند تجاوز 5 محاولات فاشلة: إلغاء وإتلاف الرمز فوراً
+      if (session.failedAttempts >= 5) {
+        await this.redisService.del(sessionKey);
+        this.logger.warn(
+          `تم إتلاف رمز OTP لرقم الهاتف ${maskPhoneNumber(cleanPhone)} بسبب تجاوز 5 محاولات خاطئة`,
+        );
+        throw new UnauthorizedException(
+          "تم تجاوز عدد المحاولات الخاطئة المسموح بها، يرجى طلب رمز جديد",
+        );
+      }
+
+      // تحديث عدد المحاولات الفاشلة في Redis مع الاحتفاظ بالـ TTL المتبقي
+      const remainingSeconds = Math.max(
+        1,
+        Math.ceil((session.expiresAt - Date.now()) / 1000),
+      );
+      await this.redisService.setWithTtl(sessionKey, session, remainingSeconds);
+
+      throw new UnauthorizedException(
+        "رمز التحقق غير صحيح، يرجى إعادة المحاولة",
+      );
+    }
+
+    // نجح التحقق: إتلاف الرمز فوراً لمنع إعادة الاستخدام (Single-Use Invalidation)
+    await this.redisService.del(sessionKey);
+
+    // تحديث حالة السجل التشغيلي
     const matchedLog = this.otpLogs.find(
       (l) => l.phoneNumber === cleanPhone && !l.isUsed,
     );
@@ -178,7 +299,7 @@ export class AuthService {
 
     let isNewUser = false;
     const resolvedName =
-      fullName?.trim() || cached?.fullName?.trim() || "مستخدم قطفة";
+      fullName?.trim() || session?.fullName?.trim() || "مستخدم قطفة";
 
     const targetRole =
       role === "SELLER" || role === UserRole.SELLER
@@ -212,22 +333,208 @@ export class AuthService {
       }
     }
 
-    const token = this.jwtService.sign({
-      sub: user.id,
-      phoneNumber: user.phoneNumber,
-      fullName: user.fullName,
-      role: user.role,
+    const issued = await this.issueSessionForUser(user, "qatfa-mobile", {
+      platform: "mobile",
+      scope: "user",
+      deviceId: context?.deviceId,
+      deviceName: context?.deviceName,
+      ip: context?.ip,
+      userAgent: context?.userAgent,
     });
 
+    this.logger.log(
+      `تم التحقق ومصادقة المستخدم بنجاح لرقم الهاتف: ${maskPhoneNumber(cleanPhone)}`,
+    );
+
     return {
-      token,
+      ...issued,
       user,
       isNewUser,
     };
   }
 
+  // ---------------------------------------------------------------------------
+  // إصدار الجلسات (Access قصير العمر + Refresh مع تدوير)
+  // ---------------------------------------------------------------------------
+
   /**
-   * جلب سجل رموز التحقق للمشرفين في لوحة التحكم
+   * ينشئ جلسة جديدة في قاعدة البيانات ويصدر زوج الرموز المرتبط بها.
+   */
+  async issueSessionForUser(
+    user: User,
+    audience: TokenAudience,
+    context: SessionRequestContext,
+  ): Promise<Omit<IssuedSessionResult, "user" | "isNewUser">> {
+    const { session, refreshToken } = await this.sessionService.createSession(
+      user.id,
+      context,
+    );
+
+    const { accessToken, expiresIn } = this.tokenService.signAccessToken({
+      userId: user.id,
+      sessionId: session.id,
+      role: user.role,
+      tokenVersion: user.tokenVersion ?? 0,
+      audience,
+      phoneNumber: user.phoneNumber,
+      fullName: user.fullName,
+    });
+
+    return {
+      token: accessToken,
+      accessToken,
+      tokenType: "Bearer",
+      accessTokenExpiresIn: expiresIn,
+      refreshToken,
+      session: { id: session.id, platform: session.platform },
+    };
+  }
+
+  /**
+   * تجديد الجلسة مع تدوير Refresh Token.
+   * يعيد بيانات كافية لبناء استجابة موحدة على مستوى الـ Controller.
+   */
+  async refreshSession(
+    rawRefreshToken: string | undefined,
+    context?: { ip?: string; userAgent?: string },
+  ): Promise<{
+    accessToken: string;
+    token: string;
+    tokenType: "Bearer";
+    accessTokenExpiresIn: number;
+    refreshToken: string;
+    session: { id: string; platform: string };
+    user: User;
+  }> {
+    const outcome = await this.sessionService.rotate(rawRefreshToken, {
+      ip: context?.ip,
+      userAgent: context?.userAgent,
+    });
+
+    if (!this.sessionService.isSuccess(outcome)) {
+      const failureCode =
+        outcome.code ?? "INVALID_REFRESH_TOKEN";
+      throw new UnauthorizedException({
+        statusCode: 401,
+        code: failureCode,
+        message:
+          failureCode === "SESSION_EXPIRED"
+            ? "انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجددًا"
+            : "جلسة غير صالحة أو تم إبطالها",
+      });
+    }
+
+    const user = await this.userRepository.findOne({
+      where: { id: outcome.userId },
+      relations: ["store"],
+    });
+    if (!user || !user.isActive) {
+      // المستخدم معطل: لا نمنح رموزاً جديدة ونبطل الجلسة فوراً
+      await this.sessionService.revokeSession(
+        outcome.session,
+        "ACCOUNT_DISABLED",
+      );
+      throw new UnauthorizedException({
+        statusCode: 401,
+        code: "SESSION_REVOKED",
+        message: "الحساب غير مصرح له أو تم إيقافه",
+      });
+    }
+
+    const audience: TokenAudience =
+      outcome.session.scope === "admin" ? "qatfa-admin" : "qatfa-mobile";
+    const { accessToken, expiresIn } = this.tokenService.signAccessToken({
+      userId: user.id,
+      sessionId: outcome.session.id,
+      role: user.role,
+      tokenVersion: user.tokenVersion ?? 0,
+      audience,
+      phoneNumber: user.phoneNumber,
+      fullName: user.fullName,
+    });
+
+    return {
+      accessToken,
+      token: accessToken,
+      tokenType: "Bearer",
+      accessTokenExpiresIn: expiresIn,
+      refreshToken: outcome.refreshToken,
+      session: {
+        id: outcome.session.id,
+        platform: outcome.session.platform,
+      },
+      user,
+    };
+  }
+
+  /**
+   * إبطال جلسة واحدة — Idempotent.
+   * يعيد revoked=false إذا لم يكن الرمز معروفاً/مطابقاً للسر الموجود.
+   */
+  async logout(rawRefreshToken: string | undefined): Promise<{
+    revoked: boolean;
+    sessionId?: string;
+  }> {
+    if (!rawRefreshToken) return { revoked: true };
+    return this.sessionService.revokeByRefreshToken(rawRefreshToken, "LOGOUT");
+  }
+
+  /** إبطال كل جلسات المستخدم (جميع الأجهزة) */
+  async logoutAll(userId: string): Promise<{ revokedCount: number }> {
+    const revokedCount = await this.sessionService.revokeAllForUser(
+      userId,
+      "LOGOUT_ALL",
+    );
+    return { revokedCount };
+  }
+
+  /** قائمة الجلسات النشطة (بلا أسرار) */
+  async listSessions(
+    userId: string,
+    currentSessionId?: string,
+  ): Promise<
+    Array<{
+      id: string;
+      platform: string;
+      scope: string;
+      deviceName: string | null;
+      createdAt: Date;
+      lastUsedAt: Date | null;
+      idleExpiresAt: Date;
+      absoluteExpiresAt: Date;
+      current: boolean;
+    }>
+  > {
+    const sessions = await this.sessionService.listActiveForUser(userId);
+    return sessions.map((s) => ({
+      id: s.id,
+      platform: s.platform,
+      scope: s.scope,
+      deviceName: s.deviceName,
+      createdAt: s.createdAt,
+      lastUsedAt: s.lastUsedAt,
+      idleExpiresAt: s.idleExpiresAt,
+      absoluteExpiresAt: s.absoluteExpiresAt,
+      current: s.id === currentSessionId,
+    }));
+  }
+
+  /** إبطال جلسة محددة يملكها المستخدم نفسه فقط (منع IDOR) */
+  async revokeSessionOwnedByUser(
+    userId: string,
+    sessionId: string,
+  ): Promise<{ revoked: boolean }> {
+    const session = await this.sessionService.findById(sessionId);
+    if (!session || session.userId !== userId) {
+      // نعيد نتيجة نجاح منطقية دون تأكيد وجود جلسة لطرف آخر
+      return { revoked: false };
+    }
+    await this.sessionService.revokeSession(session, "ADMIN_REVOKE");
+    return { revoked: true };
+  }
+
+  /**
+   * جلب السجلات التشغيلية للمشرفين المخولين فقط مع حجب الرموز الصريحة وأرقام الهواتف
    */
   getOtpLogs(): OtpLogEntry[] {
     const now = Date.now();
@@ -240,7 +547,13 @@ export class AuthService {
         status = "EXPIRED";
       }
       return {
-        ...log,
+        id: log.id,
+        phoneNumber: maskPhoneNumber(log.phoneNumber),
+        fullName: log.fullName,
+        code: "******", // محجوب تشفيرياً
+        createdAt: log.createdAt,
+        expiresAt: log.expiresAt,
+        isUsed: log.isUsed,
         status,
       };
     });

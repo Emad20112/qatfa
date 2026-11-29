@@ -25,6 +25,7 @@ dist/
 build/
 coverage/
 *.tsbuildinfo
+apps/admin/.test-build/
 
 # Environment & Secrets (Crucial Security)
 .env*

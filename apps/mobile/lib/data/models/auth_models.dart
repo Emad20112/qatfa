@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:equatable/equatable.dart';
 
 /// بيانات المستخدم المصادق في منصة قطفة
@@ -91,6 +92,25 @@ class AuthUser extends Equatable {
   bool get isSeller => role == 'SELLER' || role == 'VENDOR';
   bool get isAdmin => role == 'ADMIN' || role == 'MODERATOR';
 
+  /// تسلسل آمن للتخزين الدائم (لا يحتوي أي أسرار، فقط بيانات عرض).
+  String encodeForStorage() => jsonEncode(toJson());
+
+  /// استعادة من التخزين المحلي؛ تعيد null عند تلف البيانات بدلاً من جلسة وهمية.
+  static AuthUser? tryDecodeStored(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return null;
+      final user = AuthUser.fromJson(decoded);
+      if (user.id.trim().isEmpty || user.phoneNumber.trim().isEmpty) {
+        return null;
+      }
+      return user;
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   List<Object?> get props => [
         id,
@@ -133,18 +153,36 @@ class AuthResult {
   final String token;
   final AuthUser user;
   final bool isNewUser;
+  final String? refreshToken;
+  final int? accessTokenExpiresIn;
+  final String? sessionId;
+  final String tokenType;
 
   const AuthResult({
     required this.token,
     required this.user,
     this.isNewUser = false,
+    this.refreshToken,
+    this.accessTokenExpiresIn,
+    this.sessionId,
+    this.tokenType = 'Bearer',
   });
 
+  /// يدعم الاسمين `token` و`accessToken` في نفس العقد للتوافق بين المنصات.
   factory AuthResult.fromJson(Map<String, dynamic> json) {
+    final session = json['session'];
     return AuthResult(
-      token: json['token']?.toString() ?? '',
+      token: (json['accessToken'] ?? json['token'])?.toString() ?? '',
       user: AuthUser.fromJson(json['user'] as Map<String, dynamic>? ?? {}),
       isNewUser: json['isNewUser'] ?? false,
+      refreshToken: json['refreshToken']?.toString(),
+      accessTokenExpiresIn: (json['accessTokenExpiresIn'] as num?)?.toInt(),
+      sessionId:
+          session is Map<String, dynamic> ? session['id']?.toString() : null,
+      tokenType: json['tokenType']?.toString() ?? 'Bearer',
     );
   }
+
+  bool get hasRefreshToken =>
+      refreshToken != null && refreshToken!.trim().isNotEmpty;
 }

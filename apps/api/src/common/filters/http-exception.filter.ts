@@ -7,6 +7,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import { ApiResponse } from "@qatfa/shared-types";
+import { redactSensitiveData } from "../utils/redaction.util";
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -31,8 +32,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
         errorDetail = (res as any).error || null;
       }
     } else if (exception instanceof Error) {
+      // حجب وتنقية أي معطيات حساسة قد تظهر في مسار الطلب أو رسالة الخطأ
+      const safeUrl = typeof request?.url === "string" ? request.url.split("?")[0] : "[UNKNOWN]";
       this.logger.error(
-        `Unhandled Exception at ${request.url}: ${exception.message}`,
+        `Unhandled Exception at ${safeUrl}: ${exception.message}`,
         exception.stack,
       );
     }
@@ -43,7 +46,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message: Array.isArray(message) ? message.join("، ") : message,
       data: null,
       error:
-        errorDetail ||
+        redactSensitiveData(errorDetail) ||
         (exception instanceof Error ? exception.name : "INTERNAL_SERVER_ERROR"),
     };
 

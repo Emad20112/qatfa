@@ -27,7 +27,24 @@ const queryClient = new QueryClient({
 });
 
 const AdminRouterShell: React.FC = () => {
-  const { user } = useAuth();
+  const { user, phase } = useAuth();
+
+  // لا تُعرض أي صفحة إدارية قبل اكتمال فحص الجلسة (استعادة بلا وميض)
+  if (phase === "initializing") {
+    return (
+      <div
+        dir="rtl"
+        role="status"
+        aria-live="polite"
+        className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-600"
+      >
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-9 w-9 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />
+          <p className="text-sm font-medium">جارٍ التحقق من جلسة الإدارة…</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!user) {
     return <AdminLoginView />;

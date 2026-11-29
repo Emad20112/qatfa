@@ -8,19 +8,33 @@ import {
   Patch,
   Post,
   Query,
+  Req,
+  Res,
+  UnauthorizedException,
   UseGuards,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import { AppUpdateType, Currency, StockStatus, UserRole } from "@qatfa/shared-types";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Public, Roles } from "../../common/decorators/roles.decorator";
 import { RolesGuard } from "../../common/guards/roles.guard";
 import { User } from "../../database/entities/user.entity";
+import { AuthService } from "../auth/auth.service";
+import {
+  clearAdminRefreshCookie,
+  readAdminRefreshCookie,
+  setAdminRefreshCookie,
+} from "../auth/admin-refresh-cookie";
+import { AdminPasswordDto } from "./dto/admin-auth.dto";
 import { AdminService } from "./admin.service";
 
 @Controller("admin")
 export class AdminController {
-  constructor(private readonly adminService: AdminService) {}
+  constructor(
+    private readonly adminService: AdminService,
+    private readonly authService: AuthService,
+  ) {}
 
   @Public()
   @Get("auth/status")
@@ -31,28 +45,155 @@ export class AdminController {
   @Public()
   @Post("auth/claim")
   @HttpCode(HttpStatus.OK)
-  claimAdmin(@Body("password") password: string) {
-    return this.adminService.claimAdminAccount(password);
+  async claimAdmin(
+    @Body() dto: AdminPasswordDto,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const result = await this.adminService.claimAdminAccount(dto.password);
+    setAdminRefreshCookie(reply, result.refreshToken, req);
+    return {
+      message: "تم تفعيل حساب الإدارة",
+      data: this.publicAdminSession(result),
+    };
   }
 
   @Public()
   @Post("auth/login")
   @HttpCode(HttpStatus.OK)
-  loginAdmin(@Body("password") password: string) {
-    return this.adminService.loginAdmin(password);
+  async loginAdmin(
+    @Body() dto: AdminPasswordDto,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const result = await this.adminService.loginAdmin(dto.password);
+    setAdminRefreshCookie(reply, result.refreshToken, req);
+    return {
+      message: "تم تسجيل الدخول بنجاح",
+      data: this.publicAdminSession(result),
+    };
   }
 
+  /**
+   * استعادة الجلسة بعد تحديث الصفحة: يقرأ Refresh Token من HttpOnly Cookie
+   * ويعيد Access Token جديداً (في الذاكرة) مع تدوير الكوكي.
+   * ملاحظة: المتصفح يُرسل هذا الطلب عادةً بلا جسم؛ لذلك يتقبّل دالة الجبس
+   * ضمناً عبر إضافة مسار فارغ حتى لا يرفض Fastify الطلب بـ 400 قبل الوصول.
+   */
   @Public()
+  @Post("auth/refresh")
+  @HttpCode(HttpStatus.OK)
+  async refreshAdminSession(
+    @Body() _emptyBody: Record<string, unknown> | undefined,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const refreshToken = readAdminRefreshCookie(req);
+    if (!refreshToken) {
+      clearAdminRefreshCookie(reply, req);
+      throw new UnauthorizedException({
+        statusCode: 401,
+        code: "INVALID_REFRESH_TOKEN",
+        message: "لا توجد جلسة إدارة نشطة",
+      });
+    }
+    try {
+      const result = await this.authService.refreshSession(refreshToken, {
+        ip: req.ip,
+        userAgent: req.headers["user-agent"] as string | undefined,
+      });
+
+      // منع استخدام جلسة مستخدم عادي على لوحة الإدارة (Scope isolation)
+      const admin = await this.adminService.getAdminById(result.user.id);
+      if (!admin || result.session.platform !== "admin") {
+        throw new Error("NOT_ADMIN_SCOPE");
+      }
+
+      setAdminRefreshCookie(reply, result.refreshToken, req);
+      return {
+        message: "تم تجديد جلسة الإدارة",
+        data: {
+          token: result.accessToken,
+          accessToken: result.accessToken,
+          tokenType: result.tokenType,
+          accessTokenExpiresIn: result.accessTokenExpiresIn,
+          user: this.adminService.mapAdminUser(admin),
+        },
+      };
+    } catch {
+      clearAdminRefreshCookie(reply, req);
+      throw new UnauthorizedException({
+        statusCode: 401,
+        code: "SESSION_REVOKED",
+        message: "انتهت جلسة الإدارة، يرجى تسجيل الدخول مجددًا",
+      });
+    }
+  }
+
+  /** إبطال جلسة الإدارة على الخادم + مسح الكوكي (Idempotent) */
+  @Public()
+  @Post("auth/logout")
+  @HttpCode(HttpStatus.OK)
+  async logoutAdmin(
+    @Body() _emptyBody: Record<string, unknown> | undefined,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const refreshToken = readAdminRefreshCookie(req);
+    const result = await this.authService.logout(refreshToken);
+    clearAdminRefreshCookie(reply, req);
+    return {
+      message: "تم تسجيل الخروج",
+      data: { revoked: result.revoked },
+    };
+  }
+
+  /** جلسة الإدارة الحالية (للاستعادة بعد التحديث إن وُجد Access في الذاكرة) */
+  @UseGuards(AuthGuard("jwt"), RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MODERATOR)
+  @Get("auth/me")
+  async getAdminMe(@CurrentUser() user: User) {
+    const admin = await this.adminService.getAdminById(user.id);
+    if (!admin) {
+      throw new UnauthorizedException("الحساب الإداري غير مصرح له");
+    }
+    return {
+      message: "جلسة الإدارة الحالية",
+      data: { user: this.adminService.mapAdminUser(admin) },
+    };
+  }
+
+  /** لا يُرسَل Refresh Token أبداً في جسم الاستجابة للإدارة؛ فقط عبر الكوكي */
+  private publicAdminSession(result: {
+    token: string;
+    accessToken: string;
+    tokenType: string;
+    accessTokenExpiresIn: number;
+    session: { id: string; platform: string };
+    user: unknown;
+  }) {
+    return {
+      token: result.accessToken,
+      accessToken: result.accessToken,
+      tokenType: result.tokenType,
+      accessTokenExpiresIn: result.accessTokenExpiresIn,
+      session: result.session,
+      user: result.user,
+    };
+  }
+
+  @UseGuards(AuthGuard("jwt"), RolesGuard)
+  @Roles(UserRole.ADMIN)
   @Get("auth/otp-logs")
   getPublicOtpLogs() {
     return {
-      message: "سجل رموز التحقق (OTP) للتجربة والمراقبة",
+      message: "سجل رموز التحقق (OTP) للمشرفين",
       data: this.adminService.getOtpLogs(),
     };
   }
 
   @UseGuards(AuthGuard("jwt"), RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.MODERATOR)
+  @Roles(UserRole.ADMIN)
   @Get("otp-logs")
   getOtpLogs() {
     return {

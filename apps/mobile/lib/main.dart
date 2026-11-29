@@ -8,9 +8,12 @@ import 'logic/blocs/drops_feed_bloc.dart';
 import 'logic/blocs/markets_bloc.dart';
 import 'logic/blocs/city_selector_bloc.dart';
 import 'data/services/auth_session.dart';
+import 'data/services/session/session_manager.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // تهيئة مركزية واحدة للجلسة (قراءة آمنة واحدة، بدون طلبات شبكة)
+  await SessionManager.instance.init();
   await AuthSession.instance.init();
   runApp(const QatfaApp());
 }

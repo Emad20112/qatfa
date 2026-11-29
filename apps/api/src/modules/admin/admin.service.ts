@@ -635,21 +635,11 @@ export class AdminService {
       "تم إعداد كلمة مرور الإدارة الأولية بنجاح",
     );
 
-    const token = this.jwtService.sign({
-      sub: admin.id,
-      phoneNumber: admin.phoneNumber,
-      role: admin.role,
-    });
+    const issued = await this.issueAdminSession(admin);
 
     return {
-      token,
-      user: {
-        id: admin.id,
-        fullName: admin.fullName,
-        role: admin.role,
-        roleLabel: "مدير النظام",
-        avatarUrl: "/images/avatar-ahmed.jpg",
-      },
+      ...issued,
+      user: this.mapAdminUser(admin),
     };
   }
 
@@ -674,22 +664,45 @@ export class AdminService {
     }
 
     const admin = await this.ensureAdminUser();
-    const token = this.jwtService.sign({
-      sub: admin.id,
-      phoneNumber: admin.phoneNumber,
-      role: admin.role,
-    });
+    const issued = await this.issueAdminSession(admin);
 
     return {
-      token,
-      user: {
-        id: admin.id,
-        fullName: admin.fullName,
-        role: admin.role,
-        roleLabel: "مدير النظام",
-        avatarUrl: "/images/avatar-ahmed.jpg",
-      },
+      ...issued,
+      user: this.mapAdminUser(admin),
     };
+  }
+
+  /**
+   * إصدار جلسة إدارة كاملة: Access قصير العمر + Refresh/HttpOnly Cookie.
+   * تُستدعى بعد التحقق من كلمة مرور الإدارة فقط.
+   */
+  private async issueAdminSession(admin: User) {
+    return this.authService.issueSessionForUser(admin, "qatfa-admin", {
+      platform: "admin",
+      scope: "admin",
+      deviceName: "لوحة الإدارة",
+    });
+  }
+
+  /** بيانات المستخدم الإدارية القابلة للإرجاع للعميل */
+  mapAdminUser(admin: User) {
+    return {
+      id: admin.id,
+      fullName: admin.fullName,
+      role: admin.role,
+      roleLabel: "مدير النظام",
+      avatarUrl: "/images/avatar-ahmed.jpg",
+    };
+  }
+
+  /** تحقق من صلاحية أن الحساب إداري فعلاً قبل إصدار أي جلسة إدارة */
+  async getAdminById(userId: string): Promise<User | null> {
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user || !user.isActive) return null;
+    if (user.role !== UserRole.ADMIN && user.role !== UserRole.MODERATOR) {
+      return null;
+    }
+    return user;
   }
 
   private recordAudit(

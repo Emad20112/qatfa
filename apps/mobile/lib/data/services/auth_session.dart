@@ -1,94 +1,91 @@
-import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../models/auth_models.dart';
 
-/// مدير جلسة المستخدم وحالة المصادقة الحالية (Singleton) مع الحفظ الدائم بالجهاز
+import '../models/auth_models.dart';
+import 'session/auth_tokens.dart';
+import 'session/session_manager.dart';
+
+/// واجهة توافقية لبقية التطبيق فوق [SessionManager].
+///
+/// لم يعد يُخزَّن أي رمز في SharedPreferences؛ التخزين الآمن للجلسة مسؤولية
+/// [SessionManager]. يبقى SharedPreferences هنا فقط لعَلم إرشادي غير حساس
+/// (إتمام الجولة التعريفية) لا علاقة له بالمصادقة.
 class AuthSession {
   static final AuthSession instance = AuthSession._internal();
   AuthSession._internal();
 
-  static const String _tokenKey = 'auth_token';
-  static const String _userKey = 'auth_user';
+  static const String _onboardingSeenKey = 'has_seen_onboarding';
 
-  AuthUser? _currentUser;
-  String? _token;
-  bool _isInitialized = false;
+  final SessionManager _sessions = SessionManager.instance;
 
-  bool get isAuthenticated => _currentUser != null && _token != null;
+  // ملاحظة: يُقبل Access Token بلا Refresh Token للتوافق مع مسارات قديمة،
+  // لكن جلسات الإنتاج الجديدة تحمل Refresh دائماً (انظر AuthRepository).
+
+  bool get isAuthenticated => _sessions.isAuthenticated;
   bool get isGuest => !isAuthenticated;
+  AuthUser? get currentUser => _sessions.currentUser;
+  String? get token => _sessions.accessToken;
+  String? get refreshToken => _sessions.refreshToken;
+  bool get isInitialized => _sessions.isInitialized;
 
-  AuthUser? get currentUser => _currentUser;
-  String? get token => _token;
-  bool get isInitialized => _isInitialized;
+  /// استعادة الجلسة عند إقلاع التطبيق (مرة واحدة، بدون أي طلب شبكة).
+  Future<void> init() => _sessions.init();
 
-  bool get _isTesting => !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+  /// اعتماد جلسة جديدة بعد نجاح التحقق.
+  /// يُعاد Future؛ يُنصح بـ await له، لكنه آمن أيضاً إن لم يُنتظر.
+  Future<void> setAuthenticated(
+    AuthUser user,
+    String accessToken, {
+    String? refreshToken,
+    int accessTokenExpiresIn = 900,
+    String? sessionId,
+  }) {
+    final tokens = AuthTokens(
+      accessToken: accessToken,
+      refreshToken: (refreshToken != null && refreshToken.trim().isNotEmpty)
+          ? refreshToken
+          : null,
+      accessTokenExpiresAt:
+          DateTime.now().add(Duration(seconds: accessTokenExpiresIn)),
+      sessionId: sessionId,
+    );
 
-  /// تهيئة واسترجاع الجلسة المحفوظة عند إقلاع التطبيق
-  Future<void> init() async {
-    if (_isTesting) {
-      _isInitialized = true;
-      return;
+    // جلسة إنتاج كاملة (Access + Refresh) تُخزّن في التخزين الآمن.
+    if (tokens.hasRefreshToken) {
+      return _sessions.establish(tokens: tokens, user: user);
     }
 
+    // مسار توافقي: Access فقط (بلا Refresh) — يُبقى في الذاكرة للجلسة الحالية
+    // ولا يُدّعى أنه جلسة قابلة للاستعادة بعد إعادة التشغيل.
+    return _sessions.establishInMemory(tokens: tokens, user: user);
+  }
+
+  Future<void> updateUser(AuthUser updatedUser) =>
+      _sessions.updateUser(updatedUser);
+
+  /// تسجيل الخروج المحلي: حذف كامل لبيانات الجلسة من التخزين الآمن.
+  /// إبطال الجلسة على الخادم يتم في AuthRepository قبل/بعد هذا النداء.
+  Future<void> logout() => _sessions.clearSession();
+}
+
+/// عَلم غير حساس (إتمام الجولة التعريفية) — ليس جزءاً من بيانات الجلسة.
+class OnboardingFlag {
+  static Future<bool> hasSeen() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final savedToken = prefs.getString(_tokenKey);
-      final savedUserJson = prefs.getString(_userKey);
-
-      if (savedToken != null &&
-          savedToken.isNotEmpty &&
-          savedUserJson != null &&
-          savedUserJson.isNotEmpty) {
-        final Map<String, dynamic> userMap = jsonDecode(savedUserJson);
-        _currentUser = AuthUser.fromJson(userMap);
-        _token = savedToken;
-      }
-    } catch (_) {
-      // في حالة حدوث أي تعذر في القراءة نبدأ الجلسة كضيف بأمان
-    } finally {
-      _isInitialized = true;
+      return prefs.getBool(AuthSession._onboardingSeenKey) ?? false;
+    } catch (e) {
+      debugPrint('[OnboardingFlag] تعذر قراءة العَلم: ${e.runtimeType}');
+      return false;
     }
   }
 
-  /// تعيين الجلسة وتخزينها دائمياً على ذاكرة الهاتف
-  Future<void> setAuthenticated(AuthUser user, String token) async {
-    _currentUser = user;
-    _token = token;
-
-    if (_isTesting) return;
-
+  static Future<void> markSeen() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_tokenKey, token);
-      await prefs.setString(_userKey, jsonEncode(user.toJson()));
-    } catch (_) {}
-  }
-
-  /// تحديث بيانات المستخدم الحالي مع حفظ التغييرات دائمياً
-  Future<void> updateUser(AuthUser updatedUser) async {
-    _currentUser = updatedUser;
-
-    if (_isTesting) return;
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_userKey, jsonEncode(updatedUser.toJson()));
-    } catch (_) {}
-  }
-
-  /// تسجيل الخروج وحذف البيانات المحفوظة من الجهاز
-  Future<void> logout() async {
-    _currentUser = null;
-    _token = null;
-
-    if (_isTesting) return;
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_tokenKey);
-      await prefs.remove(_userKey);
-    } catch (_) {}
+      await prefs.setBool(AuthSession._onboardingSeenKey, true);
+    } catch (e) {
+      debugPrint('[OnboardingFlag] تعذر حفظ العَلم: ${e.runtimeType}');
+    }
   }
 }

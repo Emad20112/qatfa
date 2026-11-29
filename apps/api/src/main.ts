@@ -18,8 +18,18 @@ import { resolveAdminDistPath } from "./common/spa.controller";
 async function bootstrap() {
   const logger = new Logger("QatfaBootstrap");
 
+  // إعدادات البروكسي الموثوق (Trusted Proxy) لمنع تزوير عنوان IP
+  const trustProxyEnv = process.env.TRUST_PROXY;
+  const trustProxy =
+    trustProxyEnv === "true"
+      ? true
+      : trustProxyEnv && trustProxyEnv !== "false"
+        ? trustProxyEnv
+        : false;
+
   const fastifyAdapter = new FastifyAdapter({
     logger: false,
+    trustProxy,
   });
 
   const app = await NestFactory.create<NestFastifyApplication>(
