@@ -7,6 +7,7 @@ import 'package:qatfa/data/services/auth_session.dart';
 import 'package:qatfa/ui/features/auth/view_models/auth_view_model.dart';
 import 'package:qatfa/ui/features/auth/views/login_screen.dart';
 import 'package:qatfa/ui/features/auth/views/otp_verification_screen.dart';
+import 'package:qatfa/ui/features/auth/views/signup_screen.dart';
 import 'package:qatfa/ui/features/seller/views/seller_onboarding_screen.dart';
 
 class FakeAuthRepository implements IAuthRepository {
@@ -126,7 +127,7 @@ void main() {
   });
 
   group('Auth UI Widget Tests', () {
-    testWidgets('LoginScreen renders inputs and initiates OTP request',
+    testWidgets('LoginScreen matches Figma without role selector and initiates OTP',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1.0;
@@ -147,38 +148,104 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('مرحباً بك في قَطفة 🌿'), findsOneWidget);
-      expect(find.text('بيانات الدخول السريع'), findsOneWidget);
-      expect(find.text('صفتك في منصة قطفة'), findsOneWidget);
-      expect(find.text('مشتري (زبون)'), findsOneWidget);
-      expect(find.text('مقاوِتي (بائع)'), findsOneWidget);
+      expect(find.text('مرحباً بعودتك!'), findsOneWidget);
+      expect(find.text('تسجيل الدخول'), findsWidgets);
+      expect(find.text('رقم الهاتف'), findsOneWidget);
+      expect(find.text('كلمة المرور'), findsOneWidget);
+      expect(find.text('نسيت كلمة المرور؟'), findsOneWidget);
+      expect(find.text('ليس لديك حساب؟'), findsOneWidget);
+      expect(find.text('إنشاء حساب'), findsOneWidget);
+
+      // التأكد من عدم وجود محدد النوع مشتري/بائع في شاشة تسجيل الدخول
+      expect(find.text('مشتري'), findsNothing);
+      expect(find.text('بائع'), findsNothing);
+      expect(find.byKey(const Key('role_option_customer')), findsNothing);
+      expect(find.byKey(const Key('role_option_seller')), findsNothing);
+
+      // إدخال رقم الهاتف وكلمة المرور
+      await tester.enterText(
+        find.byKey(const Key('login_phone_field')),
+        '772233445',
+      );
+      await tester.enterText(
+        find.byKey(const Key('login_password_field')),
+        '123456',
+      );
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('login_submit_button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(vm.status, equals(AuthStatus.otpSent));
+      expect(vm.phoneNumber, equals('+967772233445'));
+    });
+
+    testWidgets('SignUpScreen matches Figma with role toggle and validates inputs',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final fakeRepo = FakeAuthRepository();
+      final vm = AuthViewModel(authRepository: fakeRepo);
+      addTearDown(() => vm.dispose());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: SignUpScreen(viewModel: vm),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('أنشئ حسابك في قطفة'), findsOneWidget);
+      expect(find.text('مشتري'), findsOneWidget);
+      expect(find.text('بائع'), findsOneWidget);
+      expect(find.text('بيانات المشتري'), findsOneWidget);
       expect(find.text('الاسم الكامل'), findsOneWidget);
-      expect(find.text('رقم الهاتف اليمني'), findsOneWidget);
-      expect(find.text('+967'), findsOneWidget);
-      expect(find.text('إرسال رمز التحقق (OTP)'), findsOneWidget);
+      expect(find.text('رقم الهاتف'), findsOneWidget);
+      expect(find.text('كلمة المرور'), findsOneWidget);
+      expect(find.text('تأكيد كلمة المرور'), findsOneWidget);
+      expect(find.text('إنشاء حساب'), findsOneWidget);
+      expect(find.text('لديك حساب بالفعل؟'), findsOneWidget);
 
       // اختبار تبديل الصفة إلى بائع
       await tester.tap(find.byKey(const Key('role_option_seller')));
       await tester.pump();
       expect(vm.isSellerRole, isTrue);
+      expect(find.text('بيانات البائع'), findsOneWidget);
 
       // إعادة التبديل إلى مشتري
       await tester.tap(find.byKey(const Key('role_option_customer')));
       await tester.pump();
       expect(vm.isSellerRole, isFalse);
+      expect(find.text('بيانات المشتري'), findsOneWidget);
 
-      // إدخال الاسم ورقم الهاتف
-      final nameField = find.byType(TextField).at(0);
-      final phoneField = find.byType(TextField).at(1);
-
-      await tester.enterText(nameField, 'زيد الهمداني');
-      await tester.enterText(phoneField, '772233445');
+      // إدخال الحقول والموافقة على الشروط
+      await tester.enterText(
+        find.byKey(const Key('signup_name_field')),
+        'زيد الهمداني',
+      );
+      await tester.enterText(
+        find.byKey(const Key('signup_phone_field')),
+        '772233445',
+      );
+      await tester.enterText(
+        find.byKey(const Key('signup_password_field')),
+        '123456',
+      );
+      await tester.enterText(
+        find.byKey(const Key('signup_confirm_password_field')),
+        '123456',
+      );
+      await tester.tap(find.byKey(const Key('terms_checkbox')));
       await tester.pump();
 
-      expect(find.text('يمن موبايل'), findsWidgets);
-
-      // الضغط على إرسال رمز التحقق
-      await tester.tap(find.text('إرسال رمز التحقق (OTP)'));
+      await tester.tap(find.byKey(const Key('signup_submit_button')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
@@ -199,10 +266,10 @@ void main() {
       final fakeRepo = FakeAuthRepository();
       final vm = AuthViewModel(authRepository: fakeRepo);
       addTearDown(() => vm.dispose());
+
       await vm.requestOtp(phone: '772233445', name: 'زيد الهمداني');
 
       bool verified = false;
-
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
@@ -244,6 +311,7 @@ void main() {
       final fakeRepo = FakeAuthRepository();
       final vm = AuthViewModel(authRepository: fakeRepo, initialRole: 'SELLER');
       addTearDown(() => vm.dispose());
+
       await vm.requestOtp(phone: '772233445', name: 'أبو صالح المقاوِتي');
 
       await tester.pumpWidget(
@@ -273,6 +341,7 @@ void main() {
       });
 
       AuthSession.instance.logout();
+
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
@@ -290,7 +359,6 @@ void main() {
       // إدخال اسم المفرش ورقم المفرش
       final storeNameField = find.byType(TextField).at(0);
       final stallLocField = find.byType(TextField).at(1);
-
       await tester.enterText(storeNameField, 'مفرش الأمانة الفاخر');
       await tester.enterText(stallLocField, 'مفرش 18 - بوابة 3');
       await tester.pump();
