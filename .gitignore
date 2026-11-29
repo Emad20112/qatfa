@@ -26,6 +26,8 @@ build/
 coverage/
 *.tsbuildinfo
 apps/admin/.test-build/
+apps/api/dist-migrations/
+apps/api/dist-smoke/
 
 # Environment & Secrets (Crucial Security)
 .env*

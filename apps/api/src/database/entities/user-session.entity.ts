@@ -4,7 +4,10 @@ import {
   Column,
   CreateDateColumn,
   Index,
+  ManyToOne,
+  JoinColumn,
 } from "typeorm";
+import { User } from "./user.entity";
 
 export type SessionPlatform = "mobile" | "admin";
 export type SessionScope = "user" | "admin";
@@ -32,6 +35,10 @@ export class UserSession {
 
   @Column({ name: "user_id", type: "uuid" })
   userId: string;
+
+  @ManyToOne(() => User, { onDelete: "CASCADE" })
+  @JoinColumn({ name: "user_id" })
+  user?: User;
 
   @Column({ type: "varchar", length: 16, default: "mobile" })
   platform: SessionPlatform;
