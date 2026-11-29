@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { DatabaseModule } from "./database/database.module";
+import { DatabaseLifecycleModule } from "./database/database-lifecycle.module";
 import { RedisModule } from "./common/redis/redis.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { UsersModule } from "./modules/users/users.module";
@@ -20,6 +21,7 @@ import { SpaController } from "./common/spa.controller";
       envFilePath: [".env", "apps/api/.env"],
     }),
     DatabaseModule.forRoot(),
+    DatabaseLifecycleModule,
     RedisModule,
     AuthModule,
     UsersModule,
