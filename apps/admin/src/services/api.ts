@@ -1,9 +1,53 @@
 import { AppUpdateType, Currency, StockStatus, UserRole } from "@qatfa/shared-types";
+import {
+  classifyStatus,
+  isAuthEndpoint,
+  PROACTIVE_REFRESH_SKEW_MS,
+} from "./session-policy";
 
 let inMemoryToken: string | null = null;
+let inMemoryTokenExpiresAt: number | null = null;
+
+export function getTokenExpiresAt(): number | null {
+  return inMemoryTokenExpiresAt;
+}
+
+/**
+ * يحدد ما إذا كان يلزم تجديد مسبق قبل إرسال الطلب. رمز بلا موعد لا يُجدد
+ * استباقياً (السيرفر يرده بـ 401 ويُعالج تلقائياً).
+ */
+export function shouldRefreshProactively(
+  now: number = Date.now(),
+  skewMs = PROACTIVE_REFRESH_SKEW_MS,
+): boolean {
+  if (!inMemoryToken || inMemoryTokenExpiresAt == null) return false;
+  return inMemoryTokenExpiresAt - now <= skewMs;
+}
+
+function rememberToken(payload: any): void {
+  const data = payload?.data ?? payload;
+  inMemoryToken = (data?.accessToken as string | undefined) ?? null;
+  const expiresIn = Number(data?.accessTokenExpiresIn);
+  inMemoryTokenExpiresAt =
+    Number.isFinite(expiresIn) && expiresIn > 0
+      ? Date.now() + expiresIn * 1000
+      : null;
+}
+
+/**
+ * مستمع لإنهاء الجلسة (401 غير قابل للإصلاح): يضبطه AuthProvider
+ * ليُسقط حالة المستخدم ويعيد عرض شاشة تسجيل الدخول.
+ */
+type SessionExpiredHandler = () => void;
+let onSessionExpired: SessionExpiredHandler | null = null;
+
+export function setSessionExpiredHandler(handler: SessionExpiredHandler | null) {
+  onSessionExpired = handler;
+}
 
 export function setApiToken(token: string | null) {
   inMemoryToken = token;
+  if (!token) inMemoryTokenExpiresAt = null;
 }
 
 export function getApiToken(): string | null {
@@ -19,10 +63,79 @@ export class ApiError extends Error {
   }
 }
 
+const AUTH_PATHS_FALLBACK = ["/admin/auth/login", "/admin/auth/claim", "/admin/auth/refresh", "/admin/auth/logout"];
+
+function isAuthPath(path: string): boolean {
+  return isAuthEndpoint(path) || AUTH_PATHS_FALLBACK.some((p) => path.startsWith(p));
+}
+
+function readPayload(response: Response): Promise<any> {
+  return response.json().catch(() => ({}));
+}
+
+/**
+ * تجديد جلسة الإدارة عبر Refresh Token المخزّن في HttpOnly Cookie.
+ * لا يُرسَل/يُقرأ أي Refresh Token من JavaScript إطلاقاً.
+ * Single-Flight: كل الطلبات المتزامنة تشترك في نفس الطلب.
+ */
+let refreshInFlight: Promise<boolean> | null = null;
+
+export function refreshAdminSession(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    try {
+      const response = await fetch(`/api/v1/admin/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const payload = await readPayload(response);
+      if (!response.ok || payload?.success === false) {
+        inMemoryToken = null;
+        return false;
+      }
+      const data = payload?.data ?? payload;
+      if (!data?.accessToken) {
+        inMemoryToken = null;
+        return false;
+      }
+      rememberToken(payload);
+      return true;
+    } catch {
+      // خطأ شبكة: لا نمسح الرمز؛ قد تنجح المحاولة لاحقاً
+      return false;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+  return refreshInFlight;
+}
+
+/**
+ * إبطال جلسة الإدارة على الخادم + إسقاط الرمز من الذاكرة.
+ * يعمل حتى لو فشلت الشبكة (المتصفح سيحذف الكوكي عند انتهاء صلاحيتها فقط).
+ */
+export async function logoutAdminSession(): Promise<void> {
+  try {
+    await fetch(`/api/v1/admin/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+    });
+  } catch {
+    // لا يمكن إثبات الإبطال البعيد؛ نُسقط الحالة محلياً على أي حال
+  } finally {
+    inMemoryToken = null;
+  }
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
+  { retryOnUnauthorized = true }: { retryOnUnauthorized?: boolean } = {},
 ): Promise<T> {
+  if (shouldRefreshProactively() && !isAuthPath(path)) {
+    await refreshAdminSession();
+  }
+
   const headers: Record<string, string> = {
     ...(options.body ? { "Content-Type": "application/json" } : {}),
     ...(options.headers as Record<string, string> | undefined),
@@ -35,9 +148,23 @@ export async function apiFetch<T>(
   const response = await fetch(`/api/v1${path}`, {
     ...options,
     headers,
+    credentials: "include",
   });
 
-  const payload = await response.json().catch(() => ({}));
+  const payload = await readPayload(response);
+
+  // 401 (غير مصادق) -> محاولة تجديد واحدة. 403 (ممنوع) لا تجلب تجديداً.
+  if (
+    classifyStatus(response.status) === "refresh" &&
+    retryOnUnauthorized &&
+    !isAuthPath(path)
+  ) {
+    const refreshed = await refreshAdminSession();
+    if (refreshed) {
+      return apiFetch<T>(path, options, { retryOnUnauthorized: false });
+    }
+    onSessionExpired?.();
+  }
 
   if (!response.ok || payload?.success === false) {
     throw new ApiError(
@@ -69,6 +196,8 @@ export interface AdminUserSession {
 
 export interface AdminLoginResponse {
   token: string;
+  accessToken?: string;
+  accessTokenExpiresIn?: number;
   user: AdminUserSession;
 }
 
@@ -169,6 +298,11 @@ export interface DashboardResponse {
 
 export const adminApi = {
   getAuthStatus: () => apiFetch<AuthStatusResponse>("/admin/auth/status"),
+  /** جلسة الإدارة الحالية من الخادم (تتضمن Access Token جديداً عند التجديد) */
+  getAdminMe: () =>
+    apiFetch<{ user: AdminUserSession; accessToken?: string }>("/admin/auth/me"),
+  /** تسجيل الخروج على الخادم + مسح الكوكي (Idempotent) */
+  logoutAdmin: () => logoutAdminSession(),
   claimAdmin: (password: string) =>
     apiFetch<AdminLoginResponse>("/admin/auth/claim", {
       method: "POST",
@@ -344,7 +478,7 @@ export const adminApi = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
-  getOtpLogs: () => apiFetch<OtpLogRecord[]>("/admin/auth/otp-logs"),
+  getOtpLogs: () => apiFetch<OtpLogRecord[]>("/admin/otp-logs"),
 };
 
 export interface OtpLogRecord {
