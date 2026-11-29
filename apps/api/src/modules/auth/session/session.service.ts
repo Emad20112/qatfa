@@ -28,6 +28,7 @@ export type RefreshFailureCode =
 export type RefreshOutcome =
   | {
       ok: true;
+      success: true;
       session: UserSession;
       refreshToken: string;
       userId: string;
@@ -35,6 +36,7 @@ export type RefreshOutcome =
     }
   | {
       ok: false;
+      success: false;
       code: RefreshFailureCode;
       replayDetected?: boolean;
     };
@@ -206,7 +208,7 @@ export class SessionService {
   ): Promise<RefreshOutcome> {
     const parsed = this.parseRefreshToken(rawRefreshToken);
     if (!parsed) {
-      return { ok: false, code: "INVALID_REFRESH_TOKEN" };
+      return { ok: false, success: false, code: "INVALID_REFRESH_TOKEN" };
     }
 
     const lockKey = parsed.sessionId;
@@ -226,6 +228,23 @@ export class SessionService {
     return task;
   }
 
+  /**
+   * التحقق من النجاح بطريقة صريحة (writeable discriminant) بدلاً من الاعتماد
+   * على تقليص الأنواع الذي يتأثر بإعداد strictNullChecks=false في المشروع.
+   */
+  isSuccess(
+    outcome: RefreshOutcome,
+  ): outcome is Extract<RefreshOutcome, { success: true }> {
+    return outcome.success === true;
+  }
+
+  failure(
+    code: RefreshFailureCode,
+    replayDetected = false,
+  ): RefreshOutcome {
+    return { ok: false, success: false, code, replayDetected };
+  }
+
   private async performRotation(
     parsed: ParsedRefreshToken,
     ctx?: Partial<SessionRequestContext>,
@@ -235,7 +254,7 @@ export class SessionService {
 
     const session = await this.findForUpdate(parsed.sessionId);
     if (!session) {
-      return { ok: false, code: "SESSION_NOT_FOUND" };
+      return { ok: false, success: false, code: "SESSION_NOT_FOUND" };
     }
 
     const scope: SessionScope = session.scope ?? "user";
@@ -251,6 +270,7 @@ export class SessionService {
       }
       return {
         ok: false,
+        success: false,
         code: "SESSION_REVOKED",
         replayDetected: Boolean(wasRotated),
       };
@@ -268,6 +288,7 @@ export class SessionService {
           // على الأرجح طلبان متزامنان من نفس الجهاز؛ نرفض فقط بلا إبطال العائلة.
           return {
             ok: false,
+            success: false,
             code: "INVALID_REFRESH_TOKEN",
             replayDetected: false,
           };
@@ -275,12 +296,13 @@ export class SessionService {
         await this.handleReplay(session, "REUSE_DETECTED");
         return {
           ok: false,
+          success: false,
           code: "SESSION_REVOKED",
           replayDetected: true,
         };
       }
       // سر غير مطابق لأي تجزئة معروفة
-      return { ok: false, code: "INVALID_REFRESH_TOKEN" };
+      return { ok: false, success: false, code: "INVALID_REFRESH_TOKEN" };
     }
 
     const idleExpired =
@@ -292,7 +314,7 @@ export class SessionService {
         session,
         idleExpired ? "IDLE_TIMEOUT" : "EXPIRED",
       );
-      return { ok: false, code: "SESSION_EXPIRED" };
+      return { ok: false, success: false, code: "SESSION_EXPIRED" };
     }
 
     // --- تدوير ذري ---
@@ -318,6 +340,7 @@ export class SessionService {
 
     return {
       ok: true,
+      success: true,
       session: updated,
       refreshToken: this.buildOpaqueToken(session.id, secret),
       userId: session.userId,

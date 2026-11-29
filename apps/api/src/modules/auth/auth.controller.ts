@@ -6,13 +6,19 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  Req,
+  Param,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
+import { FastifyRequest } from "fastify";
 import { AuthService } from "./auth.service";
 import { RequestOtpDto, VerifyOtpDto } from "./dto/auth.dto";
-import { Public } from "../../common/decorators/roles.decorator";
+import { LogoutSessionDto, RefreshSessionDto } from "./dto/session.dto";
+import { Public, Roles } from "../../common/decorators/roles.decorator";
+import { RolesGuard } from "../../common/guards/roles.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { User } from "../../database/entities/user.entity";
+import { UserRole } from "@qatfa/shared-types";
 
 @Controller("auth")
 export class AuthController {
@@ -21,8 +27,13 @@ export class AuthController {
   @Public()
   @Post("request-otp")
   @HttpCode(HttpStatus.OK)
-  async requestOtp(@Body() dto: RequestOtpDto) {
-    const result = await this.authService.requestOtp(dto.phoneNumber, dto.fullName);
+  async requestOtp(@Body() dto: RequestOtpDto, @Req() req?: FastifyRequest) {
+    const clientIp = req?.ip;
+    const result = await this.authService.requestOtp(
+      dto.phoneNumber,
+      dto.fullName,
+      clientIp,
+    );
     return {
       message: "تم إرسال رمز التحقق بنجاح",
       data: result,
@@ -33,8 +44,8 @@ export class AuthController {
   @Public()
   @Post("otp/request")
   @HttpCode(HttpStatus.OK)
-  async requestOtpAlias(@Body() dto: RequestOtpDto) {
-    return this.requestOtp(dto);
+  async requestOtpAlias(@Body() dto: RequestOtpDto, @Req() req?: FastifyRequest) {
+    return this.requestOtp(dto, req);
   }
 
   @Public()
@@ -61,11 +72,13 @@ export class AuthController {
     return this.verifyOtp(dto);
   }
 
-  @Public()
+  // مسار سجلات OTP محمي بالمصادقة والصلاحيات الإدارية المشددة
+  @UseGuards(AuthGuard("jwt"), RolesGuard)
+  @Roles(UserRole.ADMIN)
   @Get("otp-logs")
   getOtpLogs() {
     return {
-      message: "سجل رموز التحقق اللحظي",
+      message: "سجل رموز التحقق التشغيلي للمشرفين",
       data: this.authService.getOtpLogs(),
     };
   }
@@ -77,6 +90,92 @@ export class AuthController {
     return {
       message: "بيانات المستخدم الحالي",
       data: fullUser,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // إدارة الجلسات (Phase 2) — عقد موحد للموبايل
+  // ---------------------------------------------------------------------------
+
+  /**
+   * تجديد الجلسة مع تدوير Refresh Token.
+   * يعيد رمزاً جديداً دائماً + Refresh Token جديداً، والرمز القديم يُرفض بعدها.
+   */
+  @Public()
+  @Post("refresh")
+  @HttpCode(HttpStatus.OK)
+  async refreshSession(
+    @Body() dto: RefreshSessionDto,
+    @Req() req?: FastifyRequest,
+  ) {
+    const result = await this.authService.refreshSession(dto.refreshToken, {
+      ip: req?.ip,
+      userAgent: req?.headers?.["user-agent"] as string | undefined,
+    });
+    return {
+      message: "تم تجديد الجلسة بنجاح",
+      data: result,
+    };
+  }
+
+  /**
+   * إبطال الجلسة على الخادم (Idempotent): يعيد 200 حتى لو كانت مبطلة مسبقاً أو غير موجودة.
+   */
+  @Public()
+  @Post("logout")
+  @HttpCode(HttpStatus.OK)
+  async logout(@Body() dto: LogoutSessionDto) {
+    const result = await this.authService.logout(dto.refreshToken);
+    return {
+      message: "تم تسجيل الخروج",
+      data: result,
+    };
+  }
+
+  /** إبطال كل الجلسات (كل الأجهزة) — يتطلب Access Token صالحاً لمستخدمها */
+  @UseGuards(AuthGuard("jwt"))
+  @Post("logout-all")
+  @HttpCode(HttpStatus.OK)
+  async logoutAll(@CurrentUser() user: User) {
+    const result = await this.authService.logoutAll(user.id);
+    return {
+      message: "تم تسجيل الخروج من جميع الأجهزة",
+      data: result,
+    };
+  }
+
+  /** قائمة الجلسات النشطة للمستخدم الحالي (بلا أسرار) */
+  @UseGuards(AuthGuard("jwt"))
+  @Get("sessions")
+  async listSessions(@CurrentUser() user: User, @Req() req?: FastifyRequest) {
+    const currentSessionId = (
+      req as unknown as { authSessionId?: string } | undefined
+    )?.authSessionId;
+    const sessions = await this.authService.listSessions(
+      user.id,
+      currentSessionId,
+    );
+    return {
+      message: "الجلسات النشطة",
+      data: sessions,
+    };
+  }
+
+  /** إبطال جلسة محددة يملكها المستخدم نفسه فقط */
+  @UseGuards(AuthGuard("jwt"))
+  @Post("sessions/:id/revoke")
+  @HttpCode(HttpStatus.OK)
+  async revokeSession(
+    @CurrentUser() user: User,
+    @Param("id") sessionId: string,
+  ) {
+    const result = await this.authService.revokeSessionOwnedByUser(
+      user.id,
+      sessionId,
+    );
+    return {
+      message: result.revoked ? "تم إبطال الجلسة" : "الجلسة غير موجودة أو لا تخصك",
+      data: result,
     };
   }
 }
