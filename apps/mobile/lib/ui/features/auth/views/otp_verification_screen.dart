@@ -3,6 +3,7 @@ import '../../../../core/responsive/text_scaler_boundary.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/buttons/qatfa_primary_button.dart';
+import '../../seller/views/seller_onboarding_screen.dart';
 import '../view_models/auth_view_model.dart';
 
 /// شاشة إدخال رمز التحقق (OTP Verification Screen)
@@ -70,6 +71,21 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     final success = await widget.viewModel.verifyOtp(code);
     if (success && mounted) {
       widget.onVerificationSuccess?.call();
+
+      // إذا كان المستخدم قد اختار دور "بائع مقاوِتي" ولم يوثق متجره بعد، نوجهه لواجهة إعداد موقعه وسوقه
+      if (widget.viewModel.selectedRole == 'SELLER' &&
+          (widget.viewModel.user?.storeId == null ||
+              widget.viewModel.user!.storeId!.isEmpty)) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => SellerOnboardingScreen(
+              onComplete: widget.onVerificationSuccess,
+            ),
+          ),
+        );
+        return;
+      }
+
       Navigator.of(context).popUntil((route) => route.isFirst);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../core/widgets/navigation/qatfa_bottom_nav_bar.dart';
+import '../data/services/auth_session.dart';
+import '../ui/features/auth/views/login_screen.dart';
 import '../ui/features/bookings/views/bookings_screen.dart';
 import '../ui/features/home/views/home_screen.dart';
 import '../ui/features/markets/views/markets_screen.dart';
 import '../ui/features/profile/views/profile_screen.dart';
 import '../ui/features/seller/views/quick_publish_screen.dart';
+import '../ui/features/seller/views/seller_onboarding_screen.dart';
 
 /// الشاشة الهيكلية الرئيسية للتطبيق (Main Shell Screen)
 /// تربط شريط التنقل السفلي المطور مع التبويبات الأربعة وزر النشر العائم
@@ -26,8 +29,35 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   void _openQuickPublish() {
+    if (AuthSession.instance.isGuest) {
+      // توجيه المستخدم الضيف مباشرة إلى واجهة تسجيل الدخول كبائع مقاوِتي
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const LoginScreen(initialRole: 'SELLER'),
+        ),
+      );
+      return;
+    }
+
+    final user = AuthSession.instance.currentUser;
+    if (user != null && !user.isSeller) {
+      // إذا كان مسجلاً كمشتري ويريد نشر قطفة، يوجه لإعداد مفرشه كبائع
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const SellerOnboardingScreen(),
+        ),
+      );
+      return;
+    }
+
+    // للمقاوتي المسجل، فتح شاشة النشر السريع
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const QuickPublishScreen()),
+      MaterialPageRoute(
+        builder: (_) => QuickPublishScreen(
+          storeName: user?.storeName ?? 'مفرش القات المختار',
+          sellerPhoneNumber: user?.phoneNumber ?? '+967777111222',
+        ),
+      ),
     );
   }
 

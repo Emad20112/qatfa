@@ -45,6 +45,7 @@ export class AuthController {
       dto.phoneNumber,
       dto.code,
       dto.fullName,
+      dto.role,
     );
     return {
       message: "تم التحقق وتسجيل الدخول بنجاح",

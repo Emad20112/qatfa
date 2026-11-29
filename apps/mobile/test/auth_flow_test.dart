@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qatfa/core/theme/app_theme.dart';
 import 'package:qatfa/data/models/auth_models.dart';
 import 'package:qatfa/data/repositories/auth_repository.dart';
+import 'package:qatfa/data/services/auth_session.dart';
 import 'package:qatfa/ui/features/auth/view_models/auth_view_model.dart';
 import 'package:qatfa/ui/features/auth/views/login_screen.dart';
 import 'package:qatfa/ui/features/auth/views/otp_verification_screen.dart';
+import 'package:qatfa/ui/features/seller/views/seller_onboarding_screen.dart';
 
 class FakeAuthRepository implements IAuthRepository {
   AuthUser? _currentUser;
@@ -15,6 +17,7 @@ class FakeAuthRepository implements IAuthRepository {
   Future<OtpRequestResult> requestOtp({
     required String phoneNumber,
     String? fullName,
+    String? role,
   }) async {
     if (shouldFail) {
       throw Exception('تعذر إرسال الرمز للرقم');
@@ -31,6 +34,7 @@ class FakeAuthRepository implements IAuthRepository {
     required String phoneNumber,
     required String code,
     String? fullName,
+    String? role,
   }) async {
     if (shouldFail || code != '654321') {
       throw Exception('رمز التحقق غير صحيح');
@@ -39,7 +43,7 @@ class FakeAuthRepository implements IAuthRepository {
       id: 'usr_test_101',
       phoneNumber: phoneNumber,
       fullName: fullName ?? 'أحمد صالح الحشيشي',
-      role: 'CUSTOMER',
+      role: role ?? 'CUSTOMER',
     );
     return AuthResult(
       token: 'jwt_mock_token_101',
@@ -145,10 +149,23 @@ void main() {
 
       expect(find.text('مرحباً بك في قَطفة 🌿'), findsOneWidget);
       expect(find.text('بيانات الدخول السريع'), findsOneWidget);
+      expect(find.text('صفتك في منصة قطفة'), findsOneWidget);
+      expect(find.text('مشتري (زبون)'), findsOneWidget);
+      expect(find.text('مقاوِتي (بائع)'), findsOneWidget);
       expect(find.text('الاسم الكامل'), findsOneWidget);
       expect(find.text('رقم الهاتف اليمني'), findsOneWidget);
       expect(find.text('+967'), findsOneWidget);
       expect(find.text('إرسال رمز التحقق (OTP)'), findsOneWidget);
+
+      // اختبار تبديل الصفة إلى بائع
+      await tester.tap(find.byKey(const Key('role_option_seller')));
+      await tester.pump();
+      expect(vm.isSellerRole, isTrue);
+
+      // إعادة التبديل إلى مشتري
+      await tester.tap(find.byKey(const Key('role_option_customer')));
+      await tester.pump();
+      expect(vm.isSellerRole, isFalse);
 
       // إدخال الاسم ورقم الهاتف
       final nameField = find.byType(TextField).at(0);
@@ -212,6 +229,80 @@ void main() {
 
       expect(vm.status, equals(AuthStatus.authenticated));
       expect(verified, isTrue);
+    });
+
+    testWidgets(
+        'Seller role OTP verification navigates to SellerOnboardingScreen when no store',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final fakeRepo = FakeAuthRepository();
+      final vm = AuthViewModel(authRepository: fakeRepo, initialRole: 'SELLER');
+      addTearDown(() => vm.dispose());
+      await vm.requestOtp(phone: '772233445', name: 'أبو صالح المقاوِتي');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: OtpVerificationScreen(viewModel: vm),
+        ),
+      );
+      await tester.pump();
+
+      final quickFill = find.text('تعبئة تلقائية للرمز التجريبي: [654321]');
+      await tester.tap(quickFill);
+      await tester.pumpAndSettle();
+
+      // يتوجه تلقائياً إلى شاشة إعداد المفرش والموقع
+      expect(find.byType(SellerOnboardingScreen), findsOneWidget);
+      expect(find.text('وثّق موقع مفرشك وسوقك 🌿'), findsOneWidget);
+    });
+
+    testWidgets('SellerOnboardingScreen renders geo selectors and saves store',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      AuthSession.instance.logout();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: const SellerOnboardingScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('الموقع الجغرافي والسوق'), findsOneWidget);
+      expect(find.text('بيانات وهوية المفرش'), findsOneWidget);
+      expect(find.text('صنعاء'), findsOneWidget);
+      expect(find.text('معين'), findsOneWidget);
+      expect(find.text('سوق مذبح المركزي'), findsOneWidget);
+
+      // إدخال اسم المفرش ورقم المفرش
+      final storeNameField = find.byType(TextField).at(0);
+      final stallLocField = find.byType(TextField).at(1);
+
+      await tester.enterText(storeNameField, 'مفرش الأمانة الفاخر');
+      await tester.enterText(stallLocField, 'مفرش 18 - بوابة 3');
+      await tester.pump();
+
+      // الضغط على زر الحفظ والتفعيل
+      final saveBtn = find.byKey(const Key('save_seller_store_button'));
+      expect(saveBtn, findsOneWidget);
+      await tester.tap(saveBtn);
+      await tester.pumpAndSettle();
+
+      expect(AuthSession.instance.currentUser?.role, equals('SELLER'));
+      expect(AuthSession.instance.currentUser?.storeName, equals('مفرش الأمانة الفاخر'));
     });
   });
 }

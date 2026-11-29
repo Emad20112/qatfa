@@ -12,6 +12,10 @@ export class RequestOtpDto {
   @IsString()
   @MinLength(2, { message: "الاسم يجب أن يحتوي على حرفين على الأقل" })
   fullName?: string;
+
+  @IsOptional()
+  @IsString()
+  role?: string;
 }
 
 export class VerifyOtpDto {
@@ -26,4 +30,8 @@ export class VerifyOtpDto {
   @IsOptional()
   @IsString()
   fullName?: string;
+
+  @IsOptional()
+  @IsString()
+  role?: string;
 }

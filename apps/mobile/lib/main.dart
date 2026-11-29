@@ -7,9 +7,11 @@ import 'app/main_shell_screen.dart';
 import 'logic/blocs/drops_feed_bloc.dart';
 import 'logic/blocs/markets_bloc.dart';
 import 'logic/blocs/city_selector_bloc.dart';
+import 'data/services/auth_session.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AuthSession.instance.init();
   runApp(const QatfaApp());
 }
 

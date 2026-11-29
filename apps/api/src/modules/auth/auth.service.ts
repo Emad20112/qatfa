@@ -121,6 +121,7 @@ export class AuthService {
     phoneNumber: string,
     code: string,
     fullName?: string,
+    role?: string,
   ): Promise<{ token: string; user: User; isNewUser: boolean }> {
     let cleanPhone = phoneNumber.replace(/\s+/g, "");
     if (!cleanPhone.startsWith("+")) {
@@ -179,21 +180,36 @@ export class AuthService {
     const resolvedName =
       fullName?.trim() || cached?.fullName?.trim() || "مستخدم قطفة";
 
+    const targetRole =
+      role === "SELLER" || role === UserRole.SELLER
+        ? UserRole.SELLER
+        : UserRole.CUSTOMER;
+
     if (!user) {
       isNewUser = true;
       user = this.userRepository.create({
         phoneNumber: cleanPhone,
         fullName: resolvedName,
-        role: UserRole.CUSTOMER,
+        role: targetRole,
         isActive: true,
       });
       user = await this.userRepository.save(user);
-    } else if (
-      fullName?.trim() &&
-      (user.fullName === "مستخدم قطفة" || !user.fullName)
-    ) {
-      user.fullName = fullName.trim();
-      user = await this.userRepository.save(user);
+    } else {
+      let needsSave = false;
+      if (
+        fullName?.trim() &&
+        (user.fullName === "مستخدم قطفة" || !user.fullName)
+      ) {
+        user.fullName = fullName.trim();
+        needsSave = true;
+      }
+      if (targetRole === UserRole.SELLER && user.role !== UserRole.SELLER) {
+        user.role = UserRole.SELLER;
+        needsSave = true;
+      }
+      if (needsSave) {
+        user = await this.userRepository.save(user);
+      }
     }
 
     const token = this.jwtService.sign({

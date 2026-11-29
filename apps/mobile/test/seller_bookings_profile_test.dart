@@ -267,17 +267,25 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('يونس العفيف'), findsOneWidget);
-      expect(find.text('مشتري'), findsOneWidget);
+      expect(find.textContaining('مشتري'), findsOneWidget);
       expect(find.text('تواصل ناجح'), findsOneWidget);
       expect(find.text('تسجيل الخروج'), findsOneWidget);
+      expect(find.byKey(const Key('role_switcher_button')), findsNothing);
 
-      // Switch role to seller
-      await tester.tap(find.byKey(const Key('role_switcher_button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('مقاوتي (بائع)'));
+      // 3. التحقق من حساب البائع المقاوِتي وظهور أدوات النشر والمفرش
+      AuthSession.instance.setAuthenticated(
+        const AuthUser(
+          id: 'usr-yunis-01',
+          phoneNumber: '+967 712 345 678',
+          fullName: 'يونس العفيف',
+          role: 'SELLER',
+        ),
+        'mock-token',
+      );
+      await vm.loadProfile();
       await tester.pumpAndSettle();
 
-      expect(find.text('مقاوتي'), findsOneWidget);
+      expect(find.textContaining('مقاوتي'), findsOneWidget);
       expect(find.text('نشر قطفة اليوم'), findsOneWidget);
       expect(find.text('قوائمي السريعة'), findsOneWidget);
 

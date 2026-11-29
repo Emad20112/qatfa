@@ -8,6 +8,11 @@ class AuthUser extends Equatable {
   final String role;
   final bool isActive;
   final String? storeId;
+  final String? storeName;
+  final String? marketName;
+  final String? stallLocation;
+  final String? governorate;
+  final String? district;
 
   const AuthUser({
     required this.id,
@@ -16,6 +21,11 @@ class AuthUser extends Equatable {
     this.role = 'CUSTOMER',
     this.isActive = true,
     this.storeId,
+    this.storeName,
+    this.marketName,
+    this.stallLocation,
+    this.governorate,
+    this.district,
   });
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {
@@ -26,6 +36,11 @@ class AuthUser extends Equatable {
       role: json['role']?.toString() ?? 'CUSTOMER',
       isActive: json['isActive'] ?? true,
       storeId: json['storeId']?.toString() ?? json['store']?['id']?.toString(),
+      storeName: json['storeName']?.toString() ?? json['store']?['storeName']?.toString(),
+      marketName: json['marketName']?.toString() ?? json['store']?['market']?['nameAr']?.toString(),
+      stallLocation: json['stallLocation']?.toString() ?? json['store']?['stallLandmark']?.toString() ?? json['store']?['stallNumber']?.toString(),
+      governorate: json['governorate']?.toString(),
+      district: json['district']?.toString(),
     );
   }
 
@@ -37,24 +52,69 @@ class AuthUser extends Equatable {
       'role': role,
       'isActive': isActive,
       'storeId': storeId,
+      'storeName': storeName,
+      'marketName': marketName,
+      'stallLocation': stallLocation,
+      'governorate': governorate,
+      'district': district,
     };
+  }
+
+  AuthUser copyWith({
+    String? id,
+    String? phoneNumber,
+    String? fullName,
+    String? role,
+    bool? isActive,
+    String? storeId,
+    String? storeName,
+    String? marketName,
+    String? stallLocation,
+    String? governorate,
+    String? district,
+  }) {
+    return AuthUser(
+      id: id ?? this.id,
+      phoneNumber: phoneNumber ?? this.phoneNumber,
+      fullName: fullName ?? this.fullName,
+      role: role ?? this.role,
+      isActive: isActive ?? this.isActive,
+      storeId: storeId ?? this.storeId,
+      storeName: storeName ?? this.storeName,
+      marketName: marketName ?? this.marketName,
+      stallLocation: stallLocation ?? this.stallLocation,
+      governorate: governorate ?? this.governorate,
+      district: district ?? this.district,
+    );
   }
 
   bool get isSeller => role == 'SELLER' || role == 'VENDOR';
   bool get isAdmin => role == 'ADMIN' || role == 'MODERATOR';
 
   @override
-  List<Object?> get props => [id, phoneNumber, fullName, role, isActive, storeId];
+  List<Object?> get props => [
+        id,
+        phoneNumber,
+        fullName,
+        role,
+        isActive,
+        storeId,
+        storeName,
+        marketName,
+        stallLocation,
+        governorate,
+        district,
+      ];
 }
 
 /// نتيجة طلب رمز التحقق OTP
-class OtpRequestResult extends Equatable {
+class OtpRequestResult {
   final int retryAfterSeconds;
   final String? demoOtp;
   final String message;
 
   const OtpRequestResult({
-    this.retryAfterSeconds = 60,
+    required this.retryAfterSeconds,
     this.demoOtp,
     this.message = 'تم إرسال رمز التحقق بنجاح',
   });
@@ -66,13 +126,10 @@ class OtpRequestResult extends Equatable {
       message: json['message']?.toString() ?? 'تم إرسال رمز التحقق بنجاح',
     );
   }
-
-  @override
-  List<Object?> get props => [retryAfterSeconds, demoOtp, message];
 }
 
-/// نتيجة التحقق الناجح وتسجيل الدخول
-class AuthResult extends Equatable {
+/// نتيجة التحقق وتسجيل الدخول الناجح
+class AuthResult {
   final String token;
   final AuthUser user;
   final bool isNewUser;
@@ -90,7 +147,4 @@ class AuthResult extends Equatable {
       isNewUser: json['isNewUser'] ?? false,
     );
   }
-
-  @override
-  List<Object?> get props => [token, user, isNewUser];
 }

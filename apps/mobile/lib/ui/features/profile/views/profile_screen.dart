@@ -994,58 +994,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: AppSpacing.s8),
 
-                // قائمة تبديل الصفة [ مشتري ▼ / مقاوتي ]
-                PopupMenuButton<AccountRole>(
-                  key: const Key('role_switcher_button'),
-                  onSelected: _viewModel.switchRole,
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(
-                      value: AccountRole.buyer,
-                      child: Text('مشتري'),
-                    ),
-                    PopupMenuItem(
-                      value: AccountRole.seller,
-                      child: Text('مقاوتي (بائع)'),
-                    ),
-                  ],
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s12,
-                      vertical: AppSpacing.s6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSeller
-                          ? colors.agateContainer
-                          : colors.primaryContainer,
-                      borderRadius: AppSpacing.radiusFull,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isSeller
-                              ? Icons.storefront_rounded
-                              : Icons.person_rounded,
-                          size: 15,
+                // شارة صفة الحساب في المنصة (تم حذف زر التبديل بناءً على تحديد الصفة عند تسجيل الدخول)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s12,
+                    vertical: AppSpacing.s6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isSeller
+                        ? colors.agateContainer
+                        : colors.primaryContainer,
+                    borderRadius: AppSpacing.radiusFull,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isSeller
+                            ? Icons.storefront_rounded
+                            : Icons.person_rounded,
+                        size: 15,
+                        color: isSeller ? colors.agate : colors.primary,
+                      ),
+                      const SizedBox(width: AppSpacing.s4),
+                      Text(
+                        isSeller ? 'مقاوتي معتمد 🌿' : 'مشتري معتمد 🛒',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
                           color: isSeller ? colors.agate : colors.primary,
                         ),
-                        const SizedBox(width: AppSpacing.s4),
-                        Text(
-                          isSeller ? 'مقاوتي' : 'مشتري',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.bold,
-                            color: isSeller ? colors.agate : colors.primary,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.s2),
-                        Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 16,
-                          color: isSeller ? colors.agate : colors.primary,
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ],

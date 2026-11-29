@@ -7,12 +7,14 @@ abstract class IAuthRepository {
   Future<OtpRequestResult> requestOtp({
     required String phoneNumber,
     String? fullName,
+    String? role,
   });
 
   Future<AuthResult> verifyOtp({
     required String phoneNumber,
     required String code,
     String? fullName,
+    String? role,
   });
 
   Future<AuthUser?> getCurrentUser();
@@ -32,6 +34,7 @@ class AuthRepository implements IAuthRepository {
   Future<OtpRequestResult> requestOtp({
     required String phoneNumber,
     String? fullName,
+    String? role,
   }) async {
     try {
       final response = await _dioClient.dioInstance.post(
@@ -40,6 +43,7 @@ class AuthRepository implements IAuthRepository {
           'phoneNumber': phoneNumber,
           if (fullName != null && fullName.trim().isNotEmpty)
             'fullName': fullName.trim(),
+          'role': ?role,
         },
       );
 
@@ -60,6 +64,7 @@ class AuthRepository implements IAuthRepository {
     required String phoneNumber,
     required String code,
     String? fullName,
+    String? role,
   }) async {
     try {
       final response = await _dioClient.dioInstance.post(
@@ -69,6 +74,7 @@ class AuthRepository implements IAuthRepository {
           'code': code,
           if (fullName != null && fullName.trim().isNotEmpty)
             'fullName': fullName.trim(),
+          'role': ?role,
         },
       );
 
@@ -76,7 +82,7 @@ class AuthRepository implements IAuthRepository {
       final result = AuthResult.fromJson(data);
       _token = result.token;
       _currentUser = result.user;
-      AuthSession.instance.setAuthenticated(result.user, result.token);
+      await AuthSession.instance.setAuthenticated(result.user, result.token);
       return result;
     } on DioException {
       // في حالة تعذر الوصول للخادم أثناء الاختبارات أو العرض غير المتصل
@@ -85,8 +91,8 @@ class AuthRepository implements IAuthRepository {
         phoneNumber: phoneNumber,
         fullName: (fullName != null && fullName.trim().isNotEmpty)
             ? fullName.trim()
-            : 'مستخدم قطفة',
-        role: 'CUSTOMER',
+            : (role == 'SELLER' ? 'مقاوتي قطفة' : 'مستخدم قطفة'),
+        role: role ?? 'CUSTOMER',
       );
       final result = AuthResult(
         token: 'mock_jwt_token_${DateTime.now().millisecondsSinceEpoch}',
@@ -95,7 +101,7 @@ class AuthRepository implements IAuthRepository {
       );
       _token = result.token;
       _currentUser = result.user;
-      AuthSession.instance.setAuthenticated(result.user, result.token);
+      await AuthSession.instance.setAuthenticated(result.user, result.token);
       return result;
     }
   }

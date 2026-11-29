@@ -11,11 +11,13 @@ import 'otp_verification_screen.dart';
 class LoginScreen extends StatefulWidget {
   final AuthViewModel? viewModel;
   final VoidCallback? onLoginSuccess;
+  final String? initialRole;
 
   const LoginScreen({
     super.key,
     this.viewModel,
     this.onLoginSuccess,
+    this.initialRole,
   });
 
   @override
@@ -42,7 +44,11 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     _ownsViewModel = widget.viewModel == null;
-    _viewModel = widget.viewModel ?? AuthViewModel();
+    _viewModel = widget.viewModel ??
+        AuthViewModel(initialRole: widget.initialRole ?? 'CUSTOMER');
+    if (widget.initialRole != null) {
+      _viewModel.setRole(widget.initialRole!);
+    }
     _phoneController.addListener(_onPhoneChanged);
   }
 
@@ -313,6 +319,55 @@ class _LoginScreenState extends State<LoginScreen> {
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold,
                                       color: textPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: AppSpacing.s16),
+
+                              // اختيار الصفة قبل تسجيل الدخول: مشتري أم بائع
+                              Text(
+                                'صفتك في منصة قطفة',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.s8),
+                              Row(
+                                children: [
+                                  // خيار مشتري
+                                  Expanded(
+                                    child: _buildRoleSelectOption(
+                                      key: const Key('role_option_customer'),
+                                      title: 'مشتري (زبون)',
+                                      subtitle: 'تصفح وحجز من المفارش',
+                                      icon: Icons.shopping_bag_outlined,
+                                      isSelected: !_viewModel.isSellerRole,
+                                      activeColor: AppColors.primaryGreen,
+                                      onTap: () => _viewModel.setRole('CUSTOMER'),
+                                      cardBg: cardBg,
+                                      borderCol: borderCol,
+                                      textPrimary: textPrimary,
+                                      textSecondary: textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpacing.s10),
+                                  // خيار مقاوِتي / بائع
+                                  Expanded(
+                                    child: _buildRoleSelectOption(
+                                      key: const Key('role_option_seller'),
+                                      title: 'مقاوِتي (بائع)',
+                                      subtitle: 'نشر القطفات وعرض المفرش',
+                                      icon: Icons.storefront_rounded,
+                                      isSelected: _viewModel.isSellerRole,
+                                      activeColor: const Color(0xFFD97706),
+                                      onTap: () => _viewModel.setRole('SELLER'),
+                                      cardBg: cardBg,
+                                      borderCol: borderCol,
+                                      textPrimary: textPrimary,
+                                      textSecondary: textSecondary,
                                     ),
                                   ),
                                 ],
@@ -701,6 +756,83 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildRoleSelectOption({
+    Key? key,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required bool isSelected,
+    required Color activeColor,
+    required VoidCallback onTap,
+    required Color cardBg,
+    required Color borderCol,
+    required Color textPrimary,
+    required Color textSecondary,
+  }) {
+    return InkWell(
+      key: key,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected ? activeColor.withValues(alpha: 0.08) : cardBg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isSelected ? activeColor : borderCol,
+            width: isSelected ? 1.8 : 1.0,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: isSelected ? activeColor : activeColor.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 16,
+                    color: isSelected ? Colors.white : activeColor,
+                  ),
+                ),
+                const Spacer(),
+                if (isSelected)
+                  Icon(Icons.check_circle_rounded, size: 18, color: activeColor)
+                else
+                  Icon(Icons.circle_outlined, size: 18, color: textSecondary.withValues(alpha: 0.4)),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.s8),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: isSelected ? activeColor : textPrimary,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                color: textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

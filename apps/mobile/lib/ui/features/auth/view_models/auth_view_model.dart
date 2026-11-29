@@ -18,14 +18,16 @@ class AuthViewModel extends ChangeNotifier {
   String? _errorMessage;
   String _phoneNumber = '';
   String _fullName = '';
+  String _selectedRole = 'CUSTOMER';
   String? _demoOtp;
   AuthUser? _user;
 
   int _resendCountdown = 0;
   Timer? _countdownTimer;
 
-  AuthViewModel({IAuthRepository? authRepository})
-      : _authRepository = authRepository ?? AuthRepository();
+  AuthViewModel({IAuthRepository? authRepository, String initialRole = 'CUSTOMER'})
+      : _authRepository = authRepository ?? AuthRepository(),
+        _selectedRole = initialRole;
 
   AuthStatus get status => _status;
   bool get isLoading => _status == AuthStatus.loading;
@@ -34,10 +36,20 @@ class AuthViewModel extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   String get phoneNumber => _phoneNumber;
   String get fullName => _fullName;
+  String get selectedRole => _selectedRole;
+  bool get isSellerRole => _selectedRole == 'SELLER';
   String? get demoOtp => _demoOtp;
   AuthUser? get user => _user;
   int get resendCountdown => _resendCountdown;
   bool get canResend => _resendCountdown <= 0 && !isLoading;
+
+  /// تعيين الدور المختار (مشتري أم مقاوِتي)
+  void setRole(String role) {
+    if (_selectedRole != role) {
+      _selectedRole = role;
+      notifyListeners();
+    }
+  }
 
   /// تنظيف وتوحيد رقم الهاتف
   static String cleanPhone(String raw) {
@@ -107,6 +119,7 @@ class AuthViewModel extends ChangeNotifier {
       final result = await _authRepository.requestOtp(
         phoneNumber: _phoneNumber,
         fullName: _fullName.isNotEmpty ? _fullName : null,
+        role: _selectedRole,
       );
 
       _demoOtp = result.demoOtp;
@@ -147,6 +160,7 @@ class AuthViewModel extends ChangeNotifier {
         phoneNumber: _phoneNumber,
         code: trimmedCode,
         fullName: _fullName.isNotEmpty ? _fullName : null,
+        role: _selectedRole,
       );
 
       _user = result.user;
