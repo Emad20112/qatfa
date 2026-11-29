@@ -29,7 +29,7 @@
 | أسرار القاعدة غير مكشوفة في السجلات/المستودع | **PASS**                                    |
 | الاختبارات الفعلية ناجحة                     | **PASS** (31 ناجح / 0 فشل / 5 متخطاة تحتاج PostgreSQL) |
 | عدم تضرر تغييرات الوكلاء الآخرين             | **PASS**                                    |
-| Commits عربية منفصلة                         | **PASS** (7 commits)                        |
+| Commits عربية منفصلة                         | **PASS** (8 commits)                        |
 
 ---
 
@@ -378,6 +378,7 @@ node --test test/database-migrations.test.mjs
 | 5   | `75ea089` | `docs(db): إزالة عنوان مكرر من نموذج متغيرات البيئة`                                        | .env.example                                                                                                |
 | 6   | `ee44e51` | `docs(db): تقرير تنفيذ المرحلة الثالثة ونتائج الاختبارات وخطة النشر والاستعادة`          | docs/database/PHASE_3_DATABASE_HARDENING_REPORT.md                                                          |
 | 7   | `a1b6bbc` | `fix(db): رسالة إقلاع آمنة وموحدة عند فشل تهيئة قاعدة البيانات`                            | main.ts, data-source.options.ts, api/package.json, database-guard.test.mjs, REPORT                         |
+| 8   | `bce2a85` | `docs(db): تحديث سجل الـ Commits ونتائج الاختبارات في تقرير المرحلة الثالثة`            | docs/database/PHASE_3_DATABASE_HARDENING_REPORT.md                                                          |
 
 > لم يُنفَّذ **Push / Merge / PR / Deploy** (بانتظار طلب صريح).
 
