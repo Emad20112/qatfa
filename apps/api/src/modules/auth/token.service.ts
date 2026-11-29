@@ -107,19 +107,19 @@ export class TokenService {
     fullName?: string;
   }): { accessToken: string; expiresIn: number } {
     const expiresIn = this.accessTtlSeconds;
-    const payload: Omit<AccessTokenPayload, "iat" | "exp"> = {
+    const payload: Record<string, unknown> = {
       sub: input.userId,
       sid: input.sessionId,
       tv: input.tokenVersion ?? 0,
       role: input.role,
       typ: "access",
-      iss: this.issuer,
-      aud: input.audience,
       jti: this.newJti(),
     };
     if (input.phoneNumber) payload.phoneNumber = input.phoneNumber;
     if (input.fullName) payload.fullName = input.fullName;
 
+      // ملاحظة: audience وissuer تُمرَّران عبر options فقط
+      // (jsonwebtoken يرفض تكرارهما في الـ payload)
     const accessToken = this.jwtService.sign(payload, {
       secret: this.accessSecret,
       algorithm: "HS256",

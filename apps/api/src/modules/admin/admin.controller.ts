@@ -77,15 +77,26 @@ export class AdminController {
   /**
    * استعادة الجلسة بعد تحديث الصفحة: يقرأ Refresh Token من HttpOnly Cookie
    * ويعيد Access Token جديداً (في الذاكرة) مع تدوير الكوكي.
+   * ملاحظة: المتصفح يُرسل هذا الطلب عادةً بلا جسم؛ لذلك يتقبّل دالة الجبس
+   * ضمناً عبر إضافة مسار فارغ حتى لا يرفض Fastify الطلب بـ 400 قبل الوصول.
    */
   @Public()
   @Post("auth/refresh")
   @HttpCode(HttpStatus.OK)
   async refreshAdminSession(
+    @Body() _emptyBody: Record<string, unknown> | undefined,
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const refreshToken = readAdminRefreshCookie(req);
+    if (!refreshToken) {
+      clearAdminRefreshCookie(reply, req);
+      throw new UnauthorizedException({
+        statusCode: 401,
+        code: "INVALID_REFRESH_TOKEN",
+        message: "لا توجد جلسة إدارة نشطة",
+      });
+    }
     try {
       const result = await this.authService.refreshSession(refreshToken, {
         ip: req.ip,
@@ -124,6 +135,7 @@ export class AdminController {
   @Post("auth/logout")
   @HttpCode(HttpStatus.OK)
   async logoutAdmin(
+    @Body() _emptyBody: Record<string, unknown> | undefined,
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
