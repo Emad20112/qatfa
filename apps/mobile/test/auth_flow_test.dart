@@ -12,7 +12,66 @@ import 'package:qatfa/ui/features/seller/views/seller_onboarding_screen.dart';
 
 class FakeAuthRepository implements IAuthRepository {
   AuthUser? _currentUser;
+  final Map<String, ({AuthUser user, String password})> _accounts = {};
   bool shouldFail = false;
+
+  @override
+  Future<AuthResult> register({
+    required String fullName,
+    required String username,
+    required String phoneNumber,
+    required String password,
+    String? role,
+  }) async {
+    if (shouldFail) {
+      throw Exception('تعذر إنشاء الحساب');
+    }
+    if (_accounts.containsKey(phoneNumber)) {
+      throw const AuthConflictException('رقم الهاتف مسجل مسبقاً');
+    }
+    final user = AuthUser(
+      id: 'usr_reg_101',
+      phoneNumber: phoneNumber,
+      username: username.trim().toLowerCase(),
+      fullName: fullName.trim(),
+      role: role ?? 'CUSTOMER',
+    );
+    _accounts[phoneNumber] = (user: user, password: password);
+    _currentUser = user;
+    return AuthResult(
+      token: 'jwt_mock_reg_token_101',
+      user: user,
+      isNewUser: true,
+    );
+  }
+
+  @override
+  Future<AuthResult> login({
+    required String phoneNumber,
+    required String password,
+  }) async {
+    if (shouldFail) {
+      throw Exception('تعذر تسجيل الدخول');
+    }
+    final record = _accounts[phoneNumber];
+    if (record != null && record.password != password) {
+      throw const InvalidOtpException('رقم الهاتف أو كلمة المرور غير صحيحة');
+    }
+    final user = record?.user ??
+        AuthUser(
+          id: 'usr_login_101',
+          phoneNumber: phoneNumber,
+          username: 'qatfa_user',
+          fullName: 'أحمد صالح الحشيشي',
+          role: 'CUSTOMER',
+        );
+    _currentUser = user;
+    return AuthResult(
+      token: 'jwt_mock_login_token_101',
+      user: user,
+      isNewUser: false,
+    );
+  }
 
   @override
   Future<OtpRequestResult> requestOtp({
@@ -43,6 +102,7 @@ class FakeAuthRepository implements IAuthRepository {
     _currentUser = AuthUser(
       id: 'usr_test_101',
       phoneNumber: phoneNumber,
+      username: 'qatfa_otp',
       fullName: fullName ?? 'أحمد صالح الحشيشي',
       role: role ?? 'CUSTOMER',
     );
@@ -64,7 +124,7 @@ class FakeAuthRepository implements IAuthRepository {
 
 void main() {
   group('AuthViewModel Unit Tests', () {
-    test('Yemeni phone normalization and operator detection', () {
+    test('Yemeni phone normalization, username validation, and operator detection', () {
       expect(AuthViewModel.cleanPhone('771234567'), equals('+967771234567'));
       expect(AuthViewModel.cleanPhone('0771234567'), equals('+967771234567'));
       expect(AuthViewModel.cleanPhone('967771234567'), equals('+967771234567'));
@@ -77,10 +137,44 @@ void main() {
       expect(AuthViewModel.isValidYemeniPhone('123456'), isFalse);
       expect(AuthViewModel.isValidYemeniPhone('791234567'), isFalse);
 
+      expect(AuthViewModel.isValidUsername('zaid_ye'), isTrue);
+      expect(AuthViewModel.isValidUsername('zaid.2026'), isTrue);
+      expect(AuthViewModel.isValidUsername('ab'), isFalse);
+      expect(AuthViewModel.isValidUsername('zaid ye'), isFalse);
+
       expect(AuthViewModel.getYemeniOperator('771234567'), equals('يمن موبايل'));
       expect(AuthViewModel.getYemeniOperator('731234567'), equals('يو (YOU)'));
       expect(AuthViewModel.getYemeniOperator('711234567'), equals('سبأفون'));
       expect(AuthViewModel.getYemeniOperator('701234567'), equals('واي (Y)'));
+    });
+
+    test('register and login lifecycle with username', () async {
+      final fakeRepo = FakeAuthRepository();
+      final vm = AuthViewModel(authRepository: fakeRepo);
+      addTearDown(() => vm.dispose());
+
+      final regOk = await vm.register(
+        fullName: 'زيد الهمداني',
+        username: 'Zaid_YE',
+        phone: '771234567',
+        password: 'password123',
+      );
+      expect(regOk, isTrue);
+      expect(vm.isAuthenticated, isTrue);
+      expect(vm.user?.username, equals('zaid_ye'));
+      expect(vm.user?.fullName, equals('زيد الهمداني'));
+
+      await vm.logout();
+      expect(vm.isAuthenticated, isFalse);
+
+      final loginWrong = await vm.login(phone: '771234567', password: 'wrong');
+      expect(loginWrong, isFalse);
+      expect(vm.status, equals(AuthStatus.error));
+
+      final loginOk = await vm.login(phone: '771234567', password: 'password123');
+      expect(loginOk, isTrue);
+      expect(vm.isAuthenticated, isTrue);
+      expect(vm.user?.username, equals('zaid_ye'));
     });
 
     test('requestOtp, verifyOtp, and logout state lifecycle', () async {
@@ -90,12 +184,10 @@ void main() {
 
       expect(vm.status, equals(AuthStatus.initial));
 
-      // طلب رمز برقم غير صحيح
       final invalidRes = await vm.requestOtp(phone: '12345');
       expect(invalidRes, isFalse);
       expect(vm.status, equals(AuthStatus.error));
 
-      // طلب رمز برقم يمني صحيح مع اسم
       final validRes = await vm.requestOtp(
         phone: '771234567',
         name: 'أحمد صالح الحشيشي',
@@ -106,19 +198,16 @@ void main() {
       expect(vm.phoneNumber, equals('+967771234567'));
       expect(vm.fullName, equals('أحمد صالح الحشيشي'));
 
-      // التحقق برمز خاطئ
       final verifyWrong = await vm.verifyOtp('000000');
       expect(verifyWrong, isFalse);
       expect(vm.status, equals(AuthStatus.error));
 
-      // التحقق بالرمز الصحيح
       final verifySuccess = await vm.verifyOtp('654321');
       expect(verifySuccess, isTrue);
       expect(vm.status, equals(AuthStatus.authenticated));
       expect(vm.user?.fullName, equals('أحمد صالح الحشيشي'));
       expect(vm.isAuthenticated, isTrue);
 
-      // تسجيل الخروج
       await vm.logout();
       expect(vm.status, equals(AuthStatus.initial));
       expect(vm.isAuthenticated, isFalse);
@@ -127,7 +216,7 @@ void main() {
   });
 
   group('Auth UI Widget Tests', () {
-    testWidgets('LoginScreen matches Figma without role selector and initiates OTP',
+    testWidgets('LoginScreen matches Figma without role selector and logs in',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1.0;
@@ -139,11 +228,15 @@ void main() {
       final fakeRepo = FakeAuthRepository();
       final vm = AuthViewModel(authRepository: fakeRepo);
       addTearDown(() => vm.dispose());
+      bool loggedIn = false;
 
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
-          home: LoginScreen(viewModel: vm),
+          home: LoginScreen(
+            viewModel: vm,
+            onLoginSuccess: () => loggedIn = true,
+          ),
         ),
       );
       await tester.pump();
@@ -162,7 +255,6 @@ void main() {
       expect(find.byKey(const Key('role_option_customer')), findsNothing);
       expect(find.byKey(const Key('role_option_seller')), findsNothing);
 
-      // إدخال رقم الهاتف وكلمة المرور
       await tester.enterText(
         find.byKey(const Key('login_phone_field')),
         '772233445',
@@ -177,11 +269,12 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(vm.status, equals(AuthStatus.otpSent));
+      expect(vm.status, equals(AuthStatus.authenticated));
       expect(vm.phoneNumber, equals('+967772233445'));
+      expect(loggedIn, isTrue);
     });
 
-    testWidgets('SignUpScreen matches Figma with role toggle and validates inputs',
+    testWidgets('SignUpScreen renders username field, role toggle, and registers',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1.0;
@@ -193,11 +286,15 @@ void main() {
       final fakeRepo = FakeAuthRepository();
       final vm = AuthViewModel(authRepository: fakeRepo);
       addTearDown(() => vm.dispose());
+      bool signedUp = false;
 
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
-          home: SignUpScreen(viewModel: vm),
+          home: SignUpScreen(
+            viewModel: vm,
+            onSignUpSuccess: () => signedUp = true,
+          ),
         ),
       );
       await tester.pump();
@@ -207,28 +304,30 @@ void main() {
       expect(find.text('بائع'), findsOneWidget);
       expect(find.text('بيانات المشتري'), findsOneWidget);
       expect(find.text('الاسم الكامل'), findsOneWidget);
+      expect(find.text('اسم المستخدم'), findsOneWidget);
       expect(find.text('رقم الهاتف'), findsOneWidget);
       expect(find.text('كلمة المرور'), findsOneWidget);
       expect(find.text('تأكيد كلمة المرور'), findsOneWidget);
       expect(find.text('إنشاء حساب'), findsOneWidget);
       expect(find.text('لديك حساب بالفعل؟'), findsOneWidget);
 
-      // اختبار تبديل الصفة إلى بائع
       await tester.tap(find.byKey(const Key('role_option_seller')));
       await tester.pump();
       expect(vm.isSellerRole, isTrue);
       expect(find.text('بيانات البائع'), findsOneWidget);
 
-      // إعادة التبديل إلى مشتري
       await tester.tap(find.byKey(const Key('role_option_customer')));
       await tester.pump();
       expect(vm.isSellerRole, isFalse);
       expect(find.text('بيانات المشتري'), findsOneWidget);
 
-      // إدخال الحقول والموافقة على الشروط
       await tester.enterText(
         find.byKey(const Key('signup_name_field')),
         'زيد الهمداني',
+      );
+      await tester.enterText(
+        find.byKey(const Key('signup_username_field')),
+        'zaid_hamdani',
       );
       await tester.enterText(
         find.byKey(const Key('signup_phone_field')),
@@ -249,9 +348,12 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(vm.status, equals(AuthStatus.otpSent));
+      expect(vm.status, equals(AuthStatus.authenticated));
       expect(vm.fullName, equals('زيد الهمداني'));
+      expect(vm.username, equals('zaid_hamdani'));
+      expect(vm.user?.username, equals('zaid_hamdani'));
       expect(vm.phoneNumber, equals('+967772233445'));
+      expect(signedUp, isTrue);
     });
 
     testWidgets('OtpVerificationScreen renders 6 pin boxes and verifies code',
@@ -287,7 +389,6 @@ void main() {
       expect(find.byType(TextField), findsNWidgets(6));
       expect(find.text('تأكيد ودخول'), findsOneWidget);
 
-      // الضغط على التعبئة التلقائية للرمز التجريبي
       final quickFill = find.text('تعبئة تلقائية للرمز التجريبي: [654321]');
       expect(quickFill, findsOneWidget);
       await tester.tap(quickFill);
@@ -326,7 +427,6 @@ void main() {
       await tester.tap(quickFill);
       await tester.pumpAndSettle();
 
-      // يتوجه تلقائياً إلى شاشة إعداد المفرش والموقع
       expect(find.byType(SellerOnboardingScreen), findsOneWidget);
       expect(find.text('وثّق موقع مفرشك وسوقك 🌿'), findsOneWidget);
     });
@@ -356,14 +456,12 @@ void main() {
       expect(find.text('معين'), findsOneWidget);
       expect(find.text('سوق مذبح المركزي'), findsOneWidget);
 
-      // إدخال اسم المفرش ورقم المفرش
       final storeNameField = find.byType(TextField).at(0);
       final stallLocField = find.byType(TextField).at(1);
       await tester.enterText(storeNameField, 'مفرش الأمانة الفاخر');
       await tester.enterText(stallLocField, 'مفرش 18 - بوابة 3');
       await tester.pump();
 
-      // الضغط على زر الحفظ والتفعيل
       final saveBtn = find.byKey(const Key('save_seller_store_button'));
       expect(saveBtn, findsOneWidget);
       await tester.tap(saveBtn);

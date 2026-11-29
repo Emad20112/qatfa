@@ -10,6 +10,12 @@ export class UsersService {
     private readonly userRepository: Repository<User>,
   ) {}
 
+  private sanitize(user: User): User {
+    const safe: User = { ...user };
+    delete safe.passwordHash;
+    return safe;
+  }
+
   async findById(id: string): Promise<User> {
     const user = await this.userRepository.findOne({
       where: { id },
@@ -18,7 +24,7 @@ export class UsersService {
     if (!user) {
       throw new NotFoundException("المستخدم غير موجود");
     }
-    return user;
+    return this.sanitize(user);
   }
 
   async updateProfile(id: string, updateData: Partial<User>): Promise<User> {

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
 import '../models/auth_models.dart';
+import '../services/api_endpoints.dart';
 import '../services/auth_session.dart';
 import '../services/dio_client.dart';
 
@@ -38,6 +39,18 @@ class InvalidOtpException extends AuthException {
   ]) : super(message, 401);
 }
 
+class AuthConflictException extends AuthException {
+  const AuthConflictException([
+    String message = 'البيانات مسجلة مسبقاً، يرجى التحقق والمحاولة مجدداً',
+  ]) : super(message, 409);
+}
+
+class AuthValidationException extends AuthException {
+  const AuthValidationException([
+    String message = 'يرجى التحقق من صحة البيانات المدخلة',
+  ]) : super(message, 400);
+}
+
 class ServerException extends AuthException {
   const ServerException([
     String message = 'حدث خطأ في الخادم، يرجى المحاولة لاحقاً',
@@ -51,6 +64,19 @@ class MalformedApiResponseException extends AuthException {
 }
 
 abstract class IAuthRepository {
+  Future<AuthResult> register({
+    required String fullName,
+    required String username,
+    required String phoneNumber,
+    required String password,
+    String? role,
+  });
+
+  Future<AuthResult> login({
+    required String phoneNumber,
+    required String password,
+  });
+
   Future<OtpRequestResult> requestOtp({
     required String phoneNumber,
     String? fullName,
@@ -65,9 +91,9 @@ abstract class IAuthRepository {
   });
 
   Future<AuthUser?> getCurrentUser();
-
   Future<void> logout();
 }
+
 class AuthRepository implements IAuthRepository {
   final DioClient _dioClient;
   AuthUser? _currentUser;
@@ -82,7 +108,6 @@ class AuthRepository implements IAuthRepository {
         e.type == DioExceptionType.receiveTimeout) {
       throw const RequestTimeoutException();
     }
-
     if (e.type == DioExceptionType.connectionError ||
         e.error is SocketException) {
       throw const NetworkException();
@@ -91,23 +116,36 @@ class AuthRepository implements IAuthRepository {
     final statusCode = e.response?.statusCode;
     final responseData = e.response?.data;
     String? serverMessage;
-
     if (responseData is Map<String, dynamic>) {
-      serverMessage = responseData['message']?.toString();
+      final rawMsg = responseData['message'];
+      if (rawMsg is List) {
+        serverMessage = rawMsg.map((item) => item.toString()).join('، ');
+      } else if (rawMsg != null) {
+        serverMessage = rawMsg.toString();
+      }
     }
 
     if (statusCode == 429) {
       throw RateLimitException(
-        serverMessage ?? 'تم تجاوز الحد المسموح به من الطلبات، يرجى المحاولة بعد قليل',
+        serverMessage ??
+            'تم تجاوز الحد المسموح به من الطلبات، يرجى المحاولة بعد قليل',
       );
     }
-
+    if (statusCode == 409) {
+      throw AuthConflictException(
+        serverMessage ?? 'رقم الهاتف أو اسم المستخدم مسجل مسبقاً',
+      );
+    }
+    if (statusCode == 400) {
+      throw AuthValidationException(
+        serverMessage ?? 'يرجى التأكد من صحة البيانات المدخلة',
+      );
+    }
     if (statusCode == 401) {
       throw InvalidOtpException(
-        serverMessage ?? 'رمز التحقق غير صحيح أو انتهت صلاحيته',
+        serverMessage ?? 'بيانات الدخول غير صحيحة أو انتهت صلاحية الرمز',
       );
     }
-
     if (statusCode != null && statusCode >= 500) {
       throw ServerException(
         serverMessage ?? 'حدث خطأ في خادم قطفة، يرجى المحاولة لاحقاً',
@@ -117,6 +155,78 @@ class AuthRepository implements IAuthRepository {
     throw InvalidOtpException(
       serverMessage ?? 'فشلت العملية، يرجى التأكد من البيانات والمحاولة مجدداً',
     );
+  }
+
+  Future<AuthResult> _establishSessionFromPayload(
+    Map<String, dynamic>? data,
+  ) async {
+    if (data == null) {
+      throw const MalformedApiResponseException();
+    }
+
+    final result = AuthResult.fromJson(data);
+    if (result.token.trim().isEmpty || result.user.id.trim().isEmpty) {
+      throw const MalformedApiResponseException('بيانات الجلسة غير مكتملة');
+    }
+
+    _token = result.token;
+    _currentUser = result.user;
+
+    await AuthSession.instance.setAuthenticated(
+      result.user,
+      result.token,
+      refreshToken: result.refreshToken,
+      accessTokenExpiresIn: result.accessTokenExpiresIn ?? 900,
+      sessionId: result.sessionId,
+    );
+
+    return result;
+  }
+
+  @override
+  Future<AuthResult> register({
+    required String fullName,
+    required String username,
+    required String phoneNumber,
+    required String password,
+    String? role,
+  }) async {
+    try {
+      final response = await _dioClient.dioInstance.post(
+        ApiEndpoints.authRegister,
+        data: {
+          'fullName': fullName.trim(),
+          'username': username.trim(),
+          'phoneNumber': phoneNumber,
+          'password': password,
+          'role': ?role,
+        },
+      );
+      final data = response.data['data'] as Map<String, dynamic>?;
+      return _establishSessionFromPayload(data);
+    } on DioException catch (e) {
+      _handleDioError(e);
+    }
+  }
+
+  @override
+  Future<AuthResult> login({
+    required String phoneNumber,
+    required String password,
+  }) async {
+    try {
+      final response = await _dioClient.dioInstance.post(
+        ApiEndpoints.authLogin,
+        data: {
+          'phoneNumber': phoneNumber,
+          'password': password,
+        },
+      );
+      final data = response.data['data'] as Map<String, dynamic>?;
+      return _establishSessionFromPayload(data);
+    } on DioException catch (e) {
+      _handleDioError(e);
+    }
   }
 
   @override
@@ -140,7 +250,6 @@ class AuthRepository implements IAuthRepository {
       if (data == null) {
         throw const MalformedApiResponseException();
       }
-
       return OtpRequestResult.fromJson(data);
     } on DioException catch (e) {
       _handleDioError(e);
@@ -167,27 +276,7 @@ class AuthRepository implements IAuthRepository {
       );
 
       final data = response.data['data'] as Map<String, dynamic>?;
-      if (data == null) {
-        throw const MalformedApiResponseException();
-      }
-
-      final result = AuthResult.fromJson(data);
-
-      // التحقق الصارم من صحة محتوى الاستجابة قبل اعتماد الجلسة
-      if (result.token.trim().isEmpty || result.user.id.trim().isEmpty) {
-        throw const MalformedApiResponseException('بيانات الجلسة غير مكتملة');
-      }
-
-      _token = result.token;
-      _currentUser = result.user;
-      await AuthSession.instance.setAuthenticated(
-        result.user,
-        result.token,
-        refreshToken: result.refreshToken,
-        accessTokenExpiresIn: result.accessTokenExpiresIn ?? 900,
-        sessionId: result.sessionId,
-      );
-      return result;
+      return _establishSessionFromPayload(data);
     } on DioException catch (e) {
       _handleDioError(e);
     }
@@ -200,8 +289,6 @@ class AuthRepository implements IAuthRepository {
 
   @override
   Future<void> logout() async {
-    // 1) إبطال الجلسة على الخادم (بدون Interceptor الجلسة لمنع أي حلقة).
-    //    فشل الشبكة لا يمنع الخروج المحلي، لكننا لا ندّعي إبطالاً بعيداً.
     final refreshToken = AuthSession.instance.refreshToken;
     if (refreshToken != null && refreshToken.isNotEmpty) {
       try {
@@ -215,8 +302,6 @@ class AuthRepository implements IAuthRepository {
         // الحد الأقصى: حذف محلي فوري؛ الإبطال البعيد غير مؤكد.
       }
     }
-
-    // 2) حذف كل بيانات الجلسة محلياً من التخزين الآمن.
     _token = null;
     _currentUser = null;
     await AuthSession.instance.logout();

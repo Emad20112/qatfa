@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../seller/views/seller_onboarding_screen.dart';
 import '../view_models/auth_view_model.dart';
 import '../widgets/qatfa_auth_scaffold.dart';
 import 'otp_verification_screen.dart';
 import 'signup_screen.dart';
 
-/// شاشة تسجيل الدخول في منصة قطفة وفق تصميم فيجما (بدون محدد النوع مشتري/بائع)
+/// شاشة تسجيل الدخول في منصة قطفة وفق تصميم فيجما (بدون محدد النوع مشتري/بائع) ومرتبطة بالخادم
 class LoginScreen extends StatefulWidget {
   final AuthViewModel? viewModel;
   final VoidCallback? onLoginSuccess;
@@ -75,17 +76,30 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    final success = await _viewModel.requestOtp(phone: phone);
+    final success = await _viewModel.login(
+      phone: phone,
+      password: password,
+    );
 
     if (success && mounted) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => OtpVerificationScreen(
-            viewModel: _viewModel,
-            onVerificationSuccess: widget.onLoginSuccess,
+      widget.onLoginSuccess?.call();
+      if ((_viewModel.user?.isSeller ?? false) &&
+          (_viewModel.user?.storeId == null ||
+              _viewModel.user!.storeId!.isEmpty)) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => const SellerOnboardingScreen(),
           ),
-        ),
-      );
+        );
+        return;
+      }
+      if (widget.onLoginSuccess == null) {
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop(true);
+        } else {
+          Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+        }
+      }
     }
   }
 

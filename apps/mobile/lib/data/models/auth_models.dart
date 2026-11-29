@@ -5,6 +5,7 @@ import 'package:equatable/equatable.dart';
 class AuthUser extends Equatable {
   final String id;
   final String phoneNumber;
+  final String? username;
   final String fullName;
   final String role;
   final bool isActive;
@@ -18,6 +19,7 @@ class AuthUser extends Equatable {
   const AuthUser({
     required this.id,
     required this.phoneNumber,
+    this.username,
     required this.fullName,
     this.role = 'CUSTOMER',
     this.isActive = true,
@@ -33,6 +35,7 @@ class AuthUser extends Equatable {
     return AuthUser(
       id: json['id']?.toString() ?? '',
       phoneNumber: json['phoneNumber']?.toString() ?? '',
+      username: json['username']?.toString(),
       fullName: json['fullName']?.toString() ?? 'مستخدم قطفة',
       role: json['role']?.toString() ?? 'CUSTOMER',
       isActive: json['isActive'] ?? true,
@@ -49,6 +52,7 @@ class AuthUser extends Equatable {
     return {
       'id': id,
       'phoneNumber': phoneNumber,
+      'username': username,
       'fullName': fullName,
       'role': role,
       'isActive': isActive,
@@ -64,6 +68,7 @@ class AuthUser extends Equatable {
   AuthUser copyWith({
     String? id,
     String? phoneNumber,
+    String? username,
     String? fullName,
     String? role,
     bool? isActive,
@@ -77,6 +82,7 @@ class AuthUser extends Equatable {
     return AuthUser(
       id: id ?? this.id,
       phoneNumber: phoneNumber ?? this.phoneNumber,
+      username: username ?? this.username,
       fullName: fullName ?? this.fullName,
       role: role ?? this.role,
       isActive: isActive ?? this.isActive,
@@ -115,6 +121,7 @@ class AuthUser extends Equatable {
   List<Object?> get props => [
         id,
         phoneNumber,
+        username,
         fullName,
         role,
         isActive,

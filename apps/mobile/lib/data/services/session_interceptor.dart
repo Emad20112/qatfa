@@ -38,6 +38,8 @@ class SessionInterceptor extends Interceptor {
     if (path == null) return false;
     return path.contains('/auth/refresh') ||
         path.contains('/auth/logout') ||
+        path.contains('/auth/login') ||
+        path.contains('/auth/register') ||
         path.contains('/auth/verify-otp') ||
         path.contains('/auth/request-otp') ||
         path.endsWith('/auth/otp/verify') ||

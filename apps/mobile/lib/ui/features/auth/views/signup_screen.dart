@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../seller/views/seller_onboarding_screen.dart';
 import '../view_models/auth_view_model.dart';
 import '../widgets/qatfa_auth_scaffold.dart';
 import 'login_screen.dart';
-import 'otp_verification_screen.dart';
 
-/// شاشة إنشاء حساب جديد في منصة قطفة وفق تصميم فيجما
+/// شاشة إنشاء حساب جديد في منصة قطفة وفق تصميم فيجما ومرتبطة بالخادم
 class SignUpScreen extends StatefulWidget {
   final AuthViewModel? viewModel;
   final VoidCallback? onSignUpSuccess;
@@ -29,6 +29,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   late final bool _ownsViewModel;
 
   final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController =
@@ -53,6 +54,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _usernameController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -67,12 +69,22 @@ class _SignUpScreenState extends State<SignUpScreen> {
     setState(() => _localError = null);
 
     final fullName = _nameController.text.trim();
+    final username = _usernameController.text.trim();
     final phone = _phoneController.text.trim();
     final password = _passwordController.text;
     final confirmPassword = _confirmPasswordController.text;
 
-    if (fullName.length < 3) {
-      setState(() => _localError = 'يرجى إدخال الاسم الكامل (3 أحرف على الأقل)');
+    if (fullName.length < 2) {
+      setState(
+        () => _localError = 'يرجى إدخال الاسم الكامل (حرفين على الأقل)',
+      );
+      return;
+    }
+    if (!AuthViewModel.isValidUsername(username)) {
+      setState(
+        () => _localError =
+            'اسم المستخدم يجب أن يكون بين 3 و30 حرفاً بدون مسافات (أحرف أو أرقام أو . أو _)',
+      );
       return;
     }
     if (!AuthViewModel.isValidYemeniPhone(phone)) {
@@ -93,24 +105,38 @@ class _SignUpScreenState extends State<SignUpScreen> {
       return;
     }
     if (!_acceptedTerms) {
-      setState(() => _localError = 'يرجى الموافقة على الشروط والأحكام للمتابعة');
+      setState(
+        () => _localError = 'يرجى الموافقة على الشروط والأحكام للمتابعة',
+      );
       return;
     }
 
-    final success = await _viewModel.requestOtp(
+    final success = await _viewModel.register(
+      fullName: fullName,
+      username: username,
       phone: phone,
-      name: fullName,
+      password: password,
     );
 
     if (success && mounted) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => OtpVerificationScreen(
-            viewModel: _viewModel,
-            onVerificationSuccess: widget.onSignUpSuccess,
+      widget.onSignUpSuccess?.call();
+      if (_viewModel.isSellerRole &&
+          (_viewModel.user?.storeId == null ||
+              _viewModel.user!.storeId!.isEmpty)) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => const SellerOnboardingScreen(),
           ),
-        ),
-      );
+        );
+        return;
+      }
+      if (widget.onSignUpSuccess == null) {
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop(true);
+        } else {
+          Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+        }
+      }
     }
   }
 
@@ -258,6 +284,20 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 hintText: 'الاسم الكامل',
                 prefixIcon: Icons.person_outline_rounded,
                 keyboardType: TextInputType.name,
+                onChanged: (_) {
+                  if (_localError != null) setState(() => _localError = null);
+                },
+              ),
+              const SizedBox(height: AppSpacing.s12),
+
+              // حقل اسم المستخدم
+              QatfaAuthTextField(
+                key: const Key('signup_username_field'),
+                controller: _usernameController,
+                hintText: 'اسم المستخدم',
+                prefixIcon: Icons.alternate_email_rounded,
+                keyboardType: TextInputType.text,
+                maxLength: 30,
                 onChanged: (_) {
                   if (_localError != null) setState(() => _localError = null);
                 },
