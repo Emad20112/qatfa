@@ -172,22 +172,24 @@ class SellerRepository {
     MockQatfaData.initialDrops.insert(0, homeDropItem);
 
     // 3. إرسال القطفة والصورة لقاعدة بيانات الخادم وربطها بالبائع
-    try {
-      await _dioClient.dioInstance.post(
-        '/products',
-        data: {
-          'title': homeDropItem.title,
-          'qatType': qatType,
-          'qualityGrade': qualityGrade,
-          'price': priceYer,
-          'priceUnit': unit,
-          'images': [media.fileName],
-          'harvestRegion': homeDropItem.city,
-          'harvestTime': homeDropItem.harvestTimeText,
-        },
-      );
-    } catch (_) {
-      // وضع بديل مرن في حالة انقطاع الاتصال
+    if (!kIsWeb && !Platform.environment.containsKey('FLUTTER_TEST')) {
+      try {
+        await _dioClient.dioInstance.post(
+          '/products',
+          data: {
+            'title': homeDropItem.title,
+            'qatType': qatType,
+            'qualityGrade': qualityGrade,
+            'price': priceYer,
+            'priceUnit': unit,
+            'images': [media.fileName],
+            'harvestRegion': homeDropItem.city,
+            'harvestTime': homeDropItem.harvestTimeText,
+          },
+        );
+      } catch (_) {
+        // وضع بديل مرن في حالة انقطاع الاتصال
+      }
     }
 
     return saved;

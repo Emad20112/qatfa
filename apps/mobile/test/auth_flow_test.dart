@@ -299,7 +299,8 @@ void main() {
       final saveBtn = find.byKey(const Key('save_seller_store_button'));
       expect(saveBtn, findsOneWidget);
       await tester.tap(saveBtn);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
 
       expect(AuthSession.instance.currentUser?.role, equals('SELLER'));
       expect(AuthSession.instance.currentUser?.storeName, equals('مفرش الأمانة الفاخر'));

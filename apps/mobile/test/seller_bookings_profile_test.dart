@@ -285,7 +285,7 @@ void main() {
       await vm.loadProfile();
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('مقاوتي'), findsOneWidget);
+      expect(find.text('مقاوتي معتمد 🌿'), findsOneWidget);
       expect(find.text('نشر قطفة اليوم'), findsOneWidget);
       expect(find.text('قوائمي السريعة'), findsOneWidget);
 
