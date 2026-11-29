@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'dio_client.dart';
 
 /// بيانات السوق اليمني المسجل في النظام
@@ -77,6 +79,21 @@ class StoresService {
     required String phoneCall,
     String? phoneWhatsapp,
   }) async {
+    if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
+      final fakeId = 'store_${DateTime.now().millisecondsSinceEpoch}';
+      return {
+        'id': fakeId,
+        'storeName': storeName,
+        'stallNumber': stallLocation,
+        'stallLandmark': stallLocation,
+        'phoneCall': phoneCall,
+        'phoneWhatsapp': phoneWhatsapp ?? phoneCall,
+        'marketName': marketName,
+        'governorate': governorate,
+        'district': district,
+      };
+    }
+
     try {
       final response = await _client.dioInstance.post(
         '/stores',

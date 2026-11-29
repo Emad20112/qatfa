@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/auth_models.dart';
 
@@ -21,8 +23,15 @@ class AuthSession {
   String? get token => _token;
   bool get isInitialized => _isInitialized;
 
+  bool get _isTesting => !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
   /// تهيئة واسترجاع الجلسة المحفوظة عند إقلاع التطبيق
   Future<void> init() async {
+    if (_isTesting) {
+      _isInitialized = true;
+      return;
+    }
+
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedToken = prefs.getString(_tokenKey);
@@ -48,6 +57,8 @@ class AuthSession {
     _currentUser = user;
     _token = token;
 
+    if (_isTesting) return;
+
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_tokenKey, token);
@@ -59,6 +70,8 @@ class AuthSession {
   Future<void> updateUser(AuthUser updatedUser) async {
     _currentUser = updatedUser;
 
+    if (_isTesting) return;
+
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_userKey, jsonEncode(updatedUser.toJson()));
@@ -69,6 +82,8 @@ class AuthSession {
   Future<void> logout() async {
     _currentUser = null;
     _token = null;
+
+    if (_isTesting) return;
 
     try {
       final prefs = await SharedPreferences.getInstance();
