@@ -40,6 +40,13 @@ export class User {
   @Column({ name: "is_active", type: "boolean", default: true })
   isActive: boolean;
 
+  /**
+   * نسخة رموز المستخدم: تزيد عند الإبطال الشامل (تعطيل الحساب،
+   * تغيير كلمة المرور، رفع/خفض الصلاحيات) فتُبطل كل Access Tokens القائمة.
+   */
+  @Column({ name: "token_version", type: "int", default: 0 })
+  tokenVersion: number;
+
   @Column({ name: "fcm_token", type: "varchar", length: 300, nullable: true })
   fcmToken: string;
 
