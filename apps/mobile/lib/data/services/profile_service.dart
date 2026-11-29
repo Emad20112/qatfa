@@ -28,16 +28,21 @@ class ProfileService {
     final session = AuthSession.instance;
     if (session.isAuthenticated && session.currentUser != null) {
       final user = session.currentUser!;
-      if (_profile.isGuest || _profile.id != user.id) {
+      final expectedRole =
+          user.isSeller ? AccountRole.seller : AccountRole.buyer;
+      if (_profile.isGuest ||
+          _profile.id != user.id ||
+          _profile.activeRole != expectedRole) {
         _profile = UserProfile(
           id: user.id,
           fullName: user.fullName,
           phoneNumber: user.phoneNumber,
-          governorate: 'صنعاء',
-          storeName: user.isSeller ? 'مفرش القات المختار' : '',
+          governorate: user.governorate ?? 'صنعاء',
+          storeName:
+              user.storeName ?? (user.isSeller ? 'مفرش القات المختار' : ''),
           isVerified: user.isActive,
           rating: 5.0,
-          activeRole: user.isSeller ? AccountRole.seller : AccountRole.buyer,
+          activeRole: expectedRole,
           successfulInquiriesCount: 0,
           activeBookingsCount: 0,
           favoriteDropsCount: 0,
@@ -46,9 +51,7 @@ class ProfileService {
         );
       }
     } else {
-      if (!_profile.isGuest) {
-        _profile = guestProfile;
-      }
+      _profile = guestProfile;
     }
     return _profile;
   }
