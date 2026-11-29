@@ -31,6 +31,9 @@ apps/api/dist-smoke/
 
 # Environment & Secrets (Crucial Security)
 .env*
+# النماذج بلا أسرار مسموح بتتبعها
+!.env.example
+!**/.env.example
 *.pem
 *.key
 *.cert

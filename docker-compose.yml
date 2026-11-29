@@ -55,13 +55,42 @@ services:
       DB_USER: ${DB_USER:-qatfa_user}
       DB_PASSWORD: ${DB_PASSWORD:-qatfa_secure_pass_2026}
       DB_NAME: ${DB_NAME:-qatfa_db}
+      # تعطيل المزامنة التلقائية: تغييرات Schema عبر Migrations فقط
+      DB_SSL: "false"
+      DB_STARTUP_REQUIRE_MIGRATIONS: "false"
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-qatfa_redis_pass_2026}
+      # تعطيل المزامنة التلقائية: تغييرات Schema عبر Migrations فقط
+      DB_SSL: "false"
+      DB_STARTUP_REQUIRE_MIGRATIONS: "false"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+    networks:
+      - qatfa-net
+
+  # Migration Job مستقل — يُنفّذ مرة واحدة قبل تشغيل نسخ API
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    container_name: qatfa-migrate
+    restart: "no"
+    command: ["node", "apps/api/dist/database/migration-runner.js"]
+    environment:
+      NODE_ENV: development
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-qatfa_user}
+      DB_PASSWORD: ${DB_PASSWORD:-qatfa_secure_pass_2026}
+      DB_NAME: ${DB_NAME:-qatfa_db}
+      DB_SSL: "false"
+      DB_STARTUP_REQUIRE_MIGRATIONS: "false"
+    depends_on:
+      postgres:
         condition: service_healthy
     networks:
       - qatfa-net
