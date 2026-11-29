@@ -31,10 +31,22 @@ export class Market {
   @Column({ name: "name_en", type: "varchar", length: 150, nullable: true })
   nameEn: string;
 
-  @Column({ type: "decimal", precision: 10, scale: 7, nullable: true })
+  @Column({
+    name: "center_latitude",
+    type: "decimal",
+    precision: 10,
+    scale: 7,
+    nullable: true,
+  })
   centerLatitude: number;
 
-  @Column({ type: "decimal", precision: 10, scale: 7, nullable: true })
+  @Column({
+    name: "center_longitude",
+    type: "decimal",
+    precision: 10,
+    scale: 7,
+    nullable: true,
+  })
   centerLongitude: number;
 
   @Column({ name: "boundary_polygon", type: "text", nullable: true })
