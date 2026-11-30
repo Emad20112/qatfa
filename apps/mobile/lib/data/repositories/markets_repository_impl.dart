@@ -27,9 +27,23 @@ class MarketsRepositoryImpl implements IMarketsRepository {
         cancelToken: cancelToken,
       );
 
-      if (response.data is List) {
-        // تحويل استجابة API
+      final dynamic raw = response.data;
+      List<dynamic>? items;
+
+      if (raw is Map<String, dynamic>) {
+        final inner = raw['data'];
+        if (inner is List) items = inner;
+      } else if (raw is List) {
+        items = raw;
       }
+
+      if (items != null && items.isNotEmpty) {
+        return items
+            .whereType<Map<String, dynamic>>()
+            .map((json) => MarketItem.fromJson(json))
+            .toList();
+      }
+
       return _filterLocalMarkets(city: city);
     } catch (_) {
       return _filterLocalMarkets(city: city);
@@ -44,9 +58,23 @@ class MarketsRepositoryImpl implements IMarketsRepository {
         cancelToken: cancelToken,
       );
 
-      if (response.data is List) {
-        // تحويل استجابة API
+      final dynamic raw = response.data;
+      List<dynamic>? items;
+
+      if (raw is Map<String, dynamic>) {
+        final inner = raw['data'];
+        if (inner is List) items = inner;
+      } else if (raw is List) {
+        items = raw;
       }
+
+      if (items != null && items.isNotEmpty) {
+        return items
+            .whereType<Map<String, dynamic>>()
+            .map((json) => StallItem.fromJson(json))
+            .toList();
+      }
+
       return MockQatfaData.stalls.where((stall) => stall.marketId == marketId).toList();
     } catch (_) {
       return MockQatfaData.stalls.where((stall) => stall.marketId == marketId).toList();

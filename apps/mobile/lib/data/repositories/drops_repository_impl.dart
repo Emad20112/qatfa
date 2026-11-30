@@ -25,7 +25,7 @@ abstract class IDropsRepository {
   Future<DropItem?> getDropById(String id, {CancelToken? cancelToken});
 }
 
-/// تنفيذ مستودع عروض القطفات مع التراجع للبيانات المجهزة (Offline Resilience)
+/// تنفيذ مستودع عروض القطفات مع التراجع المرن للبيانات المجهزة (Offline Resilience)
 class DropsRepositoryImpl implements IDropsRepository {
   final DioClient _client;
 
@@ -41,19 +41,34 @@ class DropsRepositoryImpl implements IDropsRepository {
   }) async {
     try {
       final response = await _client.get(
-        ApiEndpoints.dailyDrops,
+        ApiEndpoints.feed,
         queryParameters: {
           if (city != null && city != 'الكل') 'city': city,
           if (qatType != null && qatType != 'الكل') 'qatType': qatType,
-          'page': page,
           'limit': limit,
         },
         cancelToken: cancelToken,
       );
 
-      if (response.data is List) {
-        // إذا توفر الـ API يتم تحويل النماذج
+      final dynamic raw = response.data;
+      List<dynamic>? items;
+
+      if (raw is Map<String, dynamic>) {
+        final inner = raw['data'];
+        if (inner is List) {
+          items = inner;
+        }
+      } else if (raw is List) {
+        items = raw;
       }
+
+      if (items != null && items.isNotEmpty) {
+        return items
+            .whereType<Map<String, dynamic>>()
+            .map((json) => DropItem.fromJson(json))
+            .toList();
+      }
+
       return _filterLocalDrops(city: city, qatType: qatType);
     } catch (_) {
       return _filterLocalDrops(city: city, qatType: qatType);
@@ -75,17 +90,33 @@ class DropsRepositoryImpl implements IDropsRepository {
       final response = await _client.get(
         ApiEndpoints.searchProducts,
         queryParameters: {
-          'budget': budget,
-          'tolerance': tolerance,
+          'targetBudget': budget,
+          'budgetTolerance': tolerance,
           if (qatType != null && qatType != 'الكل') 'qatType': qatType,
-          ?marketId: marketId,
+          if (marketId != null) 'marketId': int.tryParse(marketId) ?? marketId,
         },
         cancelToken: cancelToken,
       );
 
-      if (response.data is List) {
-        // تحويل استجابة API
+      final dynamic raw = response.data;
+      List<dynamic>? items;
+
+      if (raw is Map<String, dynamic>) {
+        final inner = raw['data'];
+        if (inner is List) {
+          items = inner;
+        }
+      } else if (raw is List) {
+        items = raw;
       }
+
+      if (items != null && items.isNotEmpty) {
+        return items
+            .whereType<Map<String, dynamic>>()
+            .map((json) => DropItem.fromJson(json))
+            .toList();
+      }
+
       return _searchLocalDrops(minPrice: minPrice, maxPrice: maxPrice, qatType: qatType);
     } catch (_) {
       return _searchLocalDrops(minPrice: minPrice, maxPrice: maxPrice, qatType: qatType);
@@ -99,9 +130,22 @@ class DropsRepositoryImpl implements IDropsRepository {
         '${ApiEndpoints.productDetail}/$id',
         cancelToken: cancelToken,
       );
-      if (response.data is Map) {
-        // جلب من API
+
+      final dynamic raw = response.data;
+      Map<String, dynamic>? itemData;
+
+      if (raw is Map<String, dynamic>) {
+        if (raw['data'] is Map<String, dynamic>) {
+          itemData = raw['data'] as Map<String, dynamic>;
+        } else if (raw.containsKey('title')) {
+          itemData = raw;
+        }
       }
+
+      if (itemData != null) {
+        return DropItem.fromJson(itemData);
+      }
+
       return MockQatfaData.initialDrops.firstWhere(
         (drop) => drop.id == id,
         orElse: () => MockQatfaData.initialDrops.first,
