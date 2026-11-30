@@ -310,71 +310,34 @@ test("E2E-08 المسارات المحمية ترفض الطلبات بلا رم
   }
 });
 
-test("E2E-09 تسجيل مستخدم جديد باسم المستخدم ثم تسجيل الدخول بكلمة المرور ومنع التكرار وتصعيد الصلاحيات", async () => {
+test("E2E-09 مسارات اسم المستخدم وكلمة المرور محذوفة نهائياً (الهاتف + OTP فقط)", async () => {
   requireServer();
   const phone = "+967779876543";
-  const username = "Zaid_Qatfa_2026";
-  const password = "StrongPassword123!";
 
-  // محاولة تسجيل بدور ADMIN يجب أن تُخفض تلقائياً إلى CUSTOMER
+  // مسار التسجيل القديم يجب ألا يكون موجوداً
   const reg = await call("/auth/register", {
     method: "POST",
     body: {
       fullName: "زيد علي الهمداني",
-      username,
+      username: "Zaid_Qatfa_2026",
       phoneNumber: phone,
-      password,
-      role: "ADMIN",
+      password: "StrongPassword123!",
     },
   });
-  assert.equal(reg.status, 201);
-  assert.equal(reg.json.data.user.username, username.toLowerCase());
-  assert.equal(reg.json.data.user.role, "CUSTOMER");
-  assert.equal(reg.json.data.user.passwordHash, undefined);
-  assert.ok(reg.json.data.accessToken);
-  assert.ok(reg.json.data.refreshToken);
+  assert.equal(reg.status, 404, "مسار /auth/register يجب أن يكون محذوفاً");
 
-  // تكرار اسم المستخدم بحروف مختلفة يجب أن يُرفض بـ 409
-  const dupUser = await call("/auth/register", {
+  // مسار تسجيل الدخول بكلمة المرور يجب ألا يكون موجوداً
+  const login = await call("/auth/login", {
     method: "POST",
-    body: {
-      fullName: "شخص آخر",
-      username: username.toUpperCase(),
-      phoneNumber: "+967779876544",
-      password,
-    },
+    body: { phoneNumber: phone, password: "StrongPassword123!" },
   });
-  assert.equal(dupUser.status, 409);
+  assert.equal(login.status, 404, "مسار /auth/login يجب أن يكون محذوفاً");
 
-  // تسجيل الدخول بكلمة مرور خاطئة يُرفض بـ 401
-  const badLogin = await call("/auth/login", {
+  // المسار المهجور المسموح هو طلب رمز التحقق برقم الهاتف
+  const otp = await call("/auth/request-otp", {
     method: "POST",
-    body: {
-      phoneNumber: phone,
-      password: "WrongPassword",
-    },
+    body: { phoneNumber: phone, fullName: "زيد علي الهمداني" },
   });
-  assert.equal(badLogin.status, 401);
-
-  // تسجيل الدخول بكلمة المرور الصحيحة ينجح ويعيد بيانات المستخدم بدون passwordHash
-  const goodLogin = await call("/auth/login", {
-    method: "POST",
-    body: {
-      phoneNumber: phone,
-      password,
-    },
-  });
-  assert.equal(goodLogin.status, 200);
-  assert.equal(goodLogin.json.data.user.username, username.toLowerCase());
-  assert.equal(goodLogin.json.data.user.passwordHash, undefined);
-  assert.ok(goodLogin.json.data.accessToken);
-
-  // التحقق من /auth/me بالرمز الممنوح
-  const me = await call("/auth/me", {
-    method: "GET",
-    token: goodLogin.json.data.accessToken,
-  });
-  assert.equal(me.status, 200);
-  assert.equal(me.json.data.username, username.toLowerCase());
-  assert.equal(me.json.data.passwordHash, undefined);
+  assert.equal(otp.status, 200, "طلب OTP برقم الهاتف يجب أن يعمل");
+  assert.ok(otp.json.data.retryAfterSeconds >= 0);
 });
