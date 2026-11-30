@@ -10,6 +10,10 @@ import {
   ApiResponse,
   ApiBearerAuth,
 } from "@nestjs/swagger";
+import {
+  ApiErrorResponseDto,
+  StandardSuccessResponseDto,
+} from "../../common/dto/api-response.dto";
 
 @ApiTags("Users (المستخدمين)")
 @Controller("users")
@@ -19,15 +23,24 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get("me")
-  @ApiOperation({ summary: "جلب الملف الشخصي للمستخدم الحالي" })
-  @ApiResponse({ status: 200, description: "بيانات المستخدم" })
+  @ApiOperation({
+    summary: "جلب الملف الشخصي للمستخدم الحالي",
+    description: "استعراض بيانات حساب المستخدم الحالي، الدور، المحافظة، ورابط الصورة الشخصية.",
+  })
+  @ApiResponse({ status: 200, description: "بيانات المستخدم", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 401, description: "غير مصادق عليه", type: ApiErrorResponseDto })
   async getProfile(@CurrentUser() user: User) {
     return this.usersService.findById(user.id);
   }
 
   @Patch("me")
-  @ApiOperation({ summary: "تحديث الملف الشخصي للمستخدم" })
-  @ApiResponse({ status: 200, description: "تم تحديث الملف الشخصي بنجاح" })
+  @ApiOperation({
+    summary: "تحديث الملف الشخصي للمستخدم",
+    description: "تعديل الاسم الكامل، الصورة الشخصية، المحافظة الافتراضية، ورمز FCM للإشعارات.",
+  })
+  @ApiResponse({ status: 200, description: "تم تحديث الملف الشخصي بنجاح", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 400, description: "البيانات المدخلة غير صالحة", type: ApiErrorResponseDto })
+  @ApiResponse({ status: 401, description: "غير مصادق عليه", type: ApiErrorResponseDto })
   async updateProfile(
     @CurrentUser() user: User,
     @Body() body: UpdateProfileDto,

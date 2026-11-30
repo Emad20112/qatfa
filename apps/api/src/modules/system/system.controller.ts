@@ -5,6 +5,10 @@ import { Public } from "../../common/decorators/roles.decorator";
 import { DatabaseHealthService } from "../../database/database-health.service";
 import { AppVersionQueryDto } from "./dto/app-version-query.dto";
 import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
+import {
+  ApiErrorResponseDto,
+  StandardSuccessResponseDto,
+} from "../../common/dto/api-response.dto";
 
 @ApiTags("System & Health (النظام والصحة والإصدارات)")
 @Controller("system")
@@ -16,8 +20,11 @@ export class SystemController {
 
   @Public()
   @Get("app-version")
-  @ApiOperation({ summary: "التحقق من إصدار التطبيق وسياسة التحديث (مرن / إلزامي / رقعة)" })
-  @ApiResponse({ status: 200, description: "بيانات الإصدار وسياسة التحديث" })
+  @ApiOperation({
+    summary: "التحقق من إصدار التطبيق وسياسة التحديث (مرن / إلزامي / رقعة)",
+    description: "فحص إصدار تطبيق الموبايل الحالي ومقارنته بالإصدار الأدنى المعتمد وتوجيه المستخدم للتحميل المباشر أو عبر تيليجرام أو المتجر.",
+  })
+  @ApiResponse({ status: 200, description: "بيانات الإصدار وسياسة التحديث", type: StandardSuccessResponseDto })
   async checkAppVersion(@Query() query: AppVersionQueryDto) {
     return this.systemService.checkVersion({
       platform: query.platform,
@@ -33,8 +40,11 @@ export class SystemController {
    */
   @Public()
   @Get("health")
-  @ApiOperation({ summary: "فحص حيوية التطبيق (Liveness Probe)" })
-  @ApiResponse({ status: 200, description: "الخدمة قيد التشغيل" })
+  @ApiOperation({
+    summary: "فحص حيوية التطبيق (Liveness Probe)",
+    description: "فحص حيوي خفيف لا يتصل بقاعدة البيانات، مخصص لـ Kubernetes أو Docker Healthcheck للتأكد من استجابة خادم Fastify.",
+  })
+  @ApiResponse({ status: 200, description: "الخدمة قيد التشغيل", type: StandardSuccessResponseDto })
   async healthCheck() {
     return {
       ...this.databaseHealth.liveness(),
@@ -48,9 +58,12 @@ export class SystemController {
    */
   @Public()
   @Get("readiness")
-  @ApiOperation({ summary: "فحص جاهزية التطبيق وقاعدة البيانات (Readiness Probe)" })
-  @ApiResponse({ status: 200, description: "التطبيق وقاعدة البيانات والمهاجرات جاهزة" })
-  @ApiResponse({ status: 503, description: "الخدمة غير جاهزة بعد" })
+  @ApiOperation({
+    summary: "فحص جاهزية التطبيق وقاعدة البيانات (Readiness Probe)",
+    description: "فحص عميق يتأكد من اتصال PostgreSQL واكتمال تطبيق كافة الـ TypeORM Migrations، ويرد بـ 503 عند عدم الجاهزية.",
+  })
+  @ApiResponse({ status: 200, description: "التطبيق وقاعدة البيانات والمهاجرات جاهزة", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 503, description: "الخدمة غير جاهزة بعد", type: ApiErrorResponseDto })
   async readinessCheck(@Res({ passthrough: true }) reply: FastifyReply) {
     const result = await this.databaseHealth.readiness();
     if (!result.ready) {

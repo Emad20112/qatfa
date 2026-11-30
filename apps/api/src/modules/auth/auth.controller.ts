@@ -19,7 +19,19 @@ import { RolesGuard } from "../../common/guards/roles.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { User } from "../../database/entities/user.entity";
 import { UserRole } from "@qatfa/shared-types";
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiParam,
+} from "@nestjs/swagger";
+import {
+  ApiErrorResponseDto,
+  StandardSuccessResponseDto,
+} from "../../common/dto/api-response.dto";
 
+@ApiTags("Authentication & Sessions (المصادقة والجلسات)")
 @Controller("auth")
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -27,6 +39,25 @@ export class AuthController {
   @Public()
   @Post("request-otp")
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "طلب إرسال رمز تحقق OTP لرقم الهاتف اليمني",
+    description: "يقوم بإرسال رمز تحقق OTP مكون من 4 أرقام عبر الرسائل النصية القصيرة بعد التحقق من رقم الهاتف اليمني ومعدل الطلبات.",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "تم إرسال رمز التحقق بنجاح",
+    type: StandardSuccessResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: "رقم الهاتف غير صالح أو غير يمني",
+    type: ApiErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 429,
+    description: "تم تجاوز الحد المسموح به من المحاولات (Cooldown)",
+    type: ApiErrorResponseDto,
+  })
   async requestOtp(@Body() dto: RequestOtpDto, @Req() req?: FastifyRequest) {
     const clientIp = req?.ip;
     const result = await this.authService.requestOtp(
@@ -44,6 +75,13 @@ export class AuthController {
   @Public()
   @Post("otp/request")
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "طلب رمز OTP (مسار بديل متوافق مع تطبيقات الجوال)",
+    description: "نقطة نهاية بديلة تطابق مسار otp/request في تطبيقات الجوال القديمة والحديثة.",
+  })
+  @ApiResponse({ status: 200, type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 400, type: ApiErrorResponseDto })
+  @ApiResponse({ status: 429, type: ApiErrorResponseDto })
   async requestOtpAlias(@Body() dto: RequestOtpDto, @Req() req?: FastifyRequest) {
     return this.requestOtp(dto, req);
   }
@@ -51,6 +89,25 @@ export class AuthController {
   @Public()
   @Post("verify-otp")
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "التحقق من رمز OTP وإصدار جلسة مصادقة للمستخدم",
+    description: "يتحقق من صحة وصلاحية رمز OTP ويصدر Access Token وRefresh Token مع بيانات المستخدم ودوره في المنصة.",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "تم التحقق وتسجيل الدخول بنجاح مع إصدار الجلسة",
+    type: StandardSuccessResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: "البيانات المدخلة غير مكتملة أو غير صالحة",
+    type: ApiErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: "رمز التحقق غير صحيح أو انتهت صلاحيته",
+    type: ApiErrorResponseDto,
+  })
   async verifyOtp(@Body() dto: VerifyOtpDto) {
     const result = await this.authService.verifyOtp(
       dto.phoneNumber,
@@ -69,6 +126,13 @@ export class AuthController {
   @Public()
   @Post("otp/verify")
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "التحقق من رمز OTP (مسار بديل متوافق مع تطبيقات الجوال)",
+    description: "نقطة نهاية بديلة تطابق مسار otp/verify في تطبيقات الجوال.",
+  })
+  @ApiResponse({ status: 200, type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 400, type: ApiErrorResponseDto })
+  @ApiResponse({ status: 401, type: ApiErrorResponseDto })
   async verifyOtpAlias(@Body() dto: VerifyOtpDto) {
     return this.verifyOtp(dto);
   }
@@ -77,6 +141,14 @@ export class AuthController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN)
   @Get("otp-logs")
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "سجل رموز OTP التشغيلي للمشرفين",
+    description: "استعراض سجل رموز OTP الأخيرة لأغراض الدعم الفني والتدقيق، مقيد بالمشرفين فقط.",
+  })
+  @ApiResponse({ status: 200, description: "سجل رموز التحقق", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 401, description: "غير مصادق", type: ApiErrorResponseDto })
+  @ApiResponse({ status: 403, description: "صلاحية غير كافية (يتطلب دور ADMIN)", type: ApiErrorResponseDto })
   getOtpLogs() {
     return {
       message: "سجل رموز التحقق التشغيلي للمشرفين",
@@ -86,6 +158,13 @@ export class AuthController {
 
   @UseGuards(AuthGuard("jwt"))
   @Get("me")
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "جلب بيانات المستخدم الحالي المصادق عليه",
+    description: "إرجاع كامل بيانات الملف الشخصي والصلاحيات للمستخدم صاحب الـ Access Token الحالي.",
+  })
+  @ApiResponse({ status: 200, description: "بيانات المستخدم الحالي", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 401, description: "غير مصادق عليه", type: ApiErrorResponseDto })
   async getMe(@CurrentUser() user: User) {
     const fullUser = await this.authService.getMe(user.id);
     return {
@@ -101,6 +180,12 @@ export class AuthController {
   @Public()
   @Post("refresh")
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "تجديد جلسة المصادقة عبر Refresh Token وتدوير الرمز",
+    description: "إصدار Access Token جديد وتدوير Refresh Token لمنع هجمات إعادة الاستخدام، يدعم تطبيقات الجوال.",
+  })
+  @ApiResponse({ status: 200, description: "تم تجديد الجلسة بنجاح", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 401, description: "رمز التجديد غير صالح أو منتهي الصلاحية أو مستخدم سابقاً", type: ApiErrorResponseDto })
   async refreshSession(
     @Body() dto: RefreshSessionDto,
     @Req() req?: FastifyRequest,
@@ -118,6 +203,11 @@ export class AuthController {
   @Public()
   @Post("logout")
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "تسجيل الخروج وإبطال جلسة المستخدم في الخادم",
+    description: "إبطال Refresh Token في قاعدة البيانات وجعل الجلسة غير قابلة للتجديد (Idempotent).",
+  })
+  @ApiResponse({ status: 200, description: "تم تسجيل الخروج بنجاح", type: StandardSuccessResponseDto })
   async logout(@Body() dto: LogoutSessionDto) {
     const result = await this.authService.logout(dto.refreshToken);
     return {
@@ -129,6 +219,13 @@ export class AuthController {
   @UseGuards(AuthGuard("jwt"))
   @Post("logout-all")
   @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "تسجيل الخروج من جميع الأجهزة وإبطال كافة الجلسات النشطة",
+    description: "إلغاء وإبطال كافة الجلسات المفتوحة للمستخدم على كافة الأجهزة لأغراض الأمان عند الاشتباه باختراق الحساب.",
+  })
+  @ApiResponse({ status: 200, description: "تم تسجيل الخروج من كافة الأجهزة", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 401, description: "غير مصادق", type: ApiErrorResponseDto })
   async logoutAll(@CurrentUser() user: User) {
     const result = await this.authService.logoutAll(user.id);
     return {
@@ -139,6 +236,13 @@ export class AuthController {
 
   @UseGuards(AuthGuard("jwt"))
   @Get("sessions")
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "استعراض قائمة الجلسات والأجهزة النشطة للمستخدم",
+    description: "جلب قائمة بكافة الأجهزة والجلسات المفتوحة مع تفاصيل الجهاز وعنوان IP وآخر ظهور ومؤشر الجلسة الحالية.",
+  })
+  @ApiResponse({ status: 200, description: "قائمة الجلسات النشطة", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 401, description: "غير مصادق", type: ApiErrorResponseDto })
   async listSessions(@CurrentUser() user: User, @Req() req?: FastifyRequest) {
     const currentSessionId = (
       req as unknown as { authSessionId?: string } | undefined
@@ -156,6 +260,14 @@ export class AuthController {
   @UseGuards(AuthGuard("jwt"))
   @Post("sessions/:id/revoke")
   @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "إبطال جلسة محددة من جلسات المستخدم",
+    description: "إبطال جلسة جهاز محدد يمتلكه المستخدم وإخراجه فوراً.",
+  })
+  @ApiParam({ name: "id", description: "معرف الجلسة المراد إبطالها", example: "sess-12345" })
+  @ApiResponse({ status: 200, description: "تم إبطال الجلسة بنجاح", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 401, description: "غير مصادق", type: ApiErrorResponseDto })
   async revokeSession(
     @CurrentUser() user: User,
     @Param("id") sessionId: string,

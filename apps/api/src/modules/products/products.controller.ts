@@ -21,7 +21,12 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
+  ApiParam,
 } from "@nestjs/swagger";
+import {
+  ApiErrorResponseDto,
+  StandardSuccessResponseDto,
+} from "../../common/dto/api-response.dto";
 
 @ApiTags("Products (القطفات والمنتجات)")
 @Controller("products")
@@ -33,8 +38,15 @@ export class ProductsController {
    */
   @Public()
   @Get("feed")
-  @ApiOperation({ summary: "استعراض موجز عروض قطفات اليوم النشطة بالترقيم المؤشري" })
-  @ApiResponse({ status: 200, description: "قائمة العروض النشطة مع مؤشر Cursor" })
+  @ApiOperation({
+    summary: "استعراض موجز عروض قطفات اليوم النشطة بالترقيم المؤشري",
+    description: "جلب العروض النشطة للمفارش المفتوحة اليوم مع دعم الترقيم بالمؤشر Keysets لتسريع التصفح وتوفير البيانات.",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "قائمة العروض النشطة مع مؤشر Cursor",
+    type: StandardSuccessResponseDto,
+  })
   async getFeed(@Query() query: FeedQueryDto) {
     return this.productsService.getFeed({
       marketId: query.marketId,
@@ -48,8 +60,11 @@ export class ProductsController {
    */
   @Public()
   @Get("daily-drops")
-  @ApiOperation({ summary: "مسار بديل لعروض قطفات اليوم النشطة لتطبيقات الجوال" })
-  @ApiResponse({ status: 200, description: "قائمة عروض القطفات اليومية" })
+  @ApiOperation({
+    summary: "مسار بديل لعروض قطفات اليوم النشطة لتطبيقات الجوال",
+    description: "نقطة نهاية مطابقة لـ daily-drops في تطبيق فلاتر.",
+  })
+  @ApiResponse({ status: 200, type: StandardSuccessResponseDto })
   async getDailyDrops(@Query() query: FeedQueryDto) {
     return this.getFeed(query);
   }
@@ -59,8 +74,12 @@ export class ProductsController {
    */
   @Public()
   @Get("search")
-  @ApiOperation({ summary: "محرك البحث الموحد والبحث العكسي بالميزانية والموقع" })
-  @ApiResponse({ status: 200, description: "نتائج البحث ومطابقة الميزانية" })
+  @ApiOperation({
+    summary: "محرك البحث الموحد والبحث العكسي بالميزانية والموقع",
+    description: "البحث عن أنواع القات والأسواق، مع دعم خوارزمية البحث العكسي بميزانية المشتري وتحديد نسبة التسامح المالي.",
+  })
+  @ApiResponse({ status: 200, description: "نتائج البحث ومطابقة الميزانية", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 400, description: "معايير البحث غير صالحة", type: ApiErrorResponseDto })
   async search(@Query() dto: SearchProductsDto) {
     return this.productsService.searchProducts(dto);
   }
@@ -70,9 +89,13 @@ export class ProductsController {
    */
   @Public()
   @Get(":id")
-  @ApiOperation({ summary: "جلب تفاصيل قطفة محددة بمعرفها الفريد" })
-  @ApiResponse({ status: 200, description: "بيانات تفاصيل القطفة والمفرش" })
-  @ApiResponse({ status: 404, description: "القطفة غير موجودة" })
+  @ApiOperation({
+    summary: "جلب تفاصيل قطفة محددة بمعرفها الفريد",
+    description: "استعراض تفاصيل العرض الكاملة، صور القطفة، المفرش والتاجر، التقييمات، وأرقام التواصل المباشر.",
+  })
+  @ApiParam({ name: "id", description: "معرف القطفة الفريد", example: "prod-1001" })
+  @ApiResponse({ status: 200, description: "بيانات تفاصيل القطفة والمفرش", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 404, description: "القطفة غير موجودة", type: ApiErrorResponseDto })
   async getDetail(@Param("id") id: string) {
     return this.productsService.findById(id);
   }
@@ -83,8 +106,13 @@ export class ProductsController {
   @UseGuards(AuthGuard("jwt"))
   @Post()
   @ApiBearerAuth()
-  @ApiOperation({ summary: "نشر عرض قطفة جديدة من قبل المقاوتي" })
-  @ApiResponse({ status: 201, description: "تم نشر القطفة بنجاح" })
+  @ApiOperation({
+    summary: "نشر عرض قطفة جديدة من قبل المقاوتي",
+    description: "إضافة عرض قطفة طازجة جديد لليوم، مع تحديد نوع القات وجودته وسعره ومصدره والصور الميدانية.",
+  })
+  @ApiResponse({ status: 201, description: "تم نشر القطفة بنجاح", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 400, description: "بيانات الإدخال غير صالحة", type: ApiErrorResponseDto })
+  @ApiResponse({ status: 401, description: "غير مصادق عليه", type: ApiErrorResponseDto })
   async createProduct(
     @CurrentUser() user: User,
     @Body() body: CreateProductDto,
@@ -98,8 +126,15 @@ export class ProductsController {
   @UseGuards(AuthGuard("jwt"))
   @Patch(":id/stock")
   @ApiBearerAuth()
-  @ApiOperation({ summary: "تحديث حالة توفر المخزون للمنتج (متوفر / قارب على النفاد / نفد)" })
-  @ApiResponse({ status: 200, description: "تم تحديث حالة المخزون بنجاح" })
+  @ApiOperation({
+    summary: "تحديث حالة توفر المخزون للمنتج (متوفر / قارب على النفاد / نفد)",
+    description: "تغيير حالة توفر القطفة فورياً لإعلام المشترين عند نفاد الكمية في المفرش.",
+  })
+  @ApiParam({ name: "id", description: "معرف القطفة", example: "prod-1001" })
+  @ApiResponse({ status: 200, description: "تم تحديث حالة المخزون بنجاح", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 400, description: "حالة المخزون المدخلة غير صالحة", type: ApiErrorResponseDto })
+  @ApiResponse({ status: 401, description: "غير مصادق عليه", type: ApiErrorResponseDto })
+  @ApiResponse({ status: 404, description: "المنتج غير موجود", type: ApiErrorResponseDto })
   async updateStock(
     @Param("id") id: string,
     @CurrentUser() user: User,

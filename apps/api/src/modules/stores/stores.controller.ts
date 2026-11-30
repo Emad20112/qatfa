@@ -24,7 +24,12 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
+  ApiParam,
 } from "@nestjs/swagger";
+import {
+  ApiErrorResponseDto,
+  StandardSuccessResponseDto,
+} from "../../common/dto/api-response.dto";
 
 @ApiTags("Stores (المتاجر والمفارش)")
 @Controller("stores")
@@ -33,17 +38,24 @@ export class StoresController {
 
   @Public()
   @Get()
-  @ApiOperation({ summary: "استعراض قائمة المتاجر النشطة والمفارش المفتوحة" })
-  @ApiResponse({ status: 200, description: "قائمة المتاجر مع الترقيم" })
+  @ApiOperation({
+    summary: "استعراض قائمة المتاجر النشطة والمفارش المفتوحة",
+    description: "استرجاع قائمة مفارش المقاوته المفتوحة اليوم مع تفاصيل السوق ومعلومات الموقع والتقييم.",
+  })
+  @ApiResponse({ status: 200, description: "قائمة المتاجر مع الترقيم", type: StandardSuccessResponseDto })
   async getStores(@Query() query: StoreQueryDto) {
     return this.storesService.findAll(query);
   }
 
   @Public()
   @Get(":idOrSlug")
-  @ApiOperation({ summary: "جلب تفاصيل متجر محدد وعروضه اليومية النشطة" })
-  @ApiResponse({ status: 200, description: "تفاصيل المتجر مع عروض اليوم" })
-  @ApiResponse({ status: 404, description: "المتجر غير موجود" })
+  @ApiOperation({
+    summary: "جلب تفاصيل متجر محدد وعروضه اليومية النشطة",
+    description: "استعراض صفحة المفرش/المتجر ببياناتها الكاملة، التقييمات، وعروض القات المتوفرة للبيع الآن.",
+  })
+  @ApiParam({ name: "idOrSlug", description: "معرف المتجر UUID أو الرابط الدائم Slug", example: "al-hashishi-market" })
+  @ApiResponse({ status: 200, description: "تفاصيل المتجر مع عروض اليوم", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 404, description: "المتجر غير موجود", type: ApiErrorResponseDto })
   async getStoreDetail(@Param("idOrSlug") idOrSlug: string) {
     return this.storesService.findBySlugOrId(idOrSlug);
   }
@@ -51,9 +63,14 @@ export class StoresController {
   @UseGuards(AuthGuard("jwt"))
   @Post()
   @ApiBearerAuth()
-  @ApiOperation({ summary: "إنشاء متجر جديد للمقاوتي وترقية الحساب إلى SELLER" })
-  @ApiResponse({ status: 201, description: "تم إنشاء المتجر بنجاح" })
-  @ApiResponse({ status: 409, description: "المستخدم يمتلك متجراً بالفعل" })
+  @ApiOperation({
+    summary: "إنشاء متجر جديد للمقاوتي وترقية الحساب إلى SELLER",
+    description: "تسجيل مفرش جديد باسم التاجر وربطه بالسوق والمديرية مع تفعيل الصلاحية كبائع معتمد.",
+  })
+  @ApiResponse({ status: 201, description: "تم إنشاء المتجر بنجاح", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 400, description: "بيانات إنشاء المتجر غير صالحة", type: ApiErrorResponseDto })
+  @ApiResponse({ status: 401, description: "غير مصادق", type: ApiErrorResponseDto })
+  @ApiResponse({ status: 409, description: "المستخدم يمتلك متجراً بالفعل", type: ApiErrorResponseDto })
   async createStore(
     @CurrentUser() user: User,
     @Body() body: CreateStoreDto,
@@ -64,8 +81,14 @@ export class StoresController {
   @UseGuards(AuthGuard("jwt"))
   @Patch("my-store")
   @ApiBearerAuth()
-  @ApiOperation({ summary: "تعديل بيانات المتجر أو المفرش الخاص بالمقاوتي" })
-  @ApiResponse({ status: 200, description: "تم تحديث بيانات المتجر بنجاح" })
+  @ApiOperation({
+    summary: "تعديل بيانات المتجر أو المفرش الخاص بالمقاوتي",
+    description: "تحديث أرقام الهاتف، النبذة التعريفية، موقع المفرش في السوق، وصورة الواجهة.",
+  })
+  @ApiResponse({ status: 200, description: "تم تحديث بيانات المتجر بنجاح", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 400, description: "بيانات التحديث غير صالحة", type: ApiErrorResponseDto })
+  @ApiResponse({ status: 401, description: "غير مصادق", type: ApiErrorResponseDto })
+  @ApiResponse({ status: 404, description: "المتجر غير موجود", type: ApiErrorResponseDto })
   async updateMyStore(
     @CurrentUser() user: User,
     @Body() body: UpdateStoreDto,
@@ -76,8 +99,13 @@ export class StoresController {
   @UseGuards(AuthGuard("jwt"))
   @Patch("my-store/toggle-status")
   @ApiBearerAuth()
-  @ApiOperation({ summary: "تبديل حالة فتح وإغلاق المفرش اليوم (Master Toggle)" })
-  @ApiResponse({ status: 200, description: "تم تغيير حالة المتجر" })
+  @ApiOperation({
+    summary: "تبديل حالة فتح وإغلاق المفرش اليوم (Master Toggle)",
+    description: "زر التحكم الفوري للمقاوتي لفتح المفرش في السوق أو إغلاقه عند انتهاء مبيعات اليوم.",
+  })
+  @ApiResponse({ status: 200, description: "تم تغيير حالة المتجر", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 400, description: "قيمة الحالة غير صالحة", type: ApiErrorResponseDto })
+  @ApiResponse({ status: 401, description: "غير مصادق", type: ApiErrorResponseDto })
   async toggleStatus(
     @CurrentUser() user: User,
     @Body() body: ToggleStoreStatusDto,

@@ -55,6 +55,10 @@ import {
   ApiBearerAuth,
   ApiParam,
 } from "@nestjs/swagger";
+import {
+  ApiErrorResponseDto,
+  StandardSuccessResponseDto,
+} from "../../common/dto/api-response.dto";
 
 @ApiTags("Admin Dashboard (لوحة التحكم والإدارة)")
 @Controller("admin")
