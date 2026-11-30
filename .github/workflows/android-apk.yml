@@ -6,6 +6,7 @@ on:
       - main
       - YUNIS-WORK-MAP-V2
       - yunis-work-maps-v2
+
   workflow_dispatch:
 
 permissions:
@@ -21,58 +22,79 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: سحب كود المشروع
+      # 1. سحب كود المشروع
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: إعداد Java 17
+      # 2. إعداد Java 21
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
 
-      - name: إعداد Flutter (Stable)
+      # 3. التحقق من إصدار Java
+      - name: Verify Java Version
+        run: |
+          java -version
+          javac -version
+
+      # 4. إعداد Flutter
+      - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-      - name: تحميل حزم فلاتر
+      # 5. تحميل الاعتماديات
+      - name: Install Flutter Dependencies
         working-directory: apps/mobile
         run: flutter pub get
 
-      - name: فحص واختبار تطبيق فلاتر
+      # 6. تحليل الكود وتشغيل الاختبارات
+      - name: Analyze and Test
         working-directory: apps/mobile
         run: |
-          flutter analyze --no-fatal-infos || true
-          flutter test || true
+          flutter analyze --no-fatal-infos
+          flutter test
 
-      - name: بناء حزمة الأندرويد (Release APK)
+      # 7. بناء APK بنمط Release
+      - name: Build Android APK
         working-directory: apps/mobile
-        run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=GEOAPIFY_API_KEY=314c67e37a9a45ab96c5ec6fa587cd48
+        env:
+          GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
+        run: |
+          flutter build apk --release \
+            --build-number=${{ github.run_number }} \
+            --dart-define="GEOAPIFY_API_KEY=$GEOAPIFY_API_KEY"
 
-      - name: تجهيز ملف الحزمة النهائي
+      # 8. تجهيز ملف APK النهائي
+      - name: Prepare APK
         run: |
           cp apps/mobile/build/app/outputs/flutter-apk/app-release.apk qatfa-android-latest.apk
           ls -lh qatfa-android-latest.apk
 
-      - name: رفع الحزمة كـ Artifact
+      # 9. رفع APK كملف Artifact
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: qatfa-android-apk
           path: qatfa-android-latest.apk
           retention-days: 30
 
-      - name: نشر وتحديث رابط التحميل المباشر في GitHub Releases
+      # 10. نشر APK في GitHub Releases
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v1.0.${{ github.run_number }}"
-          NOTES="تحديث تلقائي لحزمة الأندرويد من الفرع ${{ github.ref_name }} (Commit `${{ github.sha }}`)."
+          NOTES="تحديث تلقائي لحزمة الأندرويد من الفرع ${GITHUB_REF_NAME} (Commit ${GITHUB_SHA})."
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" qatfa-android-latest.apk --clobber
           else
             gh release create "$TAG" qatfa-android-latest.apk \
-              --target "${{ github.sha }}" \
+              --target "$GITHUB_SHA" \
               --title "تطبيق قطفة للأندرويد ($TAG)" \
               --notes "$NOTES" \
               --latest
