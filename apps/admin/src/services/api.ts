@@ -63,6 +63,18 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * تحديد عنوان الخادم الأساسي (Base API URL) مع دعم متغيرات البيئة في الإنتاج
+ */
+export function getApiBaseUrl(): string {
+  const envUrl = (import.meta as any).env?.VITE_API_BASE_URL as string | undefined;
+  if (envUrl && envUrl.trim().length > 0) {
+    const trimmed = envUrl.trim();
+    return trimmed.endsWith("/") ? trimmed.slice(0, -1) : trimmed;
+  }
+  return "/api/v1";
+}
+
 const AUTH_PATHS_FALLBACK = ["/admin/auth/login", "/admin/auth/claim", "/admin/auth/refresh", "/admin/auth/logout"];
 
 function isAuthPath(path: string): boolean {
@@ -84,7 +96,7 @@ export function refreshAdminSession(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
     try {
-      const response = await fetch(`/api/v1/admin/auth/refresh`, {
+      const response = await fetch(`${getApiBaseUrl()}/admin/auth/refresh`, {
         method: "POST",
         credentials: "include",
       });
@@ -116,7 +128,7 @@ export function refreshAdminSession(): Promise<boolean> {
  */
 export async function logoutAdminSession(): Promise<void> {
   try {
-    await fetch(`/api/v1/admin/auth/logout`, {
+    await fetch(`${getApiBaseUrl()}/admin/auth/logout`, {
       method: "POST",
       credentials: "include",
     });
@@ -145,7 +157,9 @@ export async function apiFetch<T>(
     headers["Authorization"] = `Bearer ${inMemoryToken}`;
   }
 
-  const response = await fetch(`/api/v1${path}`, {
+  const baseUrl = getApiBaseUrl();
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const response = await fetch(`${baseUrl}${normalizedPath}`, {
     ...options,
     headers,
     credentials: "include",
@@ -167,10 +181,13 @@ export async function apiFetch<T>(
   }
 
   if (!response.ok || payload?.success === false) {
-    throw new ApiError(
-      response.status,
-      payload?.message || "تعذر إتمام الطلب، يرجى المحاولة مرة أخرى",
-    );
+    const errorMsg =
+      payload?.message ||
+      (typeof payload?.error === "string"
+        ? payload.error
+        : payload?.error?.code) ||
+      "تعذر إتمام الطلب، يرجى المحاولة مرة أخرى";
+    throw new ApiError(response.status, errorMsg);
   }
 
   return (payload?.data !== undefined ? payload.data : payload) as T;
