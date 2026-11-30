@@ -23,4 +23,6 @@ class ApiEndpoints {
   static const String authOtpVerify = '/auth/otp/verify';
   static const String sellerPresets = '/stores/presets';
   static const String toggleStoreStatus = '/stores/status';
+  static const String saveMyLocation = '/stores/me/location';
+  static String marketMap(String marketId) => '/geo/markets/$marketId/map';
 }

@@ -1,6 +1,7 @@
 import {
   Injectable,
   NotFoundException,
+  BadRequestException,
   ConflictException,
   Logger,
 } from "@nestjs/common";
@@ -12,6 +13,7 @@ import { Product } from "../../database/entities/product.entity";
 import { UserRole, StockStatus } from "@qatfa/shared-types";
 import { RedisService } from "../../common/redis/redis.service";
 import { decodeCursor, encodeCursor } from "../../common/utils/cursor.util";
+import { SaveStoreLocationDto } from "./dto/save-store-location.dto";
 
 @Injectable()
 export class StoresService {
@@ -227,6 +229,53 @@ export class StoresService {
     }
     await this.redisService.invalidateStore(updated.id);
 
+    return updated;
+  }
+
+  /**
+   * حفظ موقع المفرش بعد التحقق الصارم من وقوعه داخل الجمهورية اليمنية
+   */
+  async saveMyLocation(userId: string, dto: SaveStoreLocationDto): Promise<Store> {
+    const lat = Number(dto.latitude);
+    const lng = Number(dto.longitude);
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < 12.0 ||
+      lat > 19.0 ||
+      lng < 41.0 ||
+      lng > 54.0
+    ) {
+      throw new BadRequestException(
+        "الإحداثيات خارج النطاق الجغرافي للجمهورية اليمنية (العرض 12.0 - 19.0، الطول 41.0 - 54.0)",
+      );
+    }
+
+    const stallNumber = String(dto.stallNumber || "").trim();
+    const stallLandmark = String(dto.stallLandmark || "").trim();
+    if (!stallNumber || !stallLandmark) {
+      throw new BadRequestException("حقل رقم المفرش ووصف المعلم البارز بالسوق إلزاميان");
+    }
+
+    const store = await this.storeRepository.findOne({ where: { userId } });
+    if (!store) {
+      throw new NotFoundException("المتجر غير موجود");
+    }
+
+    if (dto.marketId) {
+      store.marketId = dto.marketId;
+    }
+    store.latitude = lat;
+    store.longitude = lng;
+    store.stallNumber = stallNumber;
+    store.stallLandmark = stallLandmark;
+
+    const updated = await this.storeRepository.save(store);
+    if (updated.marketId) {
+      await this.redisService.invalidateMarket(updated.marketId);
+      await this.redisService.del(`market:${updated.marketId}:map`);
+    }
+    await this.redisService.invalidateStore(updated.id);
     return updated;
   }
 }

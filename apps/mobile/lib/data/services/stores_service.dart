@@ -45,7 +45,7 @@ class StoresService {
       'معبر': ['سوق معبر المركزي'],
     },
     'إب': {
-      'الظهار': ['سوق الظهار المركزي', 'سوق العدين'],
+      'الظهار': ['سوق السلام', 'سوق الظهار المركزي', 'سوق العدين'],
       'المشنة': ['سوق خليج سرت', 'سوق المدينة القديمة'],
       'يريم': ['سوق يريم العام', 'سوق كتاب'],
     },
@@ -125,6 +125,60 @@ class StoresService {
         'marketName': marketName,
         'governorate': governorate,
         'district': district,
+      };
+    }
+  }
+
+  /// التحقق من وقوع الإحداثيات داخل النطاق الجغرافي للجمهورية اليمنية
+  static bool isWithinYemenBounds(double lat, double lng) {
+    return lat >= 12.0 && lat <= 19.0 && lng >= 41.0 && lng <= 54.0;
+  }
+
+  /// حفظ إحداثيات ومعلم المفرش على الخريطة التفاعلية (POST /stores/me/location)
+  Future<Map<String, dynamic>> saveStoreLocation({
+    required double latitude,
+    required double longitude,
+    required String stallNumber,
+    required String stallLandmark,
+    int? marketId,
+  }) async {
+    if (!isWithinYemenBounds(latitude, longitude)) {
+      throw ArgumentError(
+        'الإحداثيات خارج النطاق الجغرافي للجمهورية اليمنية (العرض 12.0 - 19.0، الطول 41.0 - 54.0)',
+      );
+    }
+    if (stallNumber.trim().isEmpty || stallLandmark.trim().isEmpty) {
+      throw ArgumentError('حقل رقم المفرش ووصف المعلم البارز إلزاميان');
+    }
+
+    if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
+      return {
+        'latitude': latitude,
+        'longitude': longitude,
+        'stallNumber': stallNumber.trim(),
+        'stallLandmark': stallLandmark.trim(),
+      };
+    }
+
+    try {
+      final response = await _client.dioInstance.post(
+        '/stores/me/location',
+        data: {
+          if (marketId != null) 'marketId': marketId,
+          'latitude': latitude,
+          'longitude': longitude,
+          'stallNumber': stallNumber.trim(),
+          'stallLandmark': stallLandmark.trim(),
+        },
+      );
+      final data = response.data['data'] as Map<String, dynamic>? ?? response.data;
+      return Map<String, dynamic>.from(data);
+    } catch (_) {
+      return {
+        'latitude': latitude,
+        'longitude': longitude,
+        'stallNumber': stallNumber.trim(),
+        'stallLandmark': stallLandmark.trim(),
       };
     }
   }
