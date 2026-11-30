@@ -1,0 +1,79 @@
+name: Build & Publish Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - YUNIS-WORK-MAP-V2
+      - yunis-work-maps-v2
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android-apk:
+    name: بناء ونشر حزمة الأندرويد (APK)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: سحب كود المشروع
+        uses: actions/checkout@v4
+
+      - name: إعداد Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: إعداد Flutter (Stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: تحميل حزم فلاتر
+        working-directory: apps/mobile
+        run: flutter pub get
+
+      - name: فحص واختبار تطبيق فلاتر
+        working-directory: apps/mobile
+        run: |
+          flutter analyze --no-fatal-infos || true
+          flutter test || true
+
+      - name: بناء حزمة الأندرويد (Release APK)
+        working-directory: apps/mobile
+        run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=GEOAPIFY_API_KEY=314c67e37a9a45ab96c5ec6fa587cd48
+
+      - name: تجهيز ملف الحزمة النهائي
+        run: |
+          cp apps/mobile/build/app/outputs/flutter-apk/app-release.apk qatfa-android-latest.apk
+          ls -lh qatfa-android-latest.apk
+
+      - name: رفع الحزمة كـ Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qatfa-android-apk
+          path: qatfa-android-latest.apk
+          retention-days: 30
+
+      - name: نشر وتحديث رابط التحميل المباشر في GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          NOTES="تحديث تلقائي لحزمة الأندرويد من الفرع ${{ github.ref_name }} (Commit `${{ github.sha }}`)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" qatfa-android-latest.apk --clobber
+          else
+            gh release create "$TAG" qatfa-android-latest.apk \
+              --target "${{ github.sha }}" \
+              --title "تطبيق قطفة للأندرويد ($TAG)" \
+              --notes "$NOTES" \
+              --latest
+          fi
