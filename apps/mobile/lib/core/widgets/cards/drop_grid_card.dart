@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -6,7 +7,9 @@ import '../buttons/qatfa_phone_button.dart';
 import '../buttons/qatfa_whatsapp_button.dart';
 
 /// بطاقة القطفة اليومية في الشبكة الرئيسية (Daily Drop Grid Card)
-/// تطابق تماماً التصميم البصري للبطاقة في الصورة 4
+/// تطابق تماماً التصميم البصري للبطاقة في فيجما (Node 2:3):
+/// شارة "طازج الآن" الخضراء في أعلى الصورة، اسم المقاوتي مع أيقونة الشخص الزرقاء،
+/// السعر البارز البرتقالي مع السعر المشطوب، وزر حجز الواتساب الأخضر وزر الاتصال الدائري النعناعي.
 class DropGridCard extends StatelessWidget {
   final String title;
   final String sellerName;
@@ -17,7 +20,6 @@ class DropGridCard extends StatelessWidget {
   final VoidCallback onTap;
   final bool isFresh;
 
-  /// بيانات إضافية مطابقة للصورة (قيم افتراضية آمنة إن لم تُمرر)
   final String? marketName;
   final String? city;
   final double? rating;
@@ -48,121 +50,93 @@ class DropGridCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Material(
       color: colors.surface,
-      borderRadius: AppSpacing.radius28,
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Container(
           decoration: BoxDecoration(
-            borderRadius: AppSpacing.radius28,
-            border: Border.all(color: colors.border.withValues(alpha: 0.75)),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark ? colors.border : const Color(0xFFE2E8F0),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: isDark
+                    ? const Color(0x33000000)
+                    : const Color(0x0A000000),
+                offset: const Offset(0, 4),
+                blurRadius: 10,
+              ),
+            ],
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // الصورة وشارات التراكب
+              // صورة القطفة مع شارة الطزاجة
               Expanded(
                 flex: 12,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     Container(
-                      color: colors.surfaceElevated,
+                      color: isDark
+                          ? colors.surfaceElevated
+                          : const Color(0xFFF1F5F9),
                       child: imageUrl != null && imageUrl!.isNotEmpty
                           ? Image.network(
                               imageUrl!,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) =>
-                                  _buildPlaceholder(colors),
+                              errorBuilder: (_, _, _) => _buildImageFallback(),
                             )
-                          : _buildPlaceholder(colors),
+                          : _buildImageFallback(),
                     ),
-                    // تدرج خفيف يساعد الشارات على الوضوح
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.black.withValues(alpha: 0.26),
-                              Colors.transparent,
-                              Colors.black.withValues(alpha: 0.12),
-                            ],
-                            stops: const [0, 0.42, 1],
-                          ),
-                        ),
-                      ),
-                    ),
-                    // زر المفضلة (أعلي يسار الصورة)
-                    PositionedDirectional(
-                      top: AppSpacing.s6,
-                      end: AppSpacing.s6,
-                      child: Semantics(
-                        button: true,
-                        label: isFavorite
-                            ? 'إزالة $title من المفضلة'
-                            : 'إضافة $title إلى المفضلة',
-                        child: InkResponse(
-                          onTap: onFavoriteTap,
-                          radius: 24,
-                          child: Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.92),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              isFavorite
-                                  ? Icons.favorite_rounded
-                                  : Icons.favorite_border_rounded,
-                              size: 17,
-                              color: isFavorite
-                                  ? const Color(0xFFE11D48)
-                                  : colors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    // شارة الطزاجة (أسفل يمين الصورة)
+
+                    // شارة "طازج الآن" الخضراء (أعلى يمين الصورة في RTL)
                     if (isFresh)
                       PositionedDirectional(
-                        bottom: AppSpacing.s8,
-                        end: AppSpacing.s8,
+                        top: 8,
+                        start: 8,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.s6,
-                            vertical: 3,
+                            horizontal: 8,
+                            vertical: 3.5,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.96),
+                            color: const Color(0xFF009944),
                             borderRadius: AppSpacing.radiusFull,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.15),
+                                offset: const Offset(0, 2),
+                                blurRadius: 4,
+                              ),
+                            ],
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
-                                Icons.eco_rounded,
-                                size: 11,
-                                color: AppColors.freshGreen,
-                              ),
-                              const SizedBox(width: 2),
                               Text(
                                 'طازج الآن',
                                 style: TextStyle(
                                   fontFamily: AppTypography.fontFamily,
                                   fontFamilyFallback:
                                       AppTypography.fontFallbacks,
-                                  fontSize: 9,
+                                  fontSize: 10,
                                   fontWeight: FontWeight.w800,
-                                  color: AppColors.primaryGreen,
+                                  color: Colors.white,
                                 ),
+                              ),
+                              const SizedBox(width: 3),
+                              const Icon(
+                                Icons.eco_rounded,
+                                size: 11,
+                                color: Colors.white,
                               ),
                             ],
                           ),
@@ -172,20 +146,16 @@ class DropGridCard extends StatelessWidget {
                 ),
               ),
 
-              // المعلومات والإجراءات
+              // التفاصيل والمعلومات الوظيفية
               Expanded(
-                flex: 10,
+                flex: 11,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.s10,
-                    AppSpacing.s8,
-                    AppSpacing.s10,
-                    AppSpacing.s8,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // العنوان
+                      // اسم نوع القات
                       Text(
                         title,
                         maxLines: 1,
@@ -193,23 +163,24 @@ class DropGridCard extends StatelessWidget {
                         style: TextStyle(
                           fontFamily: AppTypography.fontFamily,
                           fontFamilyFallback: AppTypography.fontFallbacks,
-                          fontSize: 13.5,
+                          fontSize: 14,
                           fontWeight: FontWeight.w800,
-                          height: 1.3,
-                          color: colors.textPrimary,
+                          color: isDark
+                              ? colors.textPrimary
+                              : const Color(0xFF1E293B),
+                          height: 1.25,
                         ),
                       ),
-                      const SizedBox(height: 3),
 
-                      // اسم المقاوتي + أيقونة التوثيق
+                      // اسم المقاوتي مع أيقونة الشخص الزرقاء (كما في فيجما)
                       Row(
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.person_rounded,
                             size: 13,
-                            color: colors.textSecondary,
+                            color: Color(0xFF0284C7),
                           ),
-                          const SizedBox(width: 3),
+                          const SizedBox(width: 4),
                           Expanded(
                             child: Text(
                               sellerName,
@@ -217,82 +188,83 @@ class DropGridCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontFamily: AppTypography.fontFamily,
-                                fontFamilyFallback:
-                                    AppTypography.fontFallbacks,
-                                fontSize: 10.5,
+                                fontFamilyFallback: AppTypography.fontFallbacks,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: colors.textSecondary,
+                                color: isDark
+                                    ? colors.textSecondary
+                                    : const Color(0xFF64748B),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 3),
-                          Icon(
-                            Icons.verified_rounded,
-                            size: 13,
-                            color: colors.textMuted,
                           ),
                         ],
                       ),
-                      const SizedBox(height: AppSpacing.s6),
 
-                      // السعر الحالي بارز بالبرتقالي + السعر القديم مشطوب
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text(
-                              '$price ر.ي',
-                              style: TextStyle(
-                                fontFamily: AppTypography.fontFamily,
-                                fontFamilyFallback:
-                                    AppTypography.fontFallbacks,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w900,
-                                height: 1.2,
-                                color: colors.agate,
-                              ),
-                            ),
-                            if (oldPrice != null) ...[
-                              const SizedBox(width: AppSpacing.s8),
+                      // السعر الحالي بالبرتقالي + السعر القديم المشطوب
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
                               Text(
-                                '$oldPrice ر.ي',
+                                price,
                                 style: TextStyle(
                                   fontFamily: AppTypography.fontFamily,
                                   fontFamilyFallback:
                                       AppTypography.fontFallbacks,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  decoration: TextDecoration.lineThrough,
-                                  decorationColor: colors.textMuted,
-                                  color: colors.textMuted,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w900,
+                                  color: const Color(0xFFEA580C),
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                'ر.ي',
+                                style: TextStyle(
+                                  fontFamily: AppTypography.fontFamily,
+                                  fontFamilyFallback:
+                                      AppTypography.fontFallbacks,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFFEA580C),
                                 ),
                               ),
                             ],
-                          ],
-                        ),
+                          ),
+                          if (oldPrice != null)
+                            Text(
+                              '$oldPrice ر.ي',
+                              style: TextStyle(
+                                fontFamily: AppTypography.fontFamily,
+                                fontFamilyFallback: AppTypography.fontFallbacks,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                decoration: TextDecoration.lineThrough,
+                                decorationColor: const Color(0xFF94A3B8),
+                                color: const Color(0xFF94A3B8),
+                              ),
+                            ),
+                        ],
                       ),
 
-                      const Spacer(),
-
-                      // أزرار الاتصال والواتساب
+                      // أزرار الإجراء: اتصال دائري نعناعي + حجز واتساب أخضر
                       Row(
                         children: [
                           QatfaPhoneButton(
                             phoneNumber: phoneNumber,
                             isCircle: true,
-                            size: 34,
+                            size: 32,
                           ),
-                          const SizedBox(width: AppSpacing.s6),
+                          const SizedBox(width: 6),
                           Expanded(
                             child: QatfaWhatsAppButton(
                               phoneNumber: phoneNumber,
                               dropTitle: title,
                               price: '$price ر.ي',
-                              height: 34,
+                              height: 32,
                               isCompact: true,
                             ),
                           ),
@@ -309,12 +281,15 @@ class DropGridCard extends StatelessWidget {
     );
   }
 
-  Widget _buildPlaceholder(QatfaColors colors) {
-    return Center(
-      child: Icon(
-        Icons.eco_rounded,
-        size: 38,
-        color: colors.primary.withValues(alpha: 0.3),
+  Widget _buildImageFallback() {
+    return Container(
+      color: const Color(0xFFE8F5E9),
+      child: Center(
+        child: Icon(
+          Icons.eco_rounded,
+          size: 36,
+          color: const Color(0xFF009944).withValues(alpha: 0.35),
+        ),
       ),
     );
   }

@@ -64,7 +64,7 @@ class MockQatfaData {
     ),
     const DropItem(
       id: 'drop_2',
-      title: 'همداني ممتاز حاز فاخر',
+      title: 'همداني فاخر',
       qatType: 'همداني',
       qualityGrade: 'رووس',
       sellerName: 'أبو محمد السالمي',

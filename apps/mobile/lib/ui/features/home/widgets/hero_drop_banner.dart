@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_typography.dart';
 
 /// بانر العرض المميز البطل (Hero Featured Drop Card Banner)
-/// يطابق البانر في الصورة 4 مع شارة التوقيت وزر نداء الإجراء العقيقي
+/// يطابق تماماً تصميم فيجما (Node 2:3):
+/// خلفية فوتوغرافية مع تراكب داكن، شارة التوقيت بلمسة ذهبية، عنوان بارز على سطرين، وزر نداء الإجراء البرتقالي.
 class HeroDropBanner extends StatelessWidget {
   final VoidCallback onActionTap;
 
@@ -15,130 +16,200 @@ class HeroDropBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
+      height: 168,
       decoration: BoxDecoration(
         borderRadius: AppSpacing.radius20,
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0D3813), Color(0xFF1B5E20), Color(0xFF2E7D32)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
         boxShadow: AppShadows.lightCard,
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
+        fit: StackFit.expand,
         children: [
-          // نقوش وتأثيرات بصرية خفيفة في الخلفية
-          Positioned(
-            left: -20,
-            bottom: -20,
-            child: Icon(
-              Icons.eco_rounded,
-              size: 140,
-              color: Colors.white.withValues(alpha: 0.08),
+          // صورة الخلفية الفوتوغرافية مع بديل لوني آمن
+          Image.asset(
+            'assets/images/hero_banner_figma.png',
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) => Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color(0xFF092E1B),
+                    Color(0xFF0E4327),
+                    Color(0xFF14532D),
+                  ],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
+              ),
             ),
           ),
 
+          // تراكب التدرج اللوني الداكن لتعزيز التباين والقراءة
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  Colors.black.withValues(alpha: 0.65),
+                  Colors.black.withValues(alpha: 0.35),
+                  Colors.black.withValues(alpha: 0.70),
+                ],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+            ),
+          ),
+
+          // محتوى البانر المتجاوب
           Padding(
-            padding: AppSpacing.p16,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // الشارة الذهبية للتوقيت
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF59E0B).withValues(alpha: 0.22),
-                    borderRadius: AppSpacing.radiusFull,
-                    border: Border.all(
-                      color: const Color(0xFFF59E0B).withValues(alpha: 0.5),
-                      width: 1,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: const [
-                      Icon(
-                        Icons.access_time_filled_rounded,
-                        size: 13,
-                        color: Color(0xFFFBBF24),
+                // الشارة العلوية: التوقيت ومحدودية الكمية
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
                       ),
-                      SizedBox(width: AppSpacing.s4),
-                      Text(
-                        'وصل قبل 25 دقيقة — الكمية محدودة',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFFFBBF24),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.55),
+                        borderRadius: AppSpacing.radiusFull,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.20),
+                          width: 1,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s10),
-
-                // العنوان التسويقي البارز
-                const Text(
-                  'قطفة مميزة من أجود الأنواع',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    height: 1.3,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s4),
-
-                // النص الفرعي
-                Text(
-                  'أرحبي قاعي سوبر فاخر بخصم حصري ومباشر من مفرش الحاج يحيى الصياح',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.white.withValues(alpha: 0.85),
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s12),
-
-                // زر الإجراء العقيقي البرتقالي
-                InkWell(
-                  onTap: onActionTap,
-                  borderRadius: AppSpacing.radiusFull,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 9,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AppColors.agateOrange, Color(0xFFFF6D00)],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.access_time_rounded,
+                            size: 13,
+                            color: Color(0xFFF59E0B),
+                          ),
+                          const SizedBox(width: AppSpacing.s4),
+                          RichText(
+                            text: TextSpan(
+                              style: TextStyle(
+                                fontFamily: AppTypography.fontFamily,
+                                fontFamilyFallback: AppTypography.fontFallbacks,
+                                fontSize: 11,
+                                color: Colors.white,
+                              ),
+                              children: const [
+                                TextSpan(text: 'وصل قبل '),
+                                TextSpan(
+                                  text: '25 دقيقة',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFFF59E0B),
+                                  ),
+                                ),
+                                TextSpan(text: ' • الكمية محدودة'),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      borderRadius: AppSpacing.radiusFull,
-                      boxShadow: AppShadows.orangeGlow,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Text(
-                          'احجز حزمتك الآن',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                    const Icon(
+                      Icons.eco_rounded,
+                      size: 18,
+                      color: Color(0xFF22C55E),
+                    ),
+                  ],
+                ),
+
+                // العنوان التسويقي البارز على سطرين + زر الحجز
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // زر نداء الإجراء البرتقالي (على اليسار في RTL)
+                    Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: onActionTap,
+                        borderRadius: AppSpacing.radiusFull,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFEA580C), Color(0xFFF97316)],
+                            ),
+                            borderRadius: AppSpacing.radiusFull,
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFFEA580C)
+                                    .withValues(alpha: 0.45),
+                                offset: const Offset(0, 4),
+                                blurRadius: 10,
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'احجز حزمتك الآن',
+                                style: TextStyle(
+                                  fontFamily: AppTypography.fontFamily,
+                                  fontFamilyFallback:
+                                      AppTypography.fontFallbacks,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.s4),
+                              const Icon(
+                                Icons.chevron_left_rounded,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                            ],
                           ),
                         ),
-                        SizedBox(width: AppSpacing.s4),
-                        Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 15,
-                          color: Colors.white,
+                      ),
+                    ),
+
+                    // العنوان العريض على سطرين
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'قطفة مميزة',
+                          style: TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontFamilyFallback: AppTypography.fontFallbacks,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                            height: 1.2,
+                          ),
+                        ),
+                        Text(
+                          'من أجود الأنواع',
+                          style: TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontFamilyFallback: AppTypography.fontFallbacks,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w900,
+                            color: const Color(0xFFF59E0B),
+                            height: 1.2,
+                          ),
                         ),
                       ],
                     ),
-                  ),
+                  ],
                 ),
               ],
             ),

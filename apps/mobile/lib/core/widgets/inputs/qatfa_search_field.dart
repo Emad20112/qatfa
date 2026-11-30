@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -28,47 +29,49 @@ class QatfaSearchField extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      height: 54,
+      height: 48,
       padding: const EdgeInsetsDirectional.only(
-        start: AppSpacing.s8,
+        start: AppSpacing.s6,
         end: AppSpacing.s14,
       ),
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: AppSpacing.radiusFull,
         border: Border.all(
-          color: isDark ? colors.border : colors.border.withValues(alpha: 0.6),
+          color: isDark ? colors.border : colors.border.withValues(alpha: 0.5),
         ),
         boxShadow: [
           BoxShadow(
-            color: isDark
-                ? const Color(0x4D000000)
-                : const Color(0x140F172A),
-            offset: const Offset(0, 6),
-            blurRadius: 18,
-            spreadRadius: -4,
+            color: isDark ? const Color(0x4D000000) : const Color(0x140F172A),
+            offset: const Offset(0, 4),
+            blurRadius: 14,
+            spreadRadius: -2,
           ),
         ],
       ),
       child: Row(
         children: [
-          // زر الفلترة الأخضر على الحافة اليسرى (كما في الصورة)
+          // زر الفلترة الأخضر على الحافة اليسرى (مطابق لفيجما)
           if (onFilterTap != null)
             Semantics(
               button: true,
               label: 'الفلترة الذكية',
               child: Material(
-                color: colors.primary,
+                color: Colors.transparent,
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: onFilterTap,
-                  child: const SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: Icon(
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0B4D36).withValues(alpha: 0.08),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
                       Icons.tune_rounded,
-                      color: Colors.white,
+                      color: Color(0xFF009944),
                       size: 20,
                     ),
                   ),
@@ -110,11 +113,7 @@ class QatfaSearchField extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.s8),
-          Icon(
-            Icons.search_rounded,
-            color: colors.textMuted,
-            size: 23,
-          ),
+          Icon(Icons.search_rounded, color: colors.textMuted, size: 23),
         ],
       ),
     );
