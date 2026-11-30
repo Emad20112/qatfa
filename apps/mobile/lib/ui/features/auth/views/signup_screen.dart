@@ -1,0 +1,466 @@
+import 'package:flutter/material.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../seller/views/seller_onboarding_screen.dart';
+import '../view_models/auth_view_model.dart';
+import '../widgets/qatfa_auth_scaffold.dart';
+import 'login_screen.dart';
+
+/// شاشة إنشاء حساب جديد في منصة قطفة وفق تصميم فيجما ومرتبطة بالخادم
+class SignUpScreen extends StatefulWidget {
+  final AuthViewModel? viewModel;
+  final VoidCallback? onSignUpSuccess;
+  final String? initialRole;
+
+  const SignUpScreen({
+    super.key,
+    this.viewModel,
+    this.onSignUpSuccess,
+    this.initialRole,
+  });
+
+  @override
+  State<SignUpScreen> createState() => _SignUpScreenState();
+}
+
+class _SignUpScreenState extends State<SignUpScreen> {
+  late final AuthViewModel _viewModel;
+  late final bool _ownsViewModel;
+
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _usernameController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _confirmPasswordController =
+      TextEditingController();
+
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
+  bool _acceptedTerms = false;
+  String? _localError;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsViewModel = widget.viewModel == null;
+    _viewModel = widget.viewModel ??
+        AuthViewModel(initialRole: widget.initialRole ?? 'CUSTOMER');
+    if (widget.initialRole != null) {
+      _viewModel.setRole(widget.initialRole!);
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _usernameController.dispose();
+    _phoneController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    if (_ownsViewModel) {
+      _viewModel.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _handleSignUp() async {
+    FocusScope.of(context).unfocus();
+    setState(() => _localError = null);
+
+    final fullName = _nameController.text.trim();
+    final username = _usernameController.text.trim();
+    final phone = _phoneController.text.trim();
+    final password = _passwordController.text;
+    final confirmPassword = _confirmPasswordController.text;
+
+    if (fullName.length < 2) {
+      setState(
+        () => _localError = 'يرجى إدخال الاسم الكامل (حرفين على الأقل)',
+      );
+      return;
+    }
+    if (!AuthViewModel.isValidUsername(username)) {
+      setState(
+        () => _localError =
+            'اسم المستخدم يجب أن يكون بين 3 و30 حرفاً بدون مسافات (أحرف أو أرقام أو . أو _)',
+      );
+      return;
+    }
+    if (!AuthViewModel.isValidYemeniPhone(phone)) {
+      setState(
+        () => _localError =
+            'يرجى إدخال رقم هاتف يمني صحيح يبدأ بـ 77 أو 78 أو 73 أو 71 أو 70',
+      );
+      return;
+    }
+    if (password.length < 6) {
+      setState(
+        () => _localError = 'يرجى إدخال كلمة مرور من 6 خانات على الأقل',
+      );
+      return;
+    }
+    if (password != confirmPassword) {
+      setState(() => _localError = 'كلمتا المرور غير متطابقتين');
+      return;
+    }
+    if (!_acceptedTerms) {
+      setState(
+        () => _localError = 'يرجى الموافقة على الشروط والأحكام للمتابعة',
+      );
+      return;
+    }
+
+    final success = await _viewModel.register(
+      fullName: fullName,
+      username: username,
+      phone: phone,
+      password: password,
+    );
+
+    if (success && mounted) {
+      widget.onSignUpSuccess?.call();
+      if (_viewModel.isSellerRole &&
+          (_viewModel.user?.storeId == null ||
+              _viewModel.user!.storeId!.isEmpty)) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => const SellerOnboardingScreen(),
+          ),
+        );
+        return;
+      }
+      if (widget.onSignUpSuccess == null) {
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop(true);
+        } else {
+          Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+        }
+      }
+    }
+  }
+
+  void _openTermsSheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.s20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'الشروط والأحكام',
+                      style: TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontFamilyFallback: AppTypography.fontFallbacks,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.s8),
+                Text(
+                  '• يلتزم المستخدم بإدخال رقم هاتف يمني حقيقي وصحيح لإتمام التحقق والحجوزات.\n'
+                  '• يلتزم البائع (المقاوِتي) بدقة الصور والأسعار المعروضة وموقع المفرش الفعلي.\n'
+                  '• تحافظ منصة قطفة على سرية بياناتك ولا تشارك رقمك إلا عند تواصلك المباشر للحجز.',
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontFamilyFallback: AppTypography.fontFallbacks,
+                    fontSize: 13,
+                    height: 1.7,
+                    color: isDark
+                        ? AppColors.darkTextSecondary
+                        : AppColors.lightTextSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.s16),
+                QatfaAuthSubmitButton(
+                  label: 'موافق',
+                  icon: Icons.check_circle_outline_rounded,
+                  onPressed: () {
+                    setState(() => _acceptedTerms = true);
+                    Navigator.of(ctx).pop();
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _navigateToLogin() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+      return;
+    }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => LoginScreen(
+          viewModel: widget.viewModel,
+          onLoginSuccess: widget.onSignUpSuccess,
+          initialRole: _viewModel.selectedRole,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleCol =
+        isDark ? AppColors.darkTextPrimary : const Color(0xFF0F172A);
+    final secondaryCol =
+        isDark ? AppColors.darkTextSecondary : const Color(0xFF475569);
+
+    return ListenableBuilder(
+      listenable: _viewModel,
+      builder: (context, _) {
+        final isSeller = _viewModel.isSellerRole;
+        final activeError = _localError ?? _viewModel.errorMessage;
+
+        return QatfaAuthScaffold(
+          title: 'أنشئ حسابك في قطفة',
+          subtitle: 'اختر نوع حسابك وابدأ رحلتك في السوق',
+          headerOverlapWidget: QatfaAuthRoleToggle(
+            isSeller: isSeller,
+            onRoleChanged: (role) {
+              setState(() => _localError = null);
+              _viewModel.setRole(role);
+            },
+          ),
+          cardContent: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // عنوان القسم داخل البطاقة (بيانات المشتري / بيانات البائع)
+              Row(
+                children: [
+                  Icon(
+                    isSeller
+                        ? Icons.storefront_rounded
+                        : Icons.person_rounded,
+                    size: 21,
+                    color: const Color(0xFF0D4E26),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    isSeller ? 'بيانات البائع' : 'بيانات المشتري',
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontFamilyFallback: AppTypography.fontFallbacks,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: titleCol,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.s16),
+
+              // حقل الاسم الكامل
+              QatfaAuthTextField(
+                key: const Key('signup_name_field'),
+                controller: _nameController,
+                hintText: 'الاسم الكامل',
+                prefixIcon: Icons.person_outline_rounded,
+                keyboardType: TextInputType.name,
+                onChanged: (_) {
+                  if (_localError != null) setState(() => _localError = null);
+                },
+              ),
+              const SizedBox(height: AppSpacing.s12),
+
+              // حقل اسم المستخدم
+              QatfaAuthTextField(
+                key: const Key('signup_username_field'),
+                controller: _usernameController,
+                hintText: 'اسم المستخدم',
+                prefixIcon: Icons.alternate_email_rounded,
+                keyboardType: TextInputType.text,
+                maxLength: 30,
+                onChanged: (_) {
+                  if (_localError != null) setState(() => _localError = null);
+                },
+              ),
+              const SizedBox(height: AppSpacing.s12),
+
+              // حقل رقم الهاتف
+              QatfaAuthTextField(
+                key: const Key('signup_phone_field'),
+                controller: _phoneController,
+                hintText: 'رقم الهاتف',
+                prefixIcon: Icons.phone_outlined,
+                keyboardType: TextInputType.phone,
+                maxLength: 14,
+                onChanged: (_) {
+                  if (_localError != null) setState(() => _localError = null);
+                },
+              ),
+              const SizedBox(height: AppSpacing.s12),
+
+              // حقل كلمة المرور
+              QatfaAuthTextField(
+                key: const Key('signup_password_field'),
+                controller: _passwordController,
+                hintText: 'كلمة المرور',
+                prefixIcon: Icons.lock_outline_rounded,
+                obscureText: _obscurePassword,
+                suffixIcon: IconButton(
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    size: 19,
+                    color: const Color(0xFF7C8A83),
+                  ),
+                ),
+                onChanged: (_) {
+                  if (_localError != null) setState(() => _localError = null);
+                },
+              ),
+              const SizedBox(height: AppSpacing.s12),
+
+              // حقل تأكيد كلمة المرور
+              QatfaAuthTextField(
+                key: const Key('signup_confirm_password_field'),
+                controller: _confirmPasswordController,
+                hintText: 'تأكيد كلمة المرور',
+                prefixIcon: Icons.lock_outline_rounded,
+                textInputAction: TextInputAction.done,
+                obscureText: _obscureConfirmPassword,
+                suffixIcon: IconButton(
+                  onPressed: () => setState(
+                    () => _obscureConfirmPassword = !_obscureConfirmPassword,
+                  ),
+                  icon: Icon(
+                    _obscureConfirmPassword
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    size: 19,
+                    color: const Color(0xFF7C8A83),
+                  ),
+                ),
+                onChanged: (_) {
+                  if (_localError != null) setState(() => _localError = null);
+                },
+                onSubmitted: (_) => _handleSignUp(),
+              ),
+              const SizedBox(height: AppSpacing.s12),
+
+              // مربع الموافقة على الشروط والأحكام
+              Row(
+                children: [
+                  SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: Checkbox(
+                      key: const Key('terms_checkbox'),
+                      value: _acceptedTerms,
+                      activeColor: const Color(0xFF058A42),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      side: BorderSide(
+                        color: isDark
+                            ? AppColors.darkBorder
+                            : const Color(0xFFCBD5E1),
+                        width: 1.4,
+                      ),
+                      onChanged: (val) {
+                        setState(() {
+                          _acceptedTerms = val ?? false;
+                          _localError = null;
+                        });
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        GestureDetector(
+                          onTap: () => setState(
+                            () => _acceptedTerms = !_acceptedTerms,
+                          ),
+                          child: Text(
+                            'أوافق على ',
+                            style: TextStyle(
+                              fontFamily: AppTypography.fontFamily,
+                              fontFamilyFallback: AppTypography.fontFallbacks,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                              color: secondaryCol,
+                            ),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: _openTermsSheet,
+                          borderRadius: BorderRadius.circular(4),
+                          child: Text(
+                            'الشروط والأحكام',
+                            style: TextStyle(
+                              fontFamily: AppTypography.fontFamily,
+                              fontFamilyFallback: AppTypography.fontFallbacks,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF058A42),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+
+              if (activeError != null) ...[
+                const SizedBox(height: AppSpacing.s12),
+                QatfaAuthErrorBanner(message: activeError),
+              ],
+
+              const SizedBox(height: AppSpacing.s16),
+
+              // زر إنشاء حساب
+              QatfaAuthSubmitButton(
+                key: const Key('signup_submit_button'),
+                label: _viewModel.isLoading ? 'جارٍ إنشاء الحساب...' : 'إنشاء حساب',
+                icon: Icons.person_add_alt_1_rounded,
+                isLoading: _viewModel.isLoading,
+                onPressed: _handleSignUp,
+              ),
+            ],
+          ),
+          footer: QatfaAuthFooterDivider(
+            actionKey: const Key('go_to_login_button'),
+            promptText: 'لديك حساب بالفعل؟',
+            actionText: 'تسجيل الدخول',
+            onActionTap: _navigateToLogin,
+          ),
+        );
+      },
+    );
+  }
+}

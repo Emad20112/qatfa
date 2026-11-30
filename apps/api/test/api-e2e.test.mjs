@@ -303,3 +303,72 @@ test("E2E-08 المسارات المحمية ترفض الطلبات بلا رم
     );
   }
 });
+
+test("E2E-09 تسجيل مستخدم جديد باسم المستخدم ثم تسجيل الدخول بكلمة المرور ومنع التكرار وتصعيد الصلاحيات", async () => {
+  requireServer();
+  const phone = "+967779876543";
+  const username = "Zaid_Qatfa_2026";
+  const password = "StrongPassword123!";
+
+  // محاولة تسجيل بدور ADMIN يجب أن تُخفض تلقائياً إلى CUSTOMER
+  const reg = await call("/auth/register", {
+    method: "POST",
+    body: {
+      fullName: "زيد علي الهمداني",
+      username,
+      phoneNumber: phone,
+      password,
+      role: "ADMIN",
+    },
+  });
+  assert.equal(reg.status, 201);
+  assert.equal(reg.json.data.user.username, username.toLowerCase());
+  assert.equal(reg.json.data.user.role, "CUSTOMER");
+  assert.equal(reg.json.data.user.passwordHash, undefined);
+  assert.ok(reg.json.data.accessToken);
+  assert.ok(reg.json.data.refreshToken);
+
+  // تكرار اسم المستخدم بحروف مختلفة يجب أن يُرفض بـ 409
+  const dupUser = await call("/auth/register", {
+    method: "POST",
+    body: {
+      fullName: "شخص آخر",
+      username: username.toUpperCase(),
+      phoneNumber: "+967779876544",
+      password,
+    },
+  });
+  assert.equal(dupUser.status, 409);
+
+  // تسجيل الدخول بكلمة مرور خاطئة يُرفض بـ 401
+  const badLogin = await call("/auth/login", {
+    method: "POST",
+    body: {
+      phoneNumber: phone,
+      password: "WrongPassword",
+    },
+  });
+  assert.equal(badLogin.status, 401);
+
+  // تسجيل الدخول بكلمة المرور الصحيحة ينجح ويعيد بيانات المستخدم بدون passwordHash
+  const goodLogin = await call("/auth/login", {
+    method: "POST",
+    body: {
+      phoneNumber: phone,
+      password,
+    },
+  });
+  assert.equal(goodLogin.status, 200);
+  assert.equal(goodLogin.json.data.user.username, username.toLowerCase());
+  assert.equal(goodLogin.json.data.user.passwordHash, undefined);
+  assert.ok(goodLogin.json.data.accessToken);
+
+  // التحقق من /auth/me بالرمز الممنوح
+  const me = await call("/auth/me", {
+    method: "GET",
+    token: goodLogin.json.data.accessToken,
+  });
+  assert.equal(me.status, 200);
+  assert.equal(me.json.data.username, username.toLowerCase());
+  assert.equal(me.json.data.passwordHash, undefined);
+});

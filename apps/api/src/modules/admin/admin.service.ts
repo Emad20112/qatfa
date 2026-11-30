@@ -974,6 +974,7 @@ export class AdminService {
       users = users.filter(
         (u) =>
           u.fullName.toLowerCase().includes(q) ||
+          (u.username || "").toLowerCase().includes(q) ||
           u.phoneNumber.toLowerCase().includes(q),
       );
     }
@@ -988,7 +989,11 @@ export class AdminService {
       users = users.filter((u) => !u.isActive);
     }
 
-    return users;
+    return users.map((u) => {
+      const safe = { ...u };
+      delete safe.passwordHash;
+      return safe;
+    });
   }
 
   async updateUser(
@@ -1006,6 +1011,9 @@ export class AdminService {
       where: { id },
       relations: ["store"],
     });
+    if (updated) {
+      delete updated.passwordHash;
+    }
 
     this.recordAudit(
       adminName,
