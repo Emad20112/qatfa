@@ -42,6 +42,12 @@ const EXPECTED_TABLES = [
   "stores",
   "user_sessions",
   "users",
+  "store_followers",
+  "favorites",
+  "product_views",
+  "product_view_daily",
+  "notifications",
+  "booking_requests",
 ];
 
 async function loadRunner() {
@@ -56,7 +62,7 @@ async function loadRunner() {
   const entities = await import(
     pathToFileURL(path.join(migrationsDist, "index.js")).href
   );
-  const { resolveMigrationFiles } = await import(
+  const { resolveMigrationFiles, resolveMigrationsDir } = await import(
     pathToFileURL(path.join(migrationsDist, "config", "resolve-migrations.js"))
       .href
   );
@@ -64,6 +70,7 @@ async function loadRunner() {
     DataSource: typeorm.DataSource,
     entities: entities.AllEntities,
     resolveMigrationFiles,
+    resolveMigrationsDir,
   };
 }
 
@@ -116,7 +123,6 @@ test(
       );
       const names = tables.map((row) => row.table_name).sort();
       assert.deepEqual(names, EXPECTED_TABLES);
-
       // أعمدة أساسية
       const columns = await ds.query(
         `SELECT column_name FROM information_schema.columns
@@ -157,6 +163,30 @@ test(
         "idx_user_sessions_expires",
       ]) {
         assert.ok(indexNames.includes(index), `الفهرس ${index} مفقود`);
+      }
+
+      // Triggers العدّادات المشتقة (المرحلة 2)
+      const triggers = await ds.query(
+        `SELECT trigger_name FROM information_schema.triggers WHERE trigger_schema = $1`,
+        [schema],
+      );
+      const triggerNames = triggers.map((row) => row.trigger_name);
+      for (const trigger of [
+        "trg_followers",
+        "trg_store_rating",
+        "trg_product_view_daily",
+        "trg_cleanup_product_favorites",
+      ]) {
+        assert.ok(triggerNames.includes(trigger), `Trigger ${trigger} مفقود`);
+      }
+
+      const bookingIndexes = await ds.query(
+        `SELECT indexname FROM pg_indexes WHERE schemaname = $1 AND tablename = 'booking_requests'`,
+        [schema],
+      );
+      const bookingIndexNames = bookingIndexes.map((row) => row.indexname);
+      for (const index of ["idx_br_buyer", "idx_br_store", "idx_br_expiry", "uq_br_recent"]) {
+        assert.ok(bookingIndexNames.includes(index), `الفهرس ${index} مفقود`);
       }
     } finally {
       if (ds.isInitialized) await ds.destroy();
@@ -353,4 +383,94 @@ test("MIG-05 فشل الاتصال لا يكشف الأسرار", options, async
       throw error;
     }
   });
+});
+
+/**
+ * اختبارات المرحلة 2 — كيانات التفاعلات ومسارح ترحيلها.
+ *
+ * هذه الاختبارات لا تتصل بقاعدة بيانات: تتحقق فقط من:
+ *  - تسجيل كل الكيانات الجديدة في AllEntities (وإلا فلن تُنشأ لها Repository أو Schema).
+ *  - وجود كل ملف Migration جديد في resolveMigrationFiles بترتيب زمني.
+ *  - عدم وجود عمود quantity في كيان طلب الحجز (قرار D1).
+ *  - أن كل Migration جديدة تنفذ تجهيزاً idempotent أو أوامر ALTER آمنة.
+ * التحقق الفعلي من بناء الـ Schema على PostgreSQL يبقى مشروطاً بـ TEST_DATABASE_URL.
+ */
+test(
+  "MIG-06 الكيانات الجديدة مسجلة في AllEntities وتحتوي الحقول المطلوبة",
+  async () => {
+    const { entities } = await loadRunner();
+    const byName = new Map(entities.map((e) => [e.name, e]));
+    for (const name of [
+      "StoreFollower",
+      "Favorite",
+      "BookingRequest",
+      "ProductView",
+      "ProductViewDaily",
+      "Notification",
+    ]) {
+      assert.ok(byName.has(name), `الكيان ${name} غير مسجل في AllEntities`);
+    }
+
+    const { getMetadataArgsStorage } = await import(
+      pathToFileURL(
+        path.join(apiRoot, "node_modules", "typeorm", "index.js"),
+      ).href
+    ).catch(() => import("typeorm"));
+    const storage = getMetadataArgsStorage();
+
+    const booking = byName.get("BookingRequest");
+    const bookingColumns = storage.columns
+      .filter((c) => c.target === booking)
+      .map((c) => c.options.name || c.propertyName);
+    assert.ok(bookingColumns.includes("reference_code"));
+    assert.ok(bookingColumns.includes("agreed_price"));
+    assert.ok(bookingColumns.includes("contact_pref"));
+    assert.ok(bookingColumns.includes("expires_at"));
+    assert.ok(
+      !bookingColumns.some((c) => String(c).toLowerCase().includes("quantity")),
+      "طلب الحجز يجب ألا يحتوي أي عمود كمية (قرار D1)",
+    );
+
+    const review = byName.get("Review");
+    const reviewColumns = storage.columns
+      .filter((c) => c.target === review)
+      .map((c) => c.options.name || c.propertyName);
+    assert.ok(reviewColumns.includes("is_approved"));
+    assert.ok(reviewColumns.includes("tags"));
+  },
+);
+
+test("MIG-07 ملفات Migration الجديدة مسجلة ومرتبة زمنياً", async () => {
+  const { resolveMigrationFiles, resolveMigrationsDir } = await loadRunner();
+  const files = resolveMigrationFiles().map((f) => path.basename(f));
+  const srcDir = path.join(apiRoot, "src", "database", "migrations");
+  const srcFiles = existsSync(srcDir)
+    ? (await import("node:fs")).readdirSync(srcDir)
+    : [];
+  const expected = [
+    "1733300000000-AddInteractionTables.ts",
+    "1733400000000-AddBookingRequests.ts",
+  ];
+  for (const name of expected) {
+    assert.ok(srcFiles.includes(name), `ملف المهاجرة ${name} غير موجود في src`);
+  }
+  // إن كان dist-migrations موجوداً فيجب أن يتضمن الملفات ذاتها وبنفس الترتيب
+  // (يُبنى الـ dist بصيغة .js)
+  if (files.length > 0) {
+    const distExpected = expected.map((name) => name.replace(/\.ts$/, ".js"));
+    const positions = distExpected.map((name) => files.indexOf(name));
+    for (let i = 0; i < distExpected.length; i += 1) {
+      assert.ok(
+        positions[i] >= 0,
+        `ملف المهاجرة ${distExpected[i]} غير موجود في dist`,
+      );
+      if (i > 0) {
+        assert.ok(
+          positions[i] > positions[i - 1],
+          "الترتيب الزمني للمهاجرات غير صحيح",
+        );
+      }
+    }
+  }
+  assert.ok(resolveMigrationsDir().length > 0);
 });

@@ -9,6 +9,12 @@ import { Report } from "./entities/report.entity";
 import { LeadClick } from "./entities/lead-click.entity";
 import { AppVersion } from "./entities/app-version.entity";
 import { UserSession } from "./entities/user-session.entity";
+import { StoreFollower } from "./entities/store-follower.entity";
+import { Favorite } from "./entities/favorite.entity";
+import { BookingRequest } from "./entities/booking-request.entity";
+import { ProductView } from "./entities/product-view.entity";
+import { ProductViewDaily } from "./entities/product-view-daily.entity";
+import { Notification } from "./entities/notification.entity";
 
 export const AllEntities = [
   User,
@@ -22,6 +28,12 @@ export const AllEntities = [
   LeadClick,
   AppVersion,
   UserSession,
+  StoreFollower,
+  Favorite,
+  BookingRequest,
+  ProductView,
+  ProductViewDaily,
+  Notification,
 ];
 
 export * from "./entities/user.entity";
@@ -35,3 +47,9 @@ export * from "./entities/report.entity";
 export * from "./entities/lead-click.entity";
 export * from "./entities/app-version.entity";
 export * from "./entities/user-session.entity";
+export * from "./entities/store-follower.entity";
+export * from "./entities/favorite.entity";
+export * from "./entities/booking-request.entity";
+export * from "./entities/product-view.entity";
+export * from "./entities/product-view-daily.entity";
+export * from "./entities/notification.entity";

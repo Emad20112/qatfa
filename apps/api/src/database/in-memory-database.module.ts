@@ -21,6 +21,12 @@ import { Review } from "./entities/review.entity";
 import { Report } from "./entities/report.entity";
 import { LeadClick } from "./entities/lead-click.entity";
 import { UserSession } from "./entities/user-session.entity";
+import { StoreFollower } from "./entities/store-follower.entity";
+import { Favorite } from "./entities/favorite.entity";
+import { BookingRequest } from "./entities/booking-request.entity";
+import { ProductView } from "./entities/product-view.entity";
+import { ProductViewDaily } from "./entities/product-view-daily.entity";
+import { Notification } from "./entities/notification.entity";
 
 // MOCKED — in-memory TypeORM repository store (no PostgreSQL required; data resets on restart)
 class InMemoryStore {
@@ -286,6 +292,12 @@ class InMemoryStore {
     this.tables.set(Report, []);
     this.tables.set(LeadClick, []);
     this.tables.set(UserSession, []);
+    this.tables.set(StoreFollower, []);
+    this.tables.set(Favorite, []);
+    this.tables.set(BookingRequest, []);
+    this.tables.set(ProductView, []);
+    this.tables.set(ProductViewDaily, []);
+    this.tables.set(Notification, []);
   }
 }
 
@@ -544,7 +556,18 @@ export class InMemoryRepository<T extends Record<string, any>> {
     Report,
     LeadClick,
     UserSession,
+    StoreFollower,
+    Favorite,
+    BookingRequest,
+    ProductView,
+    Notification,
   ]);
+
+  /**
+   * كيانات بمفتاح مركّب أو مفتاح نصي غير مولّد: لا يُولَّد لها `id` اصطناعي.
+   * (نفس أسماء الأعمدة الموصولة بـ TypeORM بعد إنشاء الكيان)
+   */
+  private readonly compositeKeyEntities = new Set<Function>([ProductViewDaily]);
 
   constructor(
     private readonly entity: Function,
@@ -631,13 +654,19 @@ export class InMemoryRepository<T extends Record<string, any>> {
     const now = new Date();
     const record: any = { ...data };
 
-    if (!record.id) {
+    if (!record.id && !this.compositeKeyEntities.has(this.entity)) {
       record.id = this.uuidEntities.has(this.entity)
         ? randomUUID()
         : this.store.nextIntId(this.entity);
     }
 
-    const idx = table.findIndex((item) => item.id === record.id);
+    const idx = table.findIndex((item) =>
+      this.compositeKeyEntities.has(this.entity)
+        ? item.storeId === record.storeId &&
+          item.productId === record.productId &&
+          String(item.day) === String(record.day)
+        : item.id === record.id,
+    );
     if (idx >= 0) {
       const updated = {
         ...table[idx],
@@ -652,6 +681,22 @@ export class InMemoryRepository<T extends Record<string, any>> {
     if (!record.updatedAt) record.updatedAt = now;
     table.push(record);
     return { ...record };
+  }
+
+  async delete(criteria: Record<string, any>): Promise<{ affected: number }> {
+    const table = this.getAllRaw();
+    const keep = table.filter(
+      (item) =>
+        !Object.entries(criteria).every(
+          ([key, value]) => String((item as any)[key]) === String(value),
+        ),
+    );
+    const affected = table.length - keep.length;
+    if (affected > 0) {
+      table.length = 0;
+      table.push(...keep);
+    }
+    return { affected };
   }
 
   async update(id: string | number, partialData: Partial<T>): Promise<void> {
@@ -693,6 +738,43 @@ export class InMemoryRepository<T extends Record<string, any>> {
           .filter((p) => p.storeId === copy.id)
           .map((p) => ({ ...p }));
       }
+      if (need("user")) {
+        const users = this.store.getTable<User>(User);
+        const found = users.find((u) => u.id === copy.userId) || null;
+        copy.user = found ? { ...found } : null;
+      }
+    }
+
+    if (this.entity === BookingRequest) {
+      if (need("buyer")) {
+        const users = this.store.getTable<User>(User);
+        const found = users.find((u) => u.id === copy.buyerId) || null;
+        if (found) {
+          copy.buyer = { id: found.id, fullName: found.fullName };
+        }
+      }
+      if (need("store")) {
+        const stores = this.store.getTable<Store>(Store);
+        const found = stores.find((s) => s.id === copy.storeId) || null;
+        copy.store = found ? { ...found } : null;
+      }
+      if (need("product")) {
+        const products = this.store.getTable<Product>(Product);
+        const found = products.find((p) => p.id === copy.productId) || null;
+        copy.product = found ? { ...found } : null;
+      }
+    }
+
+    if (this.entity === StoreFollower && need("user")) {
+      const users = this.store.getTable<User>(User);
+      const found = users.find((u) => u.id === copy.userId) || null;
+      copy.user = found
+        ? {
+            id: found.id,
+            fullName: found.fullName,
+            avatarUrl: found.avatarUrl ?? null,
+          }
+        : null;
     }
 
     if (this.entity === Product && need("store")) {

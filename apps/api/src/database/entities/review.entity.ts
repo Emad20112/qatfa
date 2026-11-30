@@ -45,6 +45,17 @@ export class Review {
   @Column({ name: "is_visible", type: "boolean", default: true })
   isVisible: boolean;
 
+  /**
+   * اعتماد التقييم — يُدخل فقط في حساب `stores.average_rating` و`ratings_count`
+   * عبر Trigger قاعدة البيانات `fn_sync_store_rating`. الافتراضي معتمد.
+   */
+  @Column({ name: "is_approved", type: "boolean", default: true })
+  isApproved: boolean;
+
+  /** وسوم اختيارية (طازج، سعر مناسب، تعامل جيد…) */
+  @Column({ type: "text", array: true, nullable: true })
+  tags: string[] | null;
+
   @CreateDateColumn({ name: "created_at", type: "timestamptz" })
   createdAt: Date;
 }
