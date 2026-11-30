@@ -1,13 +1,17 @@
 /**
  * اختبار تكامل حقيقي عبر HTTP (End-to-End) لنظام الجلسات في المرحلة الثانية.
  *
- * يشغّل نسخة NestJS المبنية فعلياً (apps/api/dist-smoke/main.js) بوضع قاعدة
- * البيانات in-memory (DATABASE_URL غير مضبوط)، ثم يستدعي الـ endpoints الحقيقية:
+ * يشغّل نسخة NestJS المبنية فعلياً (apps/api/dist-smoke/main.js) مع وضع
+ * قاعدة بيانات in-memory المعزول والمُصرَّح به للاختبارات فقط
+ * (NODE_ENV=test + DB_ALLOW_IN_MEMORY=true)، ثم يستدعي الـ endpoints الحقيقية:
  *   - تسجيل دخول الإدارة (كوكي HttpOnly)
  *   - تجديد الجلسة (تدوير) + رفض الرمز القديم (Replay)
  *   - رفض Access Token منتهي/مزيف/بجمهور مختلف
  *   - refresh/logout + Idempotency + 401 بعد Logout
  *   - عزل جلسات المستخدمين
+ *
+ * ملاحظة (المرحلة الثالثة): لم يعد التطبيق يتحول إلى in-memory تلقائياً.
+ * لذلك نصرّح صراحةً بهذا الوضع، وهو مرفوض في الإنتاج.
  *
  * التشغيل:
  *   node --test apps/api/test/api-e2e.test.mjs
@@ -90,14 +94,16 @@ test.before(async () => {
     return;
   }
   // مجلد عمل مؤقت فارغ: يمنع ConfigModule من قراءة apps/api/.env (الذي يشير
-  // إلى قاعدة Postgres بعيدة) فيعمل التطبيق بوضع قاعدة البيانات in-memory.
+  // إلى قاعدة Postgres بعيدة).
   isolatedCwd = mkdtempSync(path.join(tmpdir(), "qatfa-e2e-"));
 
   child = spawn(process.execPath, [entry], {
     cwd: isolatedCwd,
     env: {
       ...process.env,
-      NODE_ENV: process.env.E2E_NODE_ENV || "development",
+      NODE_ENV: process.env.E2E_NODE_ENV || "test",
+      // تصريح صريح بالذاكرة: مسموح في الاختبارات فقط
+      DB_ALLOW_IN_MEMORY: "true",
       PORT: String(PORT),
       HOST: "127.0.0.1",
       DATABASE_URL: "",

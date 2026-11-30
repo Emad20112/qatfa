@@ -35,6 +35,9 @@ async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     fastifyAdapter,
+    // نتحكم نحن بفشل الإقلاع: بدلاً من process.exit الصامت من Nest،
+    // نرمي الخطأ ليُطبع سبب آمن موحّد في المعالج أدناه.
+    { abortOnError: false },
   );
 
   const configService = app.get(ConfigService);
@@ -142,4 +145,15 @@ async function bootstrap() {
   logger.log(`📑 توثيق الـ Swagger متاح على: http://${host}:${port}/docs`);
 }
 
-bootstrap();
+bootstrap().catch((error) => {
+  // فشل الإقلاع (إعدادات ناقصة أو قاعدة بيانات غير متاحة): رسالة آمنة بلا أسرار.
+  const logger = new Logger("QatfaBootstrap");
+  const raw = error instanceof Error ? error.message : String(error);
+  const safe = raw
+    .replace(/postgres(ql)?:\/\/[^\s"']+/gi, "postgres://[REDACTED]")
+    .replace(/password=[^\s&"']+/gi, "password=[REDACTED]");
+  logger.error(
+    `Application startup aborted. Reason: ${safe}`,
+  );
+  process.exit(1);
+});

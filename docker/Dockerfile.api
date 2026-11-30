@@ -34,4 +34,8 @@ COPY --from=builder /app/apps/api/node_modules ./apps/api/node_modules
 
 EXPOSE 3000
 
+# Migrations لا تُنفَّذ هنا. شغّل Job منفصل قبل نشر النسخ:
+#   docker run --rm <image> node apps/api/dist/database/migration-runner.js
+# ثم شغّل نسخ Backend. فشل الجاهزية (readiness) يمنع استقبال الطلبات
+# إذا كانت قاعدة البيانات أو الـ Migrations غير جاهزة.
 CMD ["node", "apps/api/dist/main"]
