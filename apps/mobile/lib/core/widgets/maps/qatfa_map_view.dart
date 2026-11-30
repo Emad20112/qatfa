@@ -36,6 +36,13 @@ class QatfaMapView extends StatefulWidget {
 
 class QatfaMapViewState extends State<QatfaMapView> {
   static const String _customStyleUrl = String.fromEnvironment('MAP_TILE_STYLE_URL');
+  static const String _geoapifyApiKey = String.fromEnvironment(
+    'GEOAPIFY_API_KEY',
+    defaultValue: '314c67e37a9a45ab96c5ec6fa587cd48',
+  );
+
+  static String get _geoapifyVectorStyleUrl =>
+      'https://maps.geoapify.com/v1/styles/osm-bright/style.json?apiKey=$_geoapifyApiKey';
   MapLibreMapController? _controller;
   bool _locating = false;
   bool _styleLoaded = false;
@@ -66,8 +73,11 @@ class QatfaMapViewState extends State<QatfaMapView> {
         ],
       });
 
-  String get _resolvedStyle =>
-      _customStyleUrl.isNotEmpty ? _customStyleUrl : _fallbackOsmStyleJson;
+  String get _resolvedStyle {
+    if (_customStyleUrl.isNotEmpty) return _customStyleUrl;
+    if (_geoapifyApiKey.isNotEmpty) return _geoapifyVectorStyleUrl;
+    return _fallbackOsmStyleJson;
+  }
 
   List<LatLng> _marketBoundaryLatLngs() {
     final raw = widget.market.boundaryPolygon;
@@ -322,7 +332,7 @@ class QatfaMapViewState extends State<QatfaMapView> {
               borderRadius: BorderRadius.circular(6),
             ),
             child: const Text(
-              '© OpenStreetMap contributors',
+              'Powered by Geoapify | © OpenStreetMap contributors',
               style: TextStyle(fontSize: 10, color: Color(0xFF475569)),
             ),
           ),
