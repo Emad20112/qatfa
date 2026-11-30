@@ -11,9 +11,7 @@ export class UsersService {
   ) {}
 
   private sanitize(user: User): User {
-    const safe: User = { ...user };
-    delete safe.passwordHash;
-    return safe;
+    return { ...user };
   }
 
   async findById(id: string): Promise<User> {

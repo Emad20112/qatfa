@@ -11,14 +11,12 @@ import { ConfigService } from "@nestjs/config";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 import * as crypto from "node:crypto";
-import * as bcrypt from "bcryptjs";
 import { User } from "../../database/entities/user.entity";
 import { UserRole } from "@qatfa/shared-types";
 import { RedisService } from "../../common/redis/redis.service";
 import { maskPhoneNumber } from "../../common/utils/redaction.util";
 import { SessionService, SessionRequestContext } from "./session/session.service";
 import { TokenService, TokenAudience } from "./token.service";
-import { LoginDto, RegisterDto } from "./dto/auth.dto";
 
 export interface IssuedSessionResult {
   token: string;
@@ -45,7 +43,6 @@ export interface OtpLogEntry {
 interface OtpSessionData {
   hash: string;
   fullName?: string;
-  username?: string;
   expiresAt: number;
   failedAttempts: number;
   createdAt: number;
@@ -71,9 +68,7 @@ export class AuthService {
    * إزالة الحقول السرية من كائن المستخدم قبل إرجاعه في الاستجابات
    */
   private sanitizeUser(user: User): User {
-    const safeUser: User = { ...user };
-    delete safeUser.passwordHash;
-    return safeUser;
+    return { ...user };
   }
 
   /**
@@ -127,180 +122,12 @@ export class AuthService {
   }
 
   /**
-   * إنشاء حساب جديد بالاسم الكامل واسم المستخدم ورقم الهاتف وكلمة المرور
-   */
-  async register(
-    dto: RegisterDto,
-    context?: Partial<SessionRequestContext>,
-  ): Promise<IssuedSessionResult> {
-    const cleanPhone = this.normalizePhoneNumber(dto.phoneNumber);
-    const normalizedUsername = dto.username.trim().toLowerCase();
-    const trimmedFullName = dto.fullName.trim();
-
-    if (context?.ip) {
-      const ipLimit = await this.redisService.rateLimit(
-        `ratelimit:register:ip:${context.ip}`,
-        15,
-        3600,
-        false,
-      );
-      if (!ipLimit.allowed) {
-        throw new HttpException(
-          "تم تجاوز الحد المسموح به من محاولات التسجيل، يرجى المحاولة لاحقاً",
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
-      }
-    }
-
-    const existingByPhone = await this.userRepository.findOne({
-      where: { phoneNumber: cleanPhone },
-    });
-    if (existingByPhone) {
-      throw new ConflictException(
-        "رقم الهاتف مسجل مسبقاً، يمكنك تسجيل الدخول مباشرة",
-      );
-    }
-
-    const existingByUsername = await this.userRepository.findOne({
-      where: { username: normalizedUsername },
-    });
-    if (existingByUsername) {
-      throw new ConflictException(
-        "اسم المستخدم مستخدم بالفعل، يرجى اختيار اسم آخر",
-      );
-    }
-
-    // قصر التسجيل العام على أدوار العميل أو البائع فقط (منع تصعيد الصلاحيات)
-    const targetRole =
-      dto.role === "SELLER" || dto.role === UserRole.SELLER
-        ? UserRole.SELLER
-        : UserRole.CUSTOMER;
-
-    const passwordHash = await bcrypt.hash(dto.password, 12);
-
-    const created = this.userRepository.create({
-      phoneNumber: cleanPhone,
-      username: normalizedUsername,
-      fullName: trimmedFullName,
-      passwordHash,
-      role: targetRole,
-      isActive: true,
-    });
-    const savedUser = await this.userRepository.save(created);
-
-    const issued = await this.issueSessionForUser(savedUser, "qatfa-mobile", {
-      platform: "mobile",
-      scope: "user",
-      deviceId: context?.deviceId,
-      deviceName: context?.deviceName,
-      ip: context?.ip,
-      userAgent: context?.userAgent,
-    });
-
-    this.logger.log(
-      `تم إنشاء حساب جديد بنجاح للمستخدم (${normalizedUsername}) - ${maskPhoneNumber(cleanPhone)}`,
-    );
-
-    return {
-      ...issued,
-      user: this.sanitizeUser(savedUser),
-      isNewUser: true,
-    };
-  }
-
-  /**
-   * تسجيل الدخول برقم الهاتف وكلمة المرور
-   */
-  async loginWithPassword(
-    dto: LoginDto,
-    context?: Partial<SessionRequestContext>,
-  ): Promise<IssuedSessionResult> {
-    const cleanPhone = this.normalizePhoneNumber(dto.phoneNumber);
-
-    const phoneLimit = await this.redisService.rateLimit(
-      `ratelimit:login:phone:${cleanPhone}`,
-      10,
-      900,
-      false,
-    );
-    if (!phoneLimit.allowed) {
-      this.logger.warn(
-        `تجاوز حد محاولات تسجيل الدخول لرقم الهاتف ${maskPhoneNumber(cleanPhone)}`,
-      );
-      throw new HttpException(
-        "تم تجاوز عدد محاولات تسجيل الدخول، يرجى الانتظار والمحاولة لاحقاً",
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-
-    if (context?.ip) {
-      const ipLimit = await this.redisService.rateLimit(
-        `ratelimit:login:ip:${context.ip}`,
-        30,
-        900,
-        false,
-      );
-      if (!ipLimit.allowed) {
-        throw new HttpException(
-          "تم تجاوز الحد المسموح به من الطلبات، يرجى المحاولة لاحقاً",
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
-      }
-    }
-
-    const user = await this.userRepository
-      .createQueryBuilder("u")
-      .addSelect("u.passwordHash")
-      .leftJoinAndSelect("u.store", "store")
-      .where("u.phoneNumber = :phoneNumber", { phoneNumber: cleanPhone })
-      .getOne();
-
-    if (!user || !user.passwordHash) {
-      throw new UnauthorizedException("رقم الهاتف أو كلمة المرور غير صحيحة");
-    }
-
-    if (!user.isActive) {
-      throw new UnauthorizedException(
-        "تم إيقاف هذا الحساب، يرجى التواصل مع الدعم الفني",
-      );
-    }
-
-    const isPasswordValid = await bcrypt.compare(
-      dto.password,
-      user.passwordHash,
-    );
-    if (!isPasswordValid) {
-      throw new UnauthorizedException("رقم الهاتف أو كلمة المرور غير صحيحة");
-    }
-
-    const issued = await this.issueSessionForUser(user, "qatfa-mobile", {
-      platform: "mobile",
-      scope: "user",
-      deviceId: context?.deviceId,
-      deviceName: context?.deviceName,
-      ip: context?.ip,
-      userAgent: context?.userAgent,
-    });
-
-    this.logger.log(
-      `تم تسجيل الدخول بنجاح لرقم الهاتف ${maskPhoneNumber(cleanPhone)}`,
-    );
-
-    return {
-      ...issued,
-      user: this.sanitizeUser(user),
-      isNewUser: false,
-    };
-  }
-
-  /**
    * طلب رمز تحقق OTP وإرساله مع قيود أمان صارمة وموزعة عبر Redis
    */
   async requestOtp(
     phoneNumber: string,
     fullName?: string,
     clientIp?: string,
-    username?: string,
   ): Promise<{ retryAfterSeconds: number }> {
     const cleanPhone = this.normalizePhoneNumber(phoneNumber);
 
@@ -360,7 +187,6 @@ export class AuthService {
     const sessionData: OtpSessionData = {
       hash: otpHash,
       fullName: fullName?.trim(),
-      username: username?.trim().toLowerCase(),
       expiresAt: expiresAtMs,
       failedAttempts: 0,
       createdAt: now,
@@ -405,7 +231,6 @@ export class AuthService {
     fullName?: string,
     role?: string,
     context?: Partial<SessionRequestContext>,
-    username?: string,
   ): Promise<IssuedSessionResult> {
     const cleanPhone = this.normalizePhoneNumber(phoneNumber);
     const sessionKey = `otp:session:${cleanPhone}`;
@@ -468,8 +293,6 @@ export class AuthService {
     let isNewUser = false;
     const resolvedName =
       fullName?.trim() || session?.fullName?.trim() || "مستخدم قطفة";
-    const resolvedUsername =
-      username?.trim().toLowerCase() || session?.username || null;
     const targetRole =
       role === "SELLER" || role === UserRole.SELLER
         ? UserRole.SELLER
@@ -479,7 +302,6 @@ export class AuthService {
       isNewUser = true;
       user = this.userRepository.create({
         phoneNumber: cleanPhone,
-        username: resolvedUsername,
         fullName: resolvedName,
         role: targetRole,
         isActive: true,
@@ -492,10 +314,6 @@ export class AuthService {
         (user.fullName === "مستخدم قطفة" || !user.fullName)
       ) {
         user.fullName = fullName.trim();
-        needsSave = true;
-      }
-      if (resolvedUsername && !user.username) {
-        user.username = resolvedUsername;
         needsSave = true;
       }
       if (targetRole === UserRole.SELLER && user.role !== UserRole.SELLER) {

@@ -12,12 +12,7 @@ import {
 import { AuthGuard } from "@nestjs/passport";
 import { FastifyRequest } from "fastify";
 import { AuthService } from "./auth.service";
-import {
-  LoginDto,
-  RegisterDto,
-  RequestOtpDto,
-  VerifyOtpDto,
-} from "./dto/auth.dto";
+import { RequestOtpDto, VerifyOtpDto } from "./dto/auth.dto";
 import { LogoutSessionDto, RefreshSessionDto } from "./dto/session.dto";
 import { Public, Roles } from "../../common/decorators/roles.decorator";
 import { RolesGuard } from "../../common/guards/roles.guard";
@@ -30,34 +25,6 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
-  @Post("register")
-  @HttpCode(HttpStatus.CREATED)
-  async register(@Body() dto: RegisterDto, @Req() req?: FastifyRequest) {
-    const result = await this.authService.register(dto, {
-      ip: req?.ip,
-      userAgent: req?.headers?.["user-agent"] as string | undefined,
-    });
-    return {
-      message: "تم إنشاء الحساب بنجاح",
-      data: result,
-    };
-  }
-
-  @Public()
-  @Post("login")
-  @HttpCode(HttpStatus.OK)
-  async login(@Body() dto: LoginDto, @Req() req?: FastifyRequest) {
-    const result = await this.authService.loginWithPassword(dto, {
-      ip: req?.ip,
-      userAgent: req?.headers?.["user-agent"] as string | undefined,
-    });
-    return {
-      message: "تم تسجيل الدخول بنجاح",
-      data: result,
-    };
-  }
-
-  @Public()
   @Post("request-otp")
   @HttpCode(HttpStatus.OK)
   async requestOtp(@Body() dto: RequestOtpDto, @Req() req?: FastifyRequest) {
@@ -66,7 +33,6 @@ export class AuthController {
       dto.phoneNumber,
       dto.fullName,
       clientIp,
-      dto.username,
     );
     return {
       message: "تم إرسال رمز التحقق بنجاح",
@@ -92,7 +58,6 @@ export class AuthController {
       dto.fullName,
       dto.role,
       undefined,
-      dto.username,
     );
     return {
       message: "تم التحقق وتسجيل الدخول بنجاح",
