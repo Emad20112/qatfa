@@ -15,7 +15,15 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { User } from "../../database/entities/user.entity";
 import { SearchProductsDto } from "./dto/search-products.dto";
 import { CreateProductDto } from "./dto/create-product.dto";
+import { FeedQueryDto, UpdateStockDto } from "./dto/products-query.dto";
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+} from "@nestjs/swagger";
 
+@ApiTags("Products (القطفات والمنتجات)")
 @Controller("products")
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
@@ -25,12 +33,25 @@ export class ProductsController {
    */
   @Public()
   @Get("feed")
-  async getFeed(
-    @Query("marketId") marketId?: number,
-    @Query("cursor") cursor?: string,
-    @Query("limit") limit?: number,
-  ) {
-    return this.productsService.getFeed({ marketId, cursor, limit });
+  @ApiOperation({ summary: "استعراض موجز عروض قطفات اليوم النشطة بالترقيم المؤشري" })
+  @ApiResponse({ status: 200, description: "قائمة العروض النشطة مع مؤشر Cursor" })
+  async getFeed(@Query() query: FeedQueryDto) {
+    return this.productsService.getFeed({
+      marketId: query.marketId,
+      cursor: query.cursor,
+      limit: query.limit,
+    });
+  }
+
+  /**
+   * دعم مسار بديل متوافق مع api_endpoints في تطبيقات الجوال
+   */
+  @Public()
+  @Get("daily-drops")
+  @ApiOperation({ summary: "مسار بديل لعروض قطفات اليوم النشطة لتطبيقات الجوال" })
+  @ApiResponse({ status: 200, description: "قائمة عروض القطفات اليومية" })
+  async getDailyDrops(@Query() query: FeedQueryDto) {
+    return this.getFeed(query);
   }
 
   /**
@@ -38,6 +59,8 @@ export class ProductsController {
    */
   @Public()
   @Get("search")
+  @ApiOperation({ summary: "محرك البحث الموحد والبحث العكسي بالميزانية والموقع" })
+  @ApiResponse({ status: 200, description: "نتائج البحث ومطابقة الميزانية" })
   async search(@Query() dto: SearchProductsDto) {
     return this.productsService.searchProducts(dto);
   }
@@ -47,6 +70,9 @@ export class ProductsController {
    */
   @Public()
   @Get(":id")
+  @ApiOperation({ summary: "جلب تفاصيل قطفة محددة بمعرفها الفريد" })
+  @ApiResponse({ status: 200, description: "بيانات تفاصيل القطفة والمفرش" })
+  @ApiResponse({ status: 404, description: "القطفة غير موجودة" })
   async getDetail(@Param("id") id: string) {
     return this.productsService.findById(id);
   }
@@ -56,6 +82,9 @@ export class ProductsController {
    */
   @UseGuards(AuthGuard("jwt"))
   @Post()
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "نشر عرض قطفة جديدة من قبل المقاوتي" })
+  @ApiResponse({ status: 201, description: "تم نشر القطفة بنجاح" })
   async createProduct(
     @CurrentUser() user: User,
     @Body() body: CreateProductDto,
@@ -68,11 +97,14 @@ export class ProductsController {
    */
   @UseGuards(AuthGuard("jwt"))
   @Patch(":id/stock")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "تحديث حالة توفر المخزون للمنتج (متوفر / قارب على النفاد / نفد)" })
+  @ApiResponse({ status: 200, description: "تم تحديث حالة المخزون بنجاح" })
   async updateStock(
     @Param("id") id: string,
     @CurrentUser() user: User,
-    @Body("stockStatus") stockStatus: any,
+    @Body() body: UpdateStockDto,
   ) {
-    return this.productsService.updateStock(id, user.id, stockStatus);
+    return this.productsService.updateStock(id, user.id, body.stockStatus);
   }
 }

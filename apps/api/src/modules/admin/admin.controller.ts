@@ -15,7 +15,7 @@ import {
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { AppUpdateType, Currency, StockStatus, UserRole } from "@qatfa/shared-types";
+import { UserRole } from "@qatfa/shared-types";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Public, Roles } from "../../common/decorators/roles.decorator";
 import { RolesGuard } from "../../common/guards/roles.guard";
@@ -27,8 +27,36 @@ import {
   setAdminRefreshCookie,
 } from "../auth/admin-refresh-cookie";
 import { AdminPasswordDto } from "./dto/admin-auth.dto";
+import {
+  AuditLogsQueryDto,
+  BookingsQueryDto,
+  CreateGovernorateDto,
+  CreateMarketDto,
+  ModerateReportDto,
+  ReportsQueryDto,
+  SellersQueryDto,
+  SendBroadcastDto,
+  SupportTicketsQueryDto,
+  ToggleMarketDto,
+  UpdateBookingDto,
+  UpdateSellerDto,
+  UpdateSettingsDto,
+  UpdateSupportTicketDto,
+  UpdateUserDto,
+  UpdateVerificationDto,
+  UsersQueryDto,
+  VerificationsQueryDto,
+} from "./dto/admin-management.dto";
 import { AdminService } from "./admin.service";
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiParam,
+} from "@nestjs/swagger";
 
+@ApiTags("Admin Dashboard (لوحة التحكم والإدارة)")
 @Controller("admin")
 export class AdminController {
   constructor(
@@ -38,6 +66,8 @@ export class AdminController {
 
   @Public()
   @Get("auth/status")
+  @ApiOperation({ summary: "التحقق من حالة حساب الإدارة الأولي وكلمة المرور" })
+  @ApiResponse({ status: 200, description: "حالة التفعيل والملف الإداري" })
   getAuthStatus() {
     return this.adminService.getAuthStatus();
   }
@@ -45,6 +75,8 @@ export class AdminController {
   @Public()
   @Post("auth/claim")
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "تفعيل حساب الإدارة الأولي لأول مرة بكلمة مرور قوية" })
+  @ApiResponse({ status: 200, description: "تم تفعيل الحساب وتثبيت الكوكي الآمن" })
   async claimAdmin(
     @Body() dto: AdminPasswordDto,
     @Req() req: FastifyRequest,
@@ -61,6 +93,8 @@ export class AdminController {
   @Public()
   @Post("auth/login")
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "تسجيل الدخول للوحة التحكم الإدارية عبر كلمة المرور" })
+  @ApiResponse({ status: 200, description: "تم تسجيل الدخول بنجاح" })
   async loginAdmin(
     @Body() dto: AdminPasswordDto,
     @Req() req: FastifyRequest,
@@ -77,12 +111,12 @@ export class AdminController {
   /**
    * استعادة الجلسة بعد تحديث الصفحة: يقرأ Refresh Token من HttpOnly Cookie
    * ويعيد Access Token جديداً (في الذاكرة) مع تدوير الكوكي.
-   * ملاحظة: المتصفح يُرسل هذا الطلب عادةً بلا جسم؛ لذلك يتقبّل دالة الجبس
-   * ضمناً عبر إضافة مسار فارغ حتى لا يرفض Fastify الطلب بـ 400 قبل الوصول.
    */
   @Public()
   @Post("auth/refresh")
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "تجديد جلسة الإدارة وتدوير HttpOnly Refresh Cookie" })
+  @ApiResponse({ status: 200, description: "تم تجديد جلسة الإدارة" })
   async refreshAdminSession(
     @Body() _emptyBody: Record<string, unknown> | undefined,
     @Req() req: FastifyRequest,
@@ -134,6 +168,8 @@ export class AdminController {
   @Public()
   @Post("auth/logout")
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "تسجيل الخروج وإبطال جلسة الإدارة ومسح الكوكي" })
+  @ApiResponse({ status: 200, description: "تم تسجيل الخروج" })
   async logoutAdmin(
     @Body() _emptyBody: Record<string, unknown> | undefined,
     @Req() req: FastifyRequest,
@@ -152,6 +188,9 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Get("auth/me")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "جلب بيانات جلسة المشرف الحالية" })
+  @ApiResponse({ status: 200, description: "جلسة الإدارة الحالية" })
   async getAdminMe(@CurrentUser() user: User) {
     const admin = await this.adminService.getAdminById(user.id);
     if (!admin) {
@@ -163,7 +202,6 @@ export class AdminController {
     };
   }
 
-  /** لا يُرسَل Refresh Token أبداً في جسم الاستجابة للإدارة؛ فقط عبر الكوكي */
   private publicAdminSession(result: {
     token: string;
     accessToken: string;
@@ -185,6 +223,8 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN)
   @Get("auth/otp-logs")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "سجل رموز OTP التشغيلي للمشرفين" })
   getPublicOtpLogs() {
     return {
       message: "سجل رموز التحقق (OTP) للمشرفين",
@@ -195,6 +235,8 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN)
   @Get("otp-logs")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "سجل رموز OTP التشغيلي للمشرفين (مسار بديل)" })
   getOtpLogs() {
     return {
       message: "سجل رموز التحقق (OTP) للمشرفين",
@@ -205,6 +247,8 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Get("dashboard")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "إحصائيات ومؤشرات لوحة القيادة الإدارية KPIs" })
   getDashboard(@Query("range") range?: string) {
     return this.adminService.getDashboardSummary(range);
   }
@@ -212,32 +256,27 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Get("verifications")
-  getVerifications(
-    @Query("search") search?: string,
-    @Query("status") status?: string,
-    @Query("type") type?: string,
-    @Query("page") page?: string,
-    @Query("limit") limit?: string,
-  ) {
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "استعراض طلبات توثيق التجار والمفارش والأسواق" })
+  getVerifications(@Query() query: VerificationsQueryDto) {
     return this.adminService.getVerifications({
-      search,
-      status,
-      type,
-      page,
-      limit,
+      search: query.search,
+      status: query.status,
+      type: query.type,
+      page: query.page != null ? String(query.page) : undefined,
+      limit: query.limit != null ? String(query.limit) : undefined,
     });
   }
 
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Patch("verifications/:id")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "تحديث حالة طلب التوثيق (قبول / رفض / طلب معلومات)" })
+  @ApiParam({ name: "id", description: "معرف طلب التوثيق" })
   updateVerification(
     @Param("id") id: string,
-    @Body()
-    body: {
-      action: "APPROVE" | "REJECT" | "RE_REVIEW" | "REQUEST_INFO";
-      notes?: string;
-    },
+    @Body() body: UpdateVerificationDto,
     @CurrentUser() user: User,
   ) {
     return this.adminService.updateVerificationStatus(
@@ -251,20 +290,25 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Get("users")
-  getUsers(
-    @Query("search") search?: string,
-    @Query("role") role?: string,
-    @Query("status") status?: string,
-  ) {
-    return this.adminService.getUsers({ search, role, status });
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "استعراض مستخدمي المنصة وتصفيتهم" })
+  getUsers(@Query() query: UsersQueryDto) {
+    return this.adminService.getUsers({
+      search: query.search,
+      role: query.role,
+      status: query.status,
+    });
   }
 
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN)
   @Patch("users/:id")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "تعديل حالة حساب المستخدم وصلاحياته" })
+  @ApiParam({ name: "id", description: "معرف المستخدم" })
   updateUser(
     @Param("id") id: string,
-    @Body() body: { isActive?: boolean; role?: UserRole; fullName?: string },
+    @Body() body: UpdateUserDto,
     @CurrentUser() user: User,
   ) {
     return this.adminService.updateUser(id, body, user.fullName);
@@ -273,25 +317,24 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Get("sellers")
-  getSellers(
-    @Query("search") search?: string,
-    @Query("verified") verified?: string,
-  ) {
-    return this.adminService.getSellers({ search, verified });
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "استعراض قائمة المقاوته والبائعين" })
+  getSellers(@Query() query: SellersQueryDto) {
+    return this.adminService.getSellers({
+      search: query.search,
+      verified: query.verified,
+    });
   }
 
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Patch("sellers/:id")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "تحديث بيانات مفرش البائع وشارة التوثيق" })
+  @ApiParam({ name: "id", description: "معرف البائع" })
   updateSeller(
     @Param("id") id: string,
-    @Body()
-    body: {
-      isVerifiedBadge?: boolean;
-      isOpenNow?: boolean;
-      stallNumber?: string;
-      stallLandmark?: string;
-    },
+    @Body() body: UpdateSellerDto,
     @CurrentUser() user: User,
   ) {
     return this.adminService.updateSeller(id, body, user.fullName);
@@ -300,6 +343,8 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Get("geo")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "نظرة عامة على التقسيمات الجغرافية والأسواق النشطة للإدارة" })
   getGeoOverview() {
     return this.adminService.getGeoOverview();
   }
@@ -307,9 +352,10 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN)
   @Post("geo/governorates")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "إضافة محافظة جديدة وتحديد عملتها الرسمية" })
   createGovernorate(
-    @Body()
-    body: { nameAr: string; nameEn?: string; defaultCurrency: Currency },
+    @Body() body: CreateGovernorateDto,
     @CurrentUser() user: User,
   ) {
     return this.adminService.createGovernorate(body, user.fullName);
@@ -318,15 +364,10 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN)
   @Post("geo/markets")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "إضافة سوق قات جديد وتحديد إحداثياته" })
   createMarket(
-    @Body()
-    body: {
-      districtId: number;
-      nameAr: string;
-      nameEn?: string;
-      centerLatitude?: number;
-      centerLongitude?: number;
-    },
+    @Body() body: CreateMarketDto,
     @CurrentUser() user: User,
   ) {
     return this.adminService.createMarket(body, user.fullName);
@@ -335,14 +376,17 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN)
   @Patch("geo/markets/:id")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "تبديل حالة نشاط السوق (تفعيل / تعطيل)" })
+  @ApiParam({ name: "id", description: "معرف السوق" })
   toggleMarket(
     @Param("id") id: string,
-    @Body("isActive") isActive: boolean,
+    @Body() body: ToggleMarketDto,
     @CurrentUser() user: User,
   ) {
     return this.adminService.toggleMarket(
       parseInt(id, 10),
-      isActive,
+      body.isActive,
       user.fullName,
     );
   }
@@ -350,23 +394,24 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Get("bookings")
-  getBookings(
-    @Query("search") search?: string,
-    @Query("status") status?: string,
-  ) {
-    return this.adminService.getBookings({ search, status });
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "استعراض ومتابعة حجوزات القات عبر المنصة" })
+  getBookings(@Query() query: BookingsQueryDto) {
+    return this.adminService.getBookings({
+      search: query.search,
+      status: query.status,
+    });
   }
 
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Patch("bookings/:id")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "تحديث حالة الحجز والمخزون" })
+  @ApiParam({ name: "id", description: "معرف الحجز" })
   updateBooking(
     @Param("id") id: string,
-    @Body()
-    body: {
-      bookingStatus?: "CONFIRMED" | "PENDING" | "COMPLETED" | "CANCELLED";
-      stockStatus?: StockStatus;
-    },
+    @Body() body: UpdateBookingDto,
     @CurrentUser() user: User,
   ) {
     return this.adminService.updateBookingStatus(id, body, user.fullName);
@@ -375,37 +420,38 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Get("reports")
-  getReports(
-    @Query("search") search?: string,
-    @Query("status") status?: string,
-  ) {
-    return this.adminService.getReports({ search, status });
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "استعراض بلاغات المستخدمين وشكاوى الجودة" })
+  getReports(@Query() query: ReportsQueryDto) {
+    return this.adminService.getReports({
+      search: query.search,
+      status: query.status,
+    });
   }
 
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Patch("reports/:id")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "اتخاذ إجراء إشرافي على البلاغ (حجب عرض / إنذار / حظر)" })
+  @ApiParam({ name: "id", description: "معرف البلاغ" })
   moderateReport(
     @Param("id") id: string,
-    @Body()
-    body: {
-      action:
-        | "START_REVIEW"
-        | "HIDE_OFFER"
-        | "WARN_SELLER"
-        | "BAN_SELLER"
-        | "DISMISS"
-        | "RESOLVE";
-      notes?: string;
-    },
+    @Body() body: ModerateReportDto,
     @CurrentUser() user: User,
   ) {
-    return this.adminService.moderateReport(id, body, user.fullName);
+    return this.adminService.moderateReport(
+      id,
+      { action: body.action, notes: body.notes },
+      user.fullName,
+    );
   }
 
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Get("analytics")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "التحليلات والمؤشرات البيانية للمنصة" })
   getAnalytics(@Query("range") range?: string) {
     return this.adminService.getAnalytics(range);
   }
@@ -413,6 +459,8 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN)
   @Get("settings")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "إعدادات المنصة وإصدارات التطبيق" })
   getSettings() {
     return this.adminService.getSystemSettings();
   }
@@ -420,18 +468,10 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN)
   @Patch("settings")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "تحديث إعدادات المنصة وسياسات الإصدارات وتحديث التطبيق" })
   updateSettings(
-    @Body()
-    body: {
-      latestVersion?: string;
-      latestBuildNumber?: number;
-      minSupportedVersion?: string;
-      minSupportedBuildNumber?: number;
-      updateType?: AppUpdateType;
-      downloadUrl?: string;
-      telegramChannelUrl?: string;
-      releaseNotes?: string;
-    },
+    @Body() body: UpdateSettingsDto,
     @CurrentUser() user: User,
   ) {
     return this.adminService.updateSystemSettings(body, user.fullName);
@@ -440,14 +480,10 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN)
   @Post("notifications/broadcast")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "إرسال إشعار عام فوري للمستخدمين أو التجار" })
   sendBroadcast(
-    @Body()
-    body: {
-      title: string;
-      body: string;
-      audience: "ALL" | "CUSTOMERS" | "SELLERS" | "GOVERNORATE";
-      deepLink?: string;
-    },
+    @Body() body: SendBroadcastDto,
     @CurrentUser() user: User,
   ) {
     return this.adminService.dispatchBroadcast(body, user.fullName);
@@ -456,30 +492,36 @@ export class AdminController {
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Get("audit-logs")
-  getAuditLogs(
-    @Query("search") search?: string,
-    @Query("badge") badge?: string,
-  ) {
-    return this.adminService.getAuditLogs({ search, badge });
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "سجل العمليات والتدقيق الأمني للمشرفين" })
+  getAuditLogs(@Query() query: AuditLogsQueryDto) {
+    return this.adminService.getAuditLogs({
+      search: query.search,
+      badge: query.badge,
+    });
   }
 
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Get("support")
-  getSupportTickets(
-    @Query("search") search?: string,
-    @Query("status") status?: string,
-  ) {
-    return this.adminService.getSupportTickets({ search, status });
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "تذاكر الدعم الفني وخدمة العملاء" })
+  getSupportTickets(@Query() query: SupportTicketsQueryDto) {
+    return this.adminService.getSupportTickets({
+      search: query.search,
+      status: query.status,
+    });
   }
 
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Patch("support/:id")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "تحديث حالة تذكرة الدعم والرد عليها" })
+  @ApiParam({ name: "id", description: "معرف تذكرة الدعم" })
   updateSupportTicket(
     @Param("id") id: string,
-    @Body()
-    body: { status?: "OPEN" | "IN_PROGRESS" | "RESOLVED"; reply?: string },
+    @Body() body: UpdateSupportTicketDto,
     @CurrentUser() user: User,
   ) {
     return this.adminService.updateSupportTicket(id, body, user.fullName);
