@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'seller_presets_screen.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -68,21 +69,122 @@ class _StallPinningScreenState extends State<StallPinningScreen> {
         stallLandmark: _landmarkCtrl.text,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم تثبيت إحداثيات ومعلم المفرش بنجاح 📍')),
-      );
       widget.onSaved?.call();
-      Navigator.pop(context, {
+      final resultData = {
         'latitude': _pinCoords.latitude,
         'longitude': _pinCoords.longitude,
         'stallNumber': _stallNumberCtrl.text.trim(),
         'stallLandmark': _landmarkCtrl.text.trim(),
-      });
+      };
+      _showNextStepDialog(resultData);
     } catch (e) {
       setState(() => _error = e.toString().replaceFirst('Invalid argument(s): ', ''));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+
+  void _showNextStepDialog(Map<String, dynamic> resultData) {
+    showModalBottomSheet(
+      context: context,
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF15803D).withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.check_circle_rounded,
+                  color: Color(0xFF15803D),
+                  size: 40,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'تم تثبيت موقع المفرش بنجاح 📍',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A202C),
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'تم حفظ إحداثيات ورقم المفرش والمعلم البارز بالسوق. الخطوة التالية هي تحديد الأنواع والأصناف المجهزة (Presets) لتسهيل نشر قطفاتك اليومية بضغطة واحدة.',
+                style: TextStyle(fontSize: 13, color: Color(0xFF64748B), height: 1.5),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              // الزر التوجيهي المتوهج (Glowing Step Button) تنفيذاً لـ FR-STORE-08
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF15803D).withValues(alpha: 0.45),
+                      blurRadius: 16,
+                      spreadRadius: 2,
+                    ),
+                  ],
+                ),
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheetContext);
+                    Navigator.pop(context, resultData);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SellerPresetsScreen()),
+                    );
+                  },
+                  icon: const Icon(Icons.auto_awesome_rounded, color: Colors.white),
+                  label: const Text(
+                    'الانتقال لإعداد القوائم المجهزة (الخطوة التالية)',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF15803D),
+                    minimumSize: const Size.fromHeight(50),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  Navigator.pop(context, resultData);
+                },
+                child: const Text(
+                  'الإنهاء والعودة لاحقاً',
+                  style: TextStyle(color: Color(0xFF64748B)),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   @override

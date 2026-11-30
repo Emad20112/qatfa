@@ -3,9 +3,10 @@ name: Build & Publish Android APK
 on:
   push:
     branches:
-      - YUNIS-WORK-MAP-V2
-      - yunis-work-maps
       - main
+      - YUNIS-WORK-MAP-V2
+      - yunis-work-maps-v2
+      - yunis-work-maps
   workflow_dispatch:
 
 permissions:
@@ -48,7 +49,7 @@ jobs:
 
       - name: بناء حزمة الأندرويد (Release APK)
         working-directory: apps/mobile
-        run: flutter build apk --release --build-number=${{ github.run_number }}
+        run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=GEOAPIFY_API_KEY=314c67e37a9a45ab96c5ec6fa587cd48
 
       - name: تجهيز ملف الحزمة النهائي
         run: |
