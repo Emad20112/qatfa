@@ -126,17 +126,54 @@ async function bootstrap() {
   app.useGlobalGuards(new VersionCheckGuard(configService));
 
   // إعداد توثيق Swagger للـ APIs
-  const swaggerConfig = new DocumentBuilder()
+  const isProduction = configService.get<string>("NODE_ENV") === "production";
+  const publicApiUrl = configService.get<string>("PUBLIC_API_URL", "https://api.qatfa.ye");
+
+  const swaggerBuilder = new DocumentBuilder()
     .setTitle("قطفة API - Qatfa RESTful Engine")
     .setDescription(
-      "واجهات البرمجة لمنصة قطفة لتجارة واستكشاف القات في الجمهورية اليمنية",
+      "واجهات البرمجة الموحدة والآمنة لمنصة قطفة لتجارة واستكشاف القات في الجمهورية اليمنية",
     )
     .setVersion("1.0.0")
+    .addBearerAuth(
+      {
+        type: "http",
+        scheme: "bearer",
+        bearerFormat: "JWT",
+        name: "Authorization",
+        description: "أدخل رمز JWT Access Token للمصادقة",
+        in: "header",
+      },
+      "defaultBearerAuth",
+    )
     .addBearerAuth()
-    .build();
+    .addTag("Authentication & Sessions (المصادقة والجلسات)")
+    .addTag("Products (القطفات والمنتجات)")
+    .addTag("Stores (المتاجر والمفارش)")
+    .addTag("Users (المستخدمين)")
+    .addTag("Feedback & Moderation (التقييمات والبلاغات)")
+    .addTag("Geo & Locations (الجغرافيا والأسواق)")
+    .addTag("Storage (Cloudflare R2 والتخزين السحابي)")
+    .addTag("System & Health (النظام والصحة والإصدارات)")
+    .addTag("Admin Dashboard (لوحة التحكم والإدارة)");
 
+  if (isProduction) {
+    swaggerBuilder.addServer(publicApiUrl, "خادم الإنتاج الرسمي (HTTPS)");
+  } else {
+    swaggerBuilder.addServer(`http://${host}:${port}`, "خادم التطوير المحلي");
+    swaggerBuilder.addServer(publicApiUrl, "خادم الاختبار والإنتاج (HTTPS)");
+  }
+
+  const swaggerConfig = swaggerBuilder.build();
   const document = SwaggerModule.createDocument(app as any, swaggerConfig);
-  SwaggerModule.setup("docs", app as any, document);
+  SwaggerModule.setup("docs", app as any, document, {
+    swaggerOptions: {
+      persistAuthorization: true,
+      docExpansion: "none",
+      filter: true,
+    },
+    customSiteTitle: "توثيق واجهات برمجة قطفة - Qatfa OpenAPI Specs",
+  });
 
   await app.listen(port, host);
   logger.log(
