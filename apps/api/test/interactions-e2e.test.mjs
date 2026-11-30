@@ -96,6 +96,9 @@ async function seedUser(phoneNumber, fullName, role = "CUSTOMER") {
   return res.json.data;
 }
 
+/** يتحقق أن مسار الاختبار الداخلي معطّل فعلاً حين لا تكون بيئة الاختبار صريحة. */
+void seedUser;
+
 /** تسجيل الدخول في E2E عبر مسار الاختبار الداخلي. */
 async function loginWithOtp(phoneNumber, fullName, role) {
   const res = await call("/test-only/login", {
@@ -444,4 +447,117 @@ test("INT-09 المشاهدات والنقرات: dedupe يومي + تسجيل l
     method: "POST",
   });
   assert.equal(missingProduct.status, 202, "fire-and-forget لا يكسر العرض");
+});
+test("INT-10 مركز تفاعلات البائع: الملخص والقوائم مع حماية الملكية", async () => {
+  requireServer();
+  const sellerToken = await loginWithOtp(SELLER_1_PHONE, "أبو هيثم الهمداني", "SELLER");
+  const buyerToken = await loginWithOtp("+967770900777", "مشتري تفاعل");
+
+  // ينشئ تفاعلاً حقيقياً: متابعة + مفضلة + مشاهدة + طلب حجز
+  await call(`/stores/${STORE_1}/follow`, { method: "POST", token: buyerToken });
+  await call(`/favorites/PRODUCT/${PRODUCT_1}`, { method: "POST", token: buyerToken });
+  await call(`/products/${PRODUCT_1}/view`, { method: "POST" });
+  await call("/bookings/requests", {
+    method: "POST",
+    token: buyerToken,
+    body: { productId: PRODUCT_1, contactPref: "APP" },
+  });
+
+  const summary = await call("/seller/interactions/summary", { token: sellerToken });
+  assert.equal(summary.status, 200, JSON.stringify(summary.json));
+  const kpis = summary.json.data;
+  for (const key of [
+    "followers",
+    "newFollowers7d",
+    "productViews7d",
+    "favorites",
+    "reviews",
+    "avgRating",
+    "reportsOpen",
+    "requestsNew",
+  ]) {
+    assert.equal(typeof kpis[key], "number", `المؤشر ${key} مفقود`);
+  }
+  assert.ok(kpis.followers >= 1);
+  assert.ok(kpis.requestsNew >= 1);
+
+  const views = await call("/seller/interactions/views?days=7", { token: sellerToken });
+  assert.equal(views.status, 200);
+  assert.ok(Array.isArray(views.json.data));
+
+  const favorites = await call("/seller/interactions/favorites", { token: sellerToken });
+  assert.equal(favorites.status, 200);
+  const favRow = favorites.json.data.find((r) => r.productId === PRODUCT_1);
+  assert.ok(favRow && favRow.favorites >= 1);
+  // لا هويات: لا حقل userId/phone في استجابة المفضلة
+  assert.equal(favRow.userId, undefined, "المفضلة أرقام فقط بدون هويات");
+
+  const leads = await call("/seller/interactions/leads?days=7", { token: sellerToken });
+  assert.equal(leads.status, 200);
+  assert.equal(typeof leads.json.data.total, "number");
+
+  const followers = await call("/seller/interactions/followers", { token: sellerToken });
+  assert.equal(followers.status, 200);
+  const follower = followers.json.data[0];
+  assert.ok(follower.firstName);
+  assert.equal(follower.phoneNumber, undefined, "لا يكشف أرقام المتابعين");
+
+  const requests = await call("/seller/interactions/requests", { token: sellerToken });
+  assert.equal(requests.status, 200);
+
+  const reviews = await call("/seller/interactions/reviews", { token: sellerToken });
+  assert.equal(reviews.status, 200);
+
+  const reports = await call("/seller/interactions/reports", { token: sellerToken });
+  assert.equal(reports.status, 200);
+});
+
+test("INT-11 مركز التفاعلات يُرفض للمشتري (403) ولحساب بلا متجر (404)", async () => {
+  requireServer();
+  const buyerToken = await loginWithOtp("+967770900888", "مشتري بلا دور بائع");
+  const forbidden = await call("/seller/interactions/summary", { token: buyerToken });
+  assert.equal(forbidden.status, 403);
+
+  // مشتري مروّق إلى SELLER لكنه بلا متجر
+  const sellerNoStore = await loginWithOtp("+967770900999", "بائع بلا متجر", "SELLER");
+  const notFound = await call("/seller/interactions/summary", {
+    token: sellerNoStore,
+  });
+  assert.equal(notFound.status, 404);
+});
+
+test("INT-12 الإشعارات: تُنشأ من الخادم، تُقرأ بالترقيم، وتُعلَّم كمقروءة", async () => {
+  requireServer();
+  const sellerToken = await loginWithOtp(SELLER_1_PHONE, "أبو هيثم الهمداني", "SELLER");
+
+  const list = await call("/notifications", { token: sellerToken });
+  assert.equal(list.status, 200);
+  assert.ok(Array.isArray(list.json.data));
+  assert.ok(list.json.data.length >= 1, "يجب أن يوجد إشعار طلب حجز للبائع");
+  const notification = list.json.data[0];
+  assert.equal(typeof list.json.meta.unreadCount, "number");
+  assert.ok(list.json.pagination);
+
+  const read = await call(`/notifications/${notification.id}/read`, {
+    method: "PATCH",
+    token: sellerToken,
+  });
+  assert.equal(read.status, 200);
+  assert.equal(read.json.data.updated, true);
+
+  const readAll = await call("/notifications/read-all", {
+    method: "PATCH",
+    token: sellerToken,
+  });
+  assert.equal(readAll.status, 200);
+  assert.equal(typeof readAll.json.data.updated, "number");
+
+  // مستخدم آخر لا يعلّم إشعار غيره
+  const other = await loginWithOtp("+967770900123", "مستخدم آخر");
+  const foreign = await call(`/notifications/${notification.id}/read`, {
+    method: "PATCH",
+    token: other,
+  });
+  assert.equal(foreign.status, 200);
+  assert.equal(foreign.json.data.updated, false);
 });

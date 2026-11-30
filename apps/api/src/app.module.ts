@@ -14,6 +14,8 @@ import { StorageModule } from "./modules/storage/storage.module";
 import { FeedbackModule } from "./modules/feedback/feedback.module";
 import { SocialModule } from "./modules/social/social.module";
 import { BookingsModule } from "./modules/bookings/bookings.module";
+import { NotificationsModule } from "./modules/notifications/notifications.module";
+import { SellerInteractionsModule } from "./modules/seller-interactions/seller-interactions.module";
 import { TestSupportModule } from "./modules/test-support/test-support.module";
 import { SpaController } from "./common/spa.controller";
 
@@ -37,6 +39,8 @@ import { SpaController } from "./common/spa.controller";
     FeedbackModule,
     SocialModule,
     BookingsModule,
+    NotificationsModule,
+    SellerInteractionsModule,
     TestSupportModule.register(),
   ],
   controllers: [SpaController],
