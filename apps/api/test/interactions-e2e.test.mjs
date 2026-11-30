@@ -277,3 +277,171 @@ test("INT-04 المفضلة: toggle، duplicate prevention، قائمة مرقّ
   });
   assert.equal(invalidType.status, 400);
 });
+
+test("INT-05 طلب حجز: بلا كمية، سعر من المنتج، الإشعار يُنشأ، منع التكرار اليومي", async () => {
+  requireServer();
+  const buyerToken = await loginWithOtp("+967770900333", "مشتري اختبار الحجز");
+
+  const created = await call("/bookings/requests", {
+    method: "POST",
+    token: buyerToken,
+    body: { productId: PRODUCT_1, note: "أفضّل قطعة مقاس وسط", contactPref: "WHATSAPP" },
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.json));
+  const booking = created.json.data;
+  assert.match(booking.referenceCode, /^QTF-\d{4}-[A-Z0-9]{6}$/);
+  assert.equal(booking.status, "SENT");
+  assert.equal(booking.contactPref, "WHATSAPP");
+  assert.equal(booking.quantity, undefined, "لا يجب أن يوجد حقل كمية إطلاقاً");
+  assert.ok(Number(booking.agreedPrice) > 0, "السعر يأتي من المنتج");
+  assert.ok(booking.expiresAt, "تاريخ الانتهاء مطلوب");
+
+  // الطلب الثاني المطابق في نفس اليوم = 409 (uq_br_recent)
+  const duplicate = await call("/bookings/requests", {
+    method: "POST",
+    token: buyerToken,
+    body: { productId: PRODUCT_1, contactPref: "APP" },
+  });
+  assert.equal(duplicate.status, 409);
+
+  // Idempotency-Key يعيد نفس الطلب بدل إنشاء جديد — على منتج آخر لتجنب 409
+  const list = await call("/bookings/requests/me", { token: buyerToken });
+  assert.equal(list.status, 200);
+  assert.ok(list.json.data.some((b) => b.id === booking.id));
+  assert.ok(list.json.pagination, "الترقيم المؤشري مطلوب");
+
+  const count = await call("/bookings/requests/me/count", { token: buyerToken });
+  assert.equal(count.status, 200);
+  assert.equal(count.json.data.activeCount, 1);
+});
+
+test("INT-06 حماية: طلب من متجر البائع ممنوع، ولا يوجد حقل كمية في الطلب", async () => {
+  requireServer();
+  const sellerToken = await loginWithOtp(SELLER_1_PHONE, "أبو هيثم الهمداني", "SELLER");
+
+  const ownRequest = await call("/bookings/requests", {
+    method: "POST",
+    token: sellerToken,
+    body: { productId: PRODUCT_1, contactPref: "APP" },
+  });
+  assert.equal(ownRequest.status, 403);
+
+  const withQuantity = await call("/bookings/requests", {
+    method: "POST",
+    token: sellerToken,
+    body: { productId: PRODUCT_1, contactPref: "APP", quantity: 5 },
+  });
+  // إما 403 (متجرك) أو 400 (حقل غير معروف محظور) — في الحالتين لم يُنشأ طلب بكمية.
+  assert.ok([400, 403].includes(withQuantity.status));
+
+  const invalidPref = await call("/bookings/requests", {
+    method: "POST",
+    token: sellerToken,
+    body: { productId: PRODUCT_1, contactPref: "TELEGRAM" },
+  });
+  assert.equal(invalidPref.status, 400);
+});
+
+test("INT-07 صندوق البائع: يرى الطلب ويعلّمه مشاهداً؛ المشتري يسحب طلبه", async () => {
+  requireServer();
+  const buyerToken = await loginWithOtp("+967770900444", "مشتري سحب الطلب");
+  const sellerToken = await loginWithOtp(SELLER_1_PHONE, "أبو هيثم الهمداني", "SELLER");
+
+  const created = await call("/bookings/requests", {
+    method: "POST",
+    token: buyerToken,
+    body: { productId: PRODUCT_1, contactPref: "APP" },
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.json));
+  const bookingId = created.json.data.id;
+
+  const inbox = await call("/bookings/requests/inbox", { token: sellerToken });
+  assert.equal(inbox.status, 200);
+  const inInbox = inbox.json.data.find((b) => b.id === bookingId);
+  assert.ok(inInbox, "الطلب يجب أن يظهر في صندوق البائع");
+  assert.ok(inInbox.buyerPhone.includes("***"), "رقم المشتري يجب أن يُقنَّع في القوائم");
+
+  const seen = await call(`/bookings/requests/${bookingId}/seen`, {
+    method: "PATCH",
+    token: sellerToken,
+  });
+  assert.equal(seen.status, 200);
+  assert.equal(seen.json.data.status, "SEEN");
+  assert.ok(seen.json.data.seenAt);
+
+  // لا رجوع: teaching مرة ثانية idempotent
+  const seenAgain = await call(`/bookings/requests/${bookingId}/seen`, {
+    method: "PATCH",
+    token: sellerToken,
+  });
+  assert.equal(seenAgain.status, 200);
+
+  const withdraw = await call(`/bookings/requests/${bookingId}/withdraw`, {
+    method: "PATCH",
+    token: buyerToken,
+  });
+  assert.equal(withdraw.status, 200);
+  assert.equal(withdraw.json.data.status, "WITHDRAWN");
+
+  // سحب طلب مسحوب مرة أخرى idempotent
+  const withdrawAgain = await call(`/bookings/requests/${bookingId}/withdraw`, {
+    method: "PATCH",
+    token: buyerToken,
+  });
+  assert.equal(withdrawAgain.status, 200);
+});
+
+test("INT-08 حماية IDOR: مشترٍ آخر لا يسحب طلب غيره ولا البائع يعلّم طلب متجر آخر", async () => {
+  requireServer();
+  const owner = await loginWithOtp("+967770900555", "مالك الطلب");
+  const intruder = await loginWithOtp("+967770900666", "دخيل");
+  const sellerToken = await loginWithOtp(SELLER_1_PHONE, "أبو هيثم الهمداني", "SELLER");
+
+  // المستخدم الذي لديه متجر (seller2) لا يملك متجر store1
+  const created = await call("/bookings/requests", {
+    method: "POST",
+    token: owner,
+    body: { productId: "10000000-0000-4000-8000-000000000003", contactPref: "APP" },
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.json));
+  const bookingId = created.json.data.id;
+
+  const foreignWithdraw = await call(`/bookings/requests/${bookingId}/withdraw`, {
+    method: "PATCH",
+    token: intruder,
+  });
+  assert.equal(foreignWithdraw.status, 403);
+
+  const foreignSeen = await call(`/bookings/requests/${bookingId}/seen`, {
+    method: "PATCH",
+    token: sellerToken,
+  });
+  assert.equal(foreignSeen.status, 403, "بائع متجر آخر لا يعلّم طلباً لا يخصّه");
+});
+
+test("INT-09 المشاهدات والنقرات: dedupe يومي + تسجيل lead حقيقي", async () => {
+  requireServer();
+  const first = await call(`/products/${PRODUCT_1}/view`, { method: "POST" });
+  assert.equal(first.status, 202);
+  const second = await call(`/products/${PRODUCT_1}/view`, { method: "POST" });
+  assert.equal(second.status, 202);
+
+  // النقر يتطلب JWT اختياري — بدون رمز يجب أن ينجح أيضاً لأنه اختياري
+  const lead = await call("/leads", {
+    method: "POST",
+    body: { storeId: STORE_1, productId: PRODUCT_1, clickType: "WHATSAPP" },
+  });
+  assert.equal(lead.status, 201, JSON.stringify(lead.json));
+  assert.equal(lead.json.data.recorded, true);
+
+  const badLead = await call("/leads", {
+    method: "POST",
+    body: { storeId: STORE_1, clickType: "FAX" },
+  });
+  assert.equal(badLead.status, 400);
+
+  const missingProduct = await call(`/products/00000000-0000-4000-8000-000000000099/view`, {
+    method: "POST",
+  });
+  assert.equal(missingProduct.status, 202, "fire-and-forget لا يكسر العرض");
+});

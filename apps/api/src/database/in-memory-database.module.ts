@@ -601,7 +601,9 @@ export class InMemoryRepository<T extends Record<string, any>> {
         : [options.where];
       items = items.filter((item) =>
         clauses.some((clause) =>
-          Object.entries(clause).every(([k, v]) => item[k] === v),
+          Object.entries(clause).every(([k, v]) =>
+            this.matchesCondition(item[k], v),
+          ),
         ),
       );
     }
@@ -619,6 +621,59 @@ export class InMemoryRepository<T extends Record<string, any>> {
     }
 
     return items;
+  }
+
+  /**
+   * مطابقة قيمة عمود مقابل شرط منه، بما يدعم مشغّلات TypeORM (In/MoreThan…)
+   * حتى تتصرّف شروط الخدمات في وضع الاختبار كما في PostgreSQL.
+   */
+  private matchesCondition(value: any, expected: any): boolean {
+    if (expected === null) return value === null || value === undefined;
+    if (value === null || value === undefined) return false;
+
+    if (expected instanceof Date) {
+      return new Date(value).getTime() === expected.getTime();
+    }
+
+    // TypeORM FindOperator: { _type, _value }
+    if (typeof expected === "object" && "_type" in expected) {
+      const type = (expected as any)._type;
+      const operand = (expected as any)._value;
+      if (type === "in") {
+        return (operand as any[]).some((v) => this.matchesCondition(value, v));
+      }
+      if (type === "moreThanOrEqual") {
+        return this.compareValues(value, operand) >= 0;
+      }
+      if (type === "lessThanOrEqual") {
+        return this.compareValues(value, operand) <= 0;
+      }
+      if (type === "moreThan") {
+        return this.compareValues(value, operand) > 0;
+      }
+      if (type === "lessThan") {
+        return this.compareValues(value, operand) < 0;
+      }
+      if (type === "isNull") return value === null || value === undefined;
+      if (type === "not") return !this.matchesCondition(value, operand);
+      return false;
+    }
+
+    if (expected instanceof Date) {
+      return new Date(value).getTime() === expected.getTime();
+    }
+    return String(value) === String(expected) || value === expected;
+  }
+
+  private compareValues(a: any, b: any): number {
+    const av = a instanceof Date || (typeof a === "string" && !Number.isNaN(Date.parse(a)))
+      ? new Date(a).getTime()
+      : Number(a);
+    const bv = b instanceof Date || (typeof b === "string" && !Number.isNaN(Date.parse(b)))
+      ? new Date(b).getTime()
+      : Number(b);
+    if (Number.isFinite(av) && Number.isFinite(bv)) return av - bv;
+    return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
   }
 
   async findOne(options: {
@@ -846,13 +901,29 @@ export class InMemoryRepository<T extends Record<string, any>> {
         const users = this.store.getTable<User>(User);
         const found = users.find((u) => u.id === copy.buyerId) || null;
         if (found) {
-          copy.buyer = { id: found.id, fullName: found.fullName };
+          copy.buyer = {
+            id: found.id,
+            fullName: found.fullName,
+            phoneNumber: found.phoneNumber,
+          };
+        } else {
+          copy.buyer = null;
         }
       }
       if (need("store")) {
         const stores = this.store.getTable<Store>(Store);
         const found = stores.find((s) => s.id === copy.storeId) || null;
-        copy.store = found ? { ...found } : null;
+        if (found) {
+          const storeCopy: any = { ...found };
+          if (relations.includes("store.market")) {
+            const markets = this.store.getTable<Market>(Market);
+            const market = markets.find((m) => m.id === storeCopy.marketId) || null;
+            storeCopy.market = market ? { ...market } : null;
+          }
+          copy.store = storeCopy;
+        } else {
+          copy.store = null;
+        }
       }
       if (need("product")) {
         const products = this.store.getTable<Product>(Product);

@@ -13,6 +13,7 @@ import { AdminModule } from "./modules/admin/admin.module";
 import { StorageModule } from "./modules/storage/storage.module";
 import { FeedbackModule } from "./modules/feedback/feedback.module";
 import { SocialModule } from "./modules/social/social.module";
+import { BookingsModule } from "./modules/bookings/bookings.module";
 import { TestSupportModule } from "./modules/test-support/test-support.module";
 import { SpaController } from "./common/spa.controller";
 
@@ -35,6 +36,7 @@ import { SpaController } from "./common/spa.controller";
     StorageModule,
     FeedbackModule,
     SocialModule,
+    BookingsModule,
     TestSupportModule.register(),
   ],
   controllers: [SpaController],

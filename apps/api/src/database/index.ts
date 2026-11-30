@@ -16,6 +16,8 @@ import { ProductView } from "./entities/product-view.entity";
 import { ProductViewDaily } from "./entities/product-view-daily.entity";
 import { Notification } from "./entities/notification.entity";
 
+import { BOOKING_CONTACT_PREFS } from "./entities/booking-request.entity";
+
 export const AllEntities = [
   User,
   Store,
@@ -35,6 +37,12 @@ export const AllEntities = [
   ProductViewDaily,
   Notification,
 ];
+
+/**
+ * قيم `contact_pref` المعتمدة في طلبات الحجز — نقطة تعريف واحدة يستخدمها
+ * الـ DTO واختبارات العقد.
+ */
+export const AllowedBookingContactPrefs = BOOKING_CONTACT_PREFS;
 
 export * from "./entities/user.entity";
 export * from "./entities/store.entity";
