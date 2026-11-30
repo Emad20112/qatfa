@@ -40,6 +40,9 @@ dependencies:
   google_fonts: ^6.2.1
   intl: ^0.20.2
   url_launcher: ^6.3.1
+  # الخرائط التفاعلية وموقع GPS لمرة واحدة
+  maplibre_gl: ^0.28.1
+  geolocator: ^14.1.2
 
   # State management & BLoC architecture
   flutter_bloc: ^8.1.6
