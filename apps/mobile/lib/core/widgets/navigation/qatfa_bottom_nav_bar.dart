@@ -1,23 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 
-/// شريط التنقل السفلي العائم المقوس (Floating Rounded Bottom Navigation Bar)
-/// يطابق تمامًا شريط التنقل في الصورة المعتمدة:
-/// pill أبيض مقوس مرتفع عن أسفل الشاشة بظل ناعم، وزر دائري برتقالي
-/// مدمج في منتصفه مع تسمية "اعرض قطفتك" وأيقونة إضافة.
+/// شريط التنقل السفلي المعتمد في فيجما (Qatfa Bottom Navigation Bar)
+/// يطابق تماماً فيجما (Node 2:3):
+/// شريط أبيض بحواف علوية مقوسة وظل ناعم، زر إضافة برتقالي مرتفع في المنتصف ("اعرض قطفتك")،
+/// و4 تبويبات (الرئيسية، الأسواق، حجوزاتي، حسابي).
 class QatfaBottomNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
   final VoidCallback onPostDropTap;
 
-  /// ارتفاع الشريط العائم نفسه (بدون هامش الارتفاع السفلي)
-  static const double barHeight = 68;
-
-  /// المسافة بين الشريط وأسفل الشاشة الآمن (شريط مرتفع قليلًا)
-  static const double floatingGap = 10;
+  static const double barHeight = 64;
 
   const QatfaBottomNavBar({
     super.key,
@@ -26,58 +21,49 @@ class QatfaBottomNavBar extends StatelessWidget {
     required this.onPostDropTap,
   });
 
-  /// المساحة الكلية التي يشغلها الشريط العائم + هامشه،
-  /// تُستخدم لحجز مساحة سفلية في محتوى الشاشات حتى لا يُغطى آخر عنصر.
   static double totalExtent(BuildContext context) {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
-    return barHeight + floatingGap + (safeBottom > 0 ? safeBottom : 8);
+    return barHeight + (safeBottom > 0 ? safeBottom : 12);
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    const radius = barHeight / 2;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.s16,
-        AppSpacing.s8,
-        AppSpacing.s16,
-        floatingGap + MediaQuery.paddingOf(context).bottom,
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        border: Border(
+          top: BorderSide(
+            color: isDark ? colors.border : const Color(0xFFE2E8F0),
+            width: 1,
+          ),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: isDark ? const Color(0x66000000) : const Color(0x0F0F172A),
+            offset: const Offset(0, -4),
+            blurRadius: 18,
+            spreadRadius: 0,
+          ),
+        ],
       ),
-      child: SizedBox(
-        height: barHeight,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            // جسم الشريط الأبيض المقوس (Pill)
-            Container(
-              height: barHeight,
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(radius),
-                border: Border.all(
-                  color: isDark
-                      ? colors.border
-                      : colors.border.withValues(alpha: 0.55),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: isDark
-                        ? const Color(0x66000000)
-                        : const Color(0x1F0F172A),
-                    offset: const Offset(0, 10),
-                    blurRadius: 24,
-                    spreadRadius: -6,
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(radius),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: barHeight,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              // صف عناصر التنقل الأربعة
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Row(
                   children: [
+                    // 1) الرئيسية
                     Expanded(
                       child: _buildNavItem(
                         index: 0,
@@ -87,6 +73,8 @@ class QatfaBottomNavBar extends StatelessWidget {
                         colors: colors,
                       ),
                     ),
+
+                    // 2) الأسواق
                     Expanded(
                       child: _buildNavItem(
                         index: 1,
@@ -96,17 +84,22 @@ class QatfaBottomNavBar extends StatelessWidget {
                         colors: colors,
                       ),
                     ),
-                    // فراغ الزر المركزي العائم
-                    const SizedBox(width: 78),
+
+                    // فراغ مخصص للزر المركزي العائم
+                    const SizedBox(width: 76),
+
+                    // 3) حجوزاتي (أيقونة حقيبة التسوق كما في فيجما)
                     Expanded(
                       child: _buildNavItem(
                         index: 2,
                         label: 'حجوزاتي',
-                        icon: Icons.assignment_outlined,
-                        activeIcon: Icons.assignment_rounded,
+                        icon: Icons.shopping_bag_outlined,
+                        activeIcon: Icons.shopping_bag_rounded,
                         colors: colors,
                       ),
                     ),
+
+                    // 4) حسابي
                     Expanded(
                       child: _buildNavItem(
                         index: 3,
@@ -119,17 +112,14 @@ class QatfaBottomNavBar extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
 
-            // الزر المركزي العائم: اعرض قطفتك
-            Positioned(
-              top: -10,
-              child: _CenterPostButton(
-                onTap: onPostDropTap,
-                colors: colors,
+              // الزر المركزي العائم البرتقالي: "اعرض قطفتك"
+              Positioned(
+                top: -18,
+                child: _CenterPostButton(onTap: onPostDropTap, colors: colors),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -143,46 +133,53 @@ class QatfaBottomNavBar extends StatelessWidget {
     required QatfaColors colors,
   }) {
     final isActive = currentIndex == index;
-    final color = isActive ? colors.primary : colors.textMuted;
+    final activeColor = const Color(0xFF0B4D36);
+    final inactiveColor = const Color(0xFF64748B);
+    final color = isActive ? activeColor : inactiveColor;
 
-    return InkWell(
-      onTap: () => onTap(index),
-      // منطقة لمس مريحة (>= 48dp)
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(isActive ? activeIcon : icon, color: color, size: 24),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            maxLines: 1,
-            style: TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontFamilyFallback: AppTypography.fontFallbacks,
-              fontSize: 11.5,
-              fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
-              color: color,
+    return Semantics(
+      button: true,
+      selected: isActive,
+      label: label,
+      child: InkWell(
+        onTap: () => onTap(index),
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(isActive ? activeIcon : icon, color: color, size: 24),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontFamilyFallback: AppTypography.fontFallbacks,
+                fontSize: 11,
+                fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                color: color,
+              ),
             ),
-          ),
-          const SizedBox(height: 3),
-          // مؤشر التبويب النشط كخط أخضر صغير أسفل التسمية
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-            width: isActive ? 22 : 0,
-            height: 3,
-            decoration: BoxDecoration(
-              color: colors.primary,
-              borderRadius: BorderRadius.circular(3),
+            const SizedBox(height: 2),
+            // خط التبويب النشط الصغير أسفل الرئيسية
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              width: isActive ? 18 : 0,
+              height: 2.5,
+              decoration: BoxDecoration(
+                color: activeColor,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// الزر الدائري البرتقالي العائم في منتصف شريط التنقل
+/// الزر الدائري البرتقالي المرتفع في منتصف شريط التنقل
 class _CenterPostButton extends StatelessWidget {
   final VoidCallback onTap;
   final QatfaColors colors;
@@ -200,51 +197,41 @@ class _CenterPostButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 62,
-              height: 62,
+              width: 58,
+              height: 58,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: [colors.agate, const Color(0xFFFF7A00)],
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFEA580C), Color(0xFFF97316)],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                 ),
-                border: Border.all(color: colors.surface, width: 4),
+                border: Border.all(color: colors.surface, width: 3.5),
                 boxShadow: [
                   BoxShadow(
-                    color: colors.agate.withValues(alpha: 0.38),
-                    offset: const Offset(0, 8),
-                    blurRadius: 18,
-                    spreadRadius: -2,
+                    color: const Color(0xFFEA580C).withValues(alpha: 0.38),
+                    offset: const Offset(0, 6),
+                    blurRadius: 14,
+                    spreadRadius: -1,
                   ),
                 ],
               ),
               child: const Icon(
                 Icons.add_rounded,
                 color: Colors.white,
-                size: 34,
+                size: 32,
               ),
             ),
             const SizedBox(height: 2),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.s8,
-                vertical: 2,
-              ),
-              decoration: BoxDecoration(
-                color: colors.agate,
-                borderRadius: AppSpacing.radiusFull,
-              ),
-              child: Text(
-                'اعرض قطفتك',
-                style: TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontFamilyFallback: AppTypography.fontFallbacks,
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                  height: 1.4,
-                ),
+            Text(
+              'اعرض قطفتك',
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontFamilyFallback: AppTypography.fontFallbacks,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFFEA580C),
+                height: 1.2,
               ),
             ),
           ],

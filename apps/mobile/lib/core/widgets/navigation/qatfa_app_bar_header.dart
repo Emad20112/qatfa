@@ -33,8 +33,9 @@ class QatfaAppBarHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: const BoxDecoration(
+        color: Color(0xFF0B4D36),
         gradient: LinearGradient(
-          colors: [Color(0xFF1B5E20), Color(0xFF2C6D31)],
+          colors: [Color(0xFF093E2B), Color(0xFF0B4D36), Color(0xFF0E5A3F)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -121,11 +122,7 @@ class QatfaAppBarHeader extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.eco_rounded,
-              color: Color(0xFF4ADE80),
-              size: 30,
-            ),
+            const Icon(Icons.eco_rounded, color: Color(0xFF4ADE80), size: 30),
             const SizedBox(width: AppSpacing.s4),
             Text(
               'قطفة',
@@ -171,9 +168,7 @@ class QatfaAppBarHeader extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.10),
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.22),
-                ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
               ),
               child: const Icon(
                 Icons.notifications_none_rounded,
@@ -188,10 +183,10 @@ class QatfaAppBarHeader extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF97316),
+                    color: const Color(0xFFEA580C),
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: const Color(0xFF1B5E20),
+                      color: const Color(0xFF0B4D36),
                       width: 2,
                     ),
                   ),
@@ -232,11 +227,11 @@ class QatfaAppBarHeader extends StatelessWidget {
             end: AppSpacing.s8,
           ),
           decoration: BoxDecoration(
-            color: const Color(0x331B5E20),
+            color: const Color(0x40000000),
             borderRadius: AppSpacing.radiusFull,
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.55),
-              width: 1.2,
+              color: Colors.white.withValues(alpha: 0.35),
+              width: 1,
             ),
           ),
           child: Row(

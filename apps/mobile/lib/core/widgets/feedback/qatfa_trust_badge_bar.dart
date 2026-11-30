@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 
 /// شريط ركائز الثقة الثلاثي (Trust Badges Bar)
-/// يطابق الشريط الموجود أسفل البانر في الصورة 4 والصورة 5
+/// يطابق تماماً فيجما (Node 2:3):
+/// 1) مقاوتة موثوقون ميدانياً (أيقونة التوثيق الخضراء)
+/// 2) قطاف اليوم فقط (أيقونة السهم الدائري للتجدد)
+/// 3) صور حقيقية 100% (أيقونة الكاميرا)
 class QatfaTrustBadgeBar extends StatelessWidget {
   const QatfaTrustBadgeBar({super.key});
 
@@ -15,39 +19,44 @@ class QatfaTrustBadgeBar extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.s8,
-        vertical: AppSpacing.s10,
+        horizontal: AppSpacing.s10,
+        vertical: 9,
       ),
       decoration: BoxDecoration(
-        color: isDark ? colors.surface : const Color(0xFFF2F8F2),
-        borderRadius: AppSpacing.radius16,
+        color: isDark ? colors.surface : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDark ? colors.border : const Color(0xFFDCEBDA),
+          color: isDark ? colors.border : const Color(0xFFE2E8F0),
         ),
       ),
       child: Row(
         children: [
+          // 1) مقاوتة موثوقون ميدانياً
           Expanded(
-            child: _buildItem(
+            child: _buildBadgeItem(
               icon: Icons.verified_user_rounded,
-              label: 'موثقون',
-              colors: colors,
+              label: 'مقاوتة موثوقون ميدانياً',
+              isDark: isDark,
             ),
           ),
-          _divider(colors),
+          _buildDivider(isDark),
+
+          // 2) قطاف اليوم فقط
           Expanded(
-            child: _buildItem(
-              icon: Icons.access_time_filled_rounded,
-              label: 'قطفات اليوم',
-              colors: colors,
+            child: _buildBadgeItem(
+              icon: Icons.history_toggle_off_rounded,
+              label: 'قطاف اليوم فقط',
+              isDark: isDark,
             ),
           ),
-          _divider(colors),
+          _buildDivider(isDark),
+
+          // 3) صور حقيقية 100%
           Expanded(
-            child: _buildItem(
+            child: _buildBadgeItem(
               icon: Icons.camera_alt_rounded,
-              label: 'صور حقيقية',
-              colors: colors,
+              label: 'صور حقيقية 100%',
+              isDark: isDark,
             ),
           ),
         ],
@@ -55,45 +64,37 @@ class QatfaTrustBadgeBar extends StatelessWidget {
     );
   }
 
-  Widget _divider(QatfaColors colors) {
+  Widget _buildDivider(bool isDark) {
     return Container(
       width: 1,
-      height: 22,
-      color: colors.border,
-      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
+      height: 20,
+      color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+      margin: const EdgeInsets.symmetric(horizontal: 4),
     );
   }
 
-  Widget _buildItem({
+  Widget _buildBadgeItem({
     required IconData icon,
     required String label,
-    required QatfaColors colors,
+    required bool isDark,
   }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 22,
-          height: 22,
-          decoration: BoxDecoration(
-            color: colors.primary,
-            borderRadius: AppSpacing.radius8,
-          ),
-          child: Icon(icon, size: 13, color: Colors.white),
-        ),
-        const SizedBox(width: AppSpacing.s4),
+        Icon(icon, size: 15, color: const Color(0xFF009944)),
+        const SizedBox(width: 4),
         Flexible(
           child: Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            textScaler: TextScaler.noScaling,
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,
               fontFamilyFallback: AppTypography.fontFallbacks,
-              fontSize: 9.5,
-              fontWeight: FontWeight.w800,
-              color: colors.textPrimary,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white70 : const Color(0xFF334155),
             ),
           ),
         ),

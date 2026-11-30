@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 
@@ -50,8 +51,8 @@ class QatfaPhoneButton extends StatelessWidget {
             height: size,
             child: Icon(
               Icons.phone_rounded,
-              color: colors.primary,
-              size: 20,
+              color: const Color(0xFF009944),
+              size: size * 0.52,
             ),
           ),
         ),
