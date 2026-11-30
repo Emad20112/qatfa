@@ -29,7 +29,15 @@ export class TransformInterceptor<T> implements NestInterceptor<
 
         // إذا كانت الاستجابة مسبقة التشكيل
         if (result && typeof result === "object" && "success" in result) {
-          finalResponse = result;
+          finalResponse = {
+            success: Boolean(result.success),
+            statusCode: result.statusCode || statusCode,
+            message: result.message || "تمت العملية بنجاح",
+            data: result.data !== undefined ? result.data : null,
+            meta: result.meta || null,
+            pagination: result.pagination || null,
+            error: result.error || null,
+          };
         } else if (
           result &&
           typeof result === "object" &&
@@ -40,8 +48,8 @@ export class TransformInterceptor<T> implements NestInterceptor<
             statusCode,
             message: result.message || "تمت العملية بنجاح",
             data: result.data,
-            meta: result.meta,
-            pagination: result.pagination,
+            meta: result.meta || null,
+            pagination: result.pagination || null,
             error: null,
           };
         } else {
@@ -49,7 +57,9 @@ export class TransformInterceptor<T> implements NestInterceptor<
             success: true,
             statusCode,
             message: "تمت العملية بنجاح",
-            data: result ?? null,
+            data: result !== undefined ? result : null,
+            meta: null,
+            pagination: null,
             error: null,
           };
         }

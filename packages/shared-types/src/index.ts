@@ -60,6 +60,12 @@ export interface CursorPaginationMeta {
   limit: number;
 }
 
+// هيكل تفاصيل الخطأ القياسي
+export interface ApiErrorDetail {
+  code: string;
+  details?: string[] | any;
+}
+
 // هيكل استجابة الواجهة البرمجية الموحد
 export interface ApiResponse<T = any> {
   success: boolean;
@@ -71,9 +77,9 @@ export interface ApiResponse<T = any> {
     limit?: number;
     totalItems?: number;
     totalPages?: number;
-  };
-  pagination?: CursorPaginationMeta;
-  error?: string | null;
+  } | null;
+  pagination?: CursorPaginationMeta | null;
+  error?: string | ApiErrorDetail | null;
 }
 
 // تصنيف مطابقة الميزانية في البحث العكسي
