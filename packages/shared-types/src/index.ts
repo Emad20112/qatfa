@@ -145,3 +145,51 @@ export interface AppVersionCheckResult {
   playStoreUrl: string;
   showTelegramOption: boolean;
 }
+
+
+// إحداثيات نقطة مضلع حدود السوق الجغرافية [longitude, latitude]
+export type GeoBoundaryPoint = [number, number];
+
+// بيانات المفرش الخفيفة للعرض على خريطة السوق التفاعلية (<15KB)
+export interface MarketMapStallDto {
+  id: string;
+  sellerName: string;
+  stallNumber: string;
+  stallLandmark: string;
+  marketId: number;
+  dropTitle?: string;
+  price?: number;
+  unit?: string;
+  phoneCall?: string;
+  phoneWhatsapp?: string;
+  averageRating: number;
+  isVerifiedBadge: boolean;
+  isOpenNow: boolean;
+  isAvailable: boolean;
+  latitude: number;
+  longitude: number;
+  primaryImage?: string;
+}
+
+// استجابة مسار خريطة السوق GET /geo/markets/:id/map
+export interface MarketMapResponse {
+  market: {
+    id: number;
+    nameAr: string;
+    nameEn?: string;
+    centerLatitude: number;
+    centerLongitude: number;
+    boundaryPolygon: GeoBoundaryPoint[];
+  };
+  stalls: MarketMapStallDto[];
+  generatedAt: string;
+}
+
+// طلب حفظ موقع المفرش POST /stores/me/location
+export interface SaveStoreLocationDto {
+  marketId?: number;
+  latitude: number;
+  longitude: number;
+  stallNumber: string;
+  stallLandmark: string;
+}
