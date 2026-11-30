@@ -15,6 +15,7 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { User } from "../../database/entities/user.entity";
 import {
   CreateStoreDto,
+  StoreProductsQueryDto,
   StoreQueryDto,
   ToggleStoreStatusDto,
   UpdateStoreDto,
@@ -45,6 +46,22 @@ export class StoresController {
   @ApiResponse({ status: 200, description: "قائمة المتاجر مع الترقيم", type: StandardSuccessResponseDto })
   async getStores(@Query() query: StoreQueryDto) {
     return this.storesService.findAll(query);
+  }
+
+  @Public()
+  @Get(":idOrSlug/products")
+  @ApiOperation({
+    summary: "جلب منتجات متجر محدد بترقيم مؤشري (Cursor)",
+    description: "قائمة منتجات المتجر مع الترقيم المؤشري وفلترة النشط فقط افتراضياً. تستخدمها شاشة الملف الشخصي للمتجر.",
+  })
+  @ApiParam({ name: "idOrSlug", description: "معرف المتجر UUID أو الرابط Slug" })
+  @ApiResponse({ status: 200, description: "قائمة منتجات المتجر مع مؤشر Cursor", type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 404, description: "المتجر غير موجود", type: ApiErrorResponseDto })
+  async getStoreProducts(
+    @Param("idOrSlug") idOrSlug: string,
+    @Query() query: StoreProductsQueryDto,
+  ) {
+    return this.storesService.findStoreProducts(idOrSlug, query);
   }
 
   @Public()

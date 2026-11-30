@@ -12,6 +12,8 @@ import { SystemModule } from "./modules/system/system.module";
 import { AdminModule } from "./modules/admin/admin.module";
 import { StorageModule } from "./modules/storage/storage.module";
 import { FeedbackModule } from "./modules/feedback/feedback.module";
+import { SocialModule } from "./modules/social/social.module";
+import { TestSupportModule } from "./modules/test-support/test-support.module";
 import { SpaController } from "./common/spa.controller";
 
 @Module({
@@ -32,6 +34,8 @@ import { SpaController } from "./common/spa.controller";
     AdminModule,
     StorageModule,
     FeedbackModule,
+    SocialModule,
+    TestSupportModule.register(),
   ],
   controllers: [SpaController],
 })

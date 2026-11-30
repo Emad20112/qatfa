@@ -168,3 +168,27 @@ export class StoreQueryDto {
   @Max(50)
   limit?: number = 20;
 }
+
+export class StoreProductsQueryDto {
+  @ApiPropertyOptional({ description: "مؤشر الترقيم Cursor" })
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @ApiPropertyOptional({ description: "عدد المنتجات لكل صفحة", default: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit?: number = 20;
+
+  @ApiPropertyOptional({
+    description: "تضمين المنتجات غير النشطة (للمالك فقط منطقياً — لا يكشف بيانات حساسة)",
+    default: false,
+  })
+  @IsOptional()
+  @Type(() => Boolean)
+  @IsBoolean()
+  includeInactive?: boolean = false;
+}

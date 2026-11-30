@@ -680,7 +680,74 @@ export class InMemoryRepository<T extends Record<string, any>> {
     if (!record.createdAt) record.createdAt = now;
     if (!record.updatedAt) record.updatedAt = now;
     table.push(record);
+    this.applyInsertTriggers(record);
     return { ...record };
+  }
+
+  /**
+   * محاكاة الـ Triggers المعتمدة في PostgreSQL داخل وضع الاختبار فقط
+   * (InMemoryStore). الأسماء والقواعد مطابقة لـ:
+   *   - trg_followers            (fn_sync_followers_count)
+   *   - trg_product_view_daily   (fn_aggregate_product_view)
+   *   - trg_store_rating         (fn_sync_store_rating)
+   * الأهم: لا يوجد Trigger على المفضلة أو الطلبات، تماماً كما في قاعدة البيانات
+   * الحقيقية. هذا يضمن أن اختبارات E2E تختبر نفس قواعد العدّادات.
+   */
+  private applyInsertTriggers(record: any): void {
+    const stores = this.store.getTable<Store>(Store);
+
+    if (this.entity === StoreFollower) {
+      const store = stores.find((s) => s.id === record.storeId);
+      if (store) store.followersCount = Number(store.followersCount || 0) + 1;
+      return;
+    }
+
+    if (this.entity === ProductView) {
+      const daily = this.store.getTable<ProductViewDaily>(ProductViewDaily);
+      const day = String(record.viewedOn ?? new Date().toISOString().slice(0, 10));
+      const existing = daily.find(
+        (row) =>
+          row.storeId === record.storeId &&
+          row.productId === record.productId &&
+          String(row.day).slice(0, 10) === day.slice(0, 10),
+      );
+      if (existing) {
+        existing.views = Number(existing.views || 0) + 1;
+      } else {
+        daily.push({
+          storeId: record.storeId,
+          productId: record.productId,
+          day: day.slice(0, 10),
+          views: 1,
+        } as Partial<ProductViewDaily> as ProductViewDaily);
+      }
+      return;
+    }
+
+    if (this.entity === Review) {
+      this.syncStoreRating(record.storeId);
+    }
+  }
+
+  /** محاكاة fn_sync_store_rating (تقييمات معتمدة فقط). */
+  private syncStoreRating(storeId: string): void {
+    const reviews = this.store.getTable<Partial<Review>>(Review);
+    const approved = reviews.filter(
+      (r) => r.storeId === storeId && (r.isApproved ?? true),
+    );
+    const store = this.store
+      .getTable<Store>(Store)
+      .find((s) => s.id === storeId);
+    if (!store) return;
+    store.ratingsCount = approved.length;
+    store.averageRating = approved.length
+      ? Number(
+          (
+            approved.reduce((sum, r) => sum + Number(r.rating || 0), 0) /
+            approved.length
+          ).toFixed(2),
+        )
+      : 0;
   }
 
   async delete(criteria: Record<string, any>): Promise<{ affected: number }> {
@@ -691,12 +758,38 @@ export class InMemoryRepository<T extends Record<string, any>> {
           ([key, value]) => String((item as any)[key]) === String(value),
         ),
     );
-    const affected = table.length - keep.length;
+    const removed = table.filter((item) => !keep.includes(item));
+    const affected = removed.length;
     if (affected > 0) {
       table.length = 0;
       table.push(...keep);
+      this.applyDeleteTriggers(removed as any[]);
     }
     return { affected };
+  }
+
+  /** محاكاة trg_followers (DELETE) و trg_store_rating (DELETE). */
+  private applyDeleteTriggers(removed: any[]): void {
+    const stores = this.store.getTable<Store>(Store);
+
+    if (this.entity === StoreFollower) {
+      for (const row of removed) {
+        const store = stores.find((s) => s.id === row.storeId);
+        if (store) {
+          store.followersCount = Math.max(
+            0,
+            Number(store.followersCount || 0) - 1,
+          );
+        }
+      }
+      return;
+    }
+
+    if (this.entity === Review) {
+      for (const storeId of new Set(removed.map((row) => row.storeId))) {
+        if (storeId) this.syncStoreRating(storeId);
+      }
+    }
   }
 
   async update(id: string | number, partialData: Partial<T>): Promise<void> {
@@ -711,6 +804,9 @@ export class InMemoryRepository<T extends Record<string, any>> {
         ...cleanUpdate,
         updatedAt: new Date(),
       };
+      if (this.entity === Review) {
+        this.syncStoreRating((table[idx] as any).storeId);
+      }
     }
   }
 
@@ -775,6 +871,22 @@ export class InMemoryRepository<T extends Record<string, any>> {
             avatarUrl: found.avatarUrl ?? null,
           }
         : null;
+    }
+
+    if (this.entity === StoreFollower && need("store")) {
+      const stores = this.store.getTable<Store>(Store);
+      const found = stores.find((s) => s.id === copy.storeId) || null;
+      if (found) {
+        const storeCopy: any = { ...found };
+        if (relations.includes("store.market")) {
+          const markets = this.store.getTable<Market>(Market);
+          const market = markets.find((m) => m.id === storeCopy.marketId) || null;
+          storeCopy.market = market ? { ...market } : null;
+        }
+        copy.store = storeCopy;
+      } else {
+        copy.store = null;
+      }
     }
 
     if (this.entity === Product && need("store")) {

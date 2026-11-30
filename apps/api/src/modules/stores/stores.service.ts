@@ -151,6 +151,81 @@ export class StoresService {
   }
 
   /**
+   * جلب منتجات متجر محدد بترقيم cursor (بديل مخصص عن الحصر 20 بلا ترقيم داخل
+   * findBySlugOrId). يدعم الفلترة النشطة فقط والإخفاء عند الطلب.
+   */
+  async findStoreProducts(
+    identifier: string,
+    query: { cursor?: string; limit?: number; includeInactive?: boolean },
+  ) {
+    const limit = Math.min(Math.max(Number(query.limit) || 20, 1), 50);
+    const store = await this.storeRepository.findOne({
+      where: [{ id: identifier }, { slug: identifier }],
+      select: ["id", "slug", "storeName"],
+    });
+    if (!store) {
+      throw new NotFoundException("المتجر غير موجود");
+    }
+
+    const key = `store:${store.id}:products:${query.includeInactive ? "all" : "active"}:${query.cursor || "start"}:${limit}`;
+    const cached = await this.redisService.get(key);
+    if (cached) return cached;
+
+    const qb = this.productRepository
+      .createQueryBuilder("product")
+      .select([
+        "product.id",
+        "product.storeId",
+        "product.title",
+        "product.qatType",
+        "product.qualityGrade",
+        "product.price",
+        "product.currency",
+        "product.priceUnit",
+        "product.stockStatus",
+        "product.harvestRegion",
+        "product.harvestTime",
+        "product.images",
+        "product.blurHash",
+        "product.dropDate",
+        "product.isActive",
+        "product.createdAt",
+      ])
+      .where("product.storeId = :storeId", { storeId: store.id });
+
+    if (!query.includeInactive) {
+      qb.andWhere("product.isActive = :isActive", { isActive: true });
+    }
+
+    const decoded = decodeCursor(query.cursor);
+    if (decoded && decoded.sortValue) {
+      qb.andWhere("(product.createdAt, product.id) < (:cursorDate, :cursorId)", {
+        cursorDate: new Date(decoded.sortValue),
+        cursorId: decoded.id,
+      });
+    }
+
+    qb.orderBy("product.createdAt", "DESC").addOrderBy("product.id", "DESC");
+    qb.take(limit + 1);
+
+    const rows = await qb.getMany();
+    const hasMore = rows.length > limit;
+    const items = hasMore ? rows.slice(0, limit) : rows;
+    const last = items[items.length - 1];
+    const nextCursor =
+      hasMore && last ? encodeCursor(last.createdAt.toISOString(), last.id) : null;
+
+    const response = {
+      data: items,
+      pagination: { nextCursor, hasMore, limit },
+      meta: { limit, hasMore, nextCursor },
+    };
+
+    await this.redisService.set(key, response, 60);
+    return response;
+  }
+
+  /**
    * إنشاء متجر جديد للمقاوتي وترقية صلاحيته
    */
   async createStore(userId: string, data: any): Promise<Store> {
