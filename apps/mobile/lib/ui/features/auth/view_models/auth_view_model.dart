@@ -18,7 +18,6 @@ class AuthViewModel extends ChangeNotifier {
   String? _errorMessage;
   String _phoneNumber = '';
   String _fullName = '';
-  String _username = '';
   String _selectedRole = 'CUSTOMER';
   String? _demoOtp;
   AuthUser? _user;
@@ -36,7 +35,6 @@ class AuthViewModel extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   String get phoneNumber => _phoneNumber;
   String get fullName => _fullName;
-  String get username => _username;
   String get selectedRole => _selectedRole;
   bool get isSellerRole => _selectedRole == 'SELLER';
   String? get demoOtp => _demoOtp;
@@ -74,13 +72,46 @@ class AuthViewModel extends ChangeNotifier {
     return regExp.hasMatch(cleaned);
   }
 
-  /// التحقق من صحة اسم المستخدم (3-30 خانة بدون مسافات)
-  static bool isValidUsername(String raw) {
-    final trimmed = raw.trim();
-    final regExp = RegExp(r'^[a-zA-Z0-9._\u0600-\u06FF]{3,30}$');
-    return regExp.hasMatch(trimmed);
+  /// تسجيل حساب جديد: الاسم الكامل + رقم الهاتف فقط، ثم يرسل رمز التحقق OTP.
+  /// لا توجد كلمة مرور ولا اسم مستخدم في المنصة.
+  Future<bool> register({
+    required String fullName,
+    required String phone,
+  }) async {
+    final trimmedName = fullName.trim();
+    final trimmedPhone = phone.trim();
+
+    if (trimmedName.length < 2) {
+      _errorMessage = 'يرجى إدخال الاسم الكامل (حرفين على الأقل)';
+      _status = AuthStatus.error;
+      notifyListeners();
+      return false;
+    }
+    if (!isValidYemeniPhone(trimmedPhone)) {
+      _errorMessage =
+          'يرجى إدخال رقم هاتف يمني صحيح يبدأ بـ 77 أو 78 أو 73 أو 71 أو 70';
+      _status = AuthStatus.error;
+      notifyListeners();
+      return false;
+    }
+
+    _fullName = trimmedName;
+    return requestOtp(phone: trimmedPhone, name: trimmedName);
   }
 
+  /// تسجيل الدخول برقم الهاتف + رمز التحقق OTP فقط
+  Future<bool> login({required String phone}) async {
+    final trimmedPhone = phone.trim();
+    if (!isValidYemeniPhone(trimmedPhone)) {
+      _errorMessage =
+          'يرجى إدخال رقم هاتف يمني صحيح يبدأ بـ 77 أو 78 أو 73 أو 71 أو 70';
+      _status = AuthStatus.error;
+      notifyListeners();
+      return false;
+    }
+
+    return requestOtp(phone: trimmedPhone);
+  }
   /// تحديد مزود الخدمة اليمني وفق البادئة
   static String getYemeniOperator(String raw) {
     final cleaned = cleanPhone(raw);
@@ -98,115 +129,6 @@ class AuthViewModel extends ChangeNotifier {
         return 'واي (Y)';
       default:
         return 'شبكة يمنية';
-    }
-  }
-
-  /// إنشاء حساب جديد وربطه بالخادم
-  Future<bool> register({
-    required String fullName,
-    required String username,
-    required String phone,
-    required String password,
-  }) async {
-    final trimmedName = fullName.trim();
-    final trimmedUsername = username.trim().toLowerCase();
-    final trimmedPhone = phone.trim();
-
-    if (trimmedName.length < 2) {
-      _errorMessage = 'يرجى إدخال الاسم الكامل (حرفين على الأقل)';
-      _status = AuthStatus.error;
-      notifyListeners();
-      return false;
-    }
-    if (!isValidUsername(trimmedUsername)) {
-      _errorMessage =
-          'اسم المستخدم يجب أن يكون بين 3 و30 حرفاً بدون مسافات (أحرف أو أرقام أو . أو _)';
-      _status = AuthStatus.error;
-      notifyListeners();
-      return false;
-    }
-    if (!isValidYemeniPhone(trimmedPhone)) {
-      _errorMessage =
-          'يرجى إدخال رقم هاتف يمني صحيح يبدأ بـ 77 أو 78 أو 73 أو 71 أو 70';
-      _status = AuthStatus.error;
-      notifyListeners();
-      return false;
-    }
-    if (password.length < 6) {
-      _errorMessage = 'يرجى إدخال كلمة مرور من 6 خانات على الأقل';
-      _status = AuthStatus.error;
-      notifyListeners();
-      return false;
-    }
-
-    _fullName = trimmedName;
-    _username = trimmedUsername;
-    _phoneNumber = cleanPhone(trimmedPhone);
-    _status = AuthStatus.loading;
-    _errorMessage = null;
-    notifyListeners();
-
-    try {
-      final result = await _authRepository.register(
-        fullName: _fullName,
-        username: _username,
-        phoneNumber: _phoneNumber,
-        password: password,
-        role: _selectedRole,
-      );
-      _user = result.user;
-      _status = AuthStatus.authenticated;
-      _cancelCountdown();
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _status = AuthStatus.error;
-      _errorMessage = e.toString().replaceFirst('Exception: ', '');
-      notifyListeners();
-      return false;
-    }
-  }
-
-  /// تسجيل الدخول عبر رقم الهاتف وكلمة المرور المرتبطين بالخادم
-  Future<bool> login({
-    required String phone,
-    required String password,
-  }) async {
-    final trimmedPhone = phone.trim();
-    if (!isValidYemeniPhone(trimmedPhone)) {
-      _errorMessage =
-          'يرجى إدخال رقم هاتف يمني صحيح يبدأ بـ 77 أو 78 أو 73 أو 71 أو 70';
-      _status = AuthStatus.error;
-      notifyListeners();
-      return false;
-    }
-    if (password.isEmpty) {
-      _errorMessage = 'يرجى إدخال كلمة المرور';
-      _status = AuthStatus.error;
-      notifyListeners();
-      return false;
-    }
-
-    _phoneNumber = cleanPhone(trimmedPhone);
-    _status = AuthStatus.loading;
-    _errorMessage = null;
-    notifyListeners();
-
-    try {
-      final result = await _authRepository.login(
-        phoneNumber: _phoneNumber,
-        password: password,
-      );
-      _user = result.user;
-      _status = AuthStatus.authenticated;
-      _cancelCountdown();
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _status = AuthStatus.error;
-      _errorMessage = e.toString().replaceFirst('Exception: ', '');
-      notifyListeners();
-      return false;
     }
   }
 
@@ -299,7 +221,6 @@ class AuthViewModel extends ChangeNotifier {
     _status = AuthStatus.initial;
     _phoneNumber = '';
     _fullName = '';
-    _username = '';
     _demoOtp = null;
     _cancelCountdown();
     notifyListeners();

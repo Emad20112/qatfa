@@ -16,9 +16,7 @@ class ApiEndpoints {
   static const String stalls = '/stores';
   static const String storeDetail = '/stores';
 
-  // التوثيق وإعدادات المقاوتي
-  static const String authRegister = '/auth/register';
-  static const String authLogin = '/auth/login';
+  // التوثيق وإعدادات المقاوتي (المصادقة عبر الهاتف + رمز التحقق OTP فقط)
   static const String authOtpRequest = '/auth/otp/request';
   static const String authOtpVerify = '/auth/otp/verify';
   static const String sellerPresets = '/stores/presets';

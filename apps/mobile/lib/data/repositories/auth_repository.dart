@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
 import '../models/auth_models.dart';
-import '../services/api_endpoints.dart';
 import '../services/auth_session.dart';
 import '../services/dio_client.dart';
 
@@ -64,19 +63,6 @@ class MalformedApiResponseException extends AuthException {
 }
 
 abstract class IAuthRepository {
-  Future<AuthResult> register({
-    required String fullName,
-    required String username,
-    required String phoneNumber,
-    required String password,
-    String? role,
-  });
-
-  Future<AuthResult> login({
-    required String phoneNumber,
-    required String password,
-  });
-
   Future<OtpRequestResult> requestOtp({
     required String phoneNumber,
     String? fullName,
@@ -133,7 +119,7 @@ class AuthRepository implements IAuthRepository {
     }
     if (statusCode == 409) {
       throw AuthConflictException(
-        serverMessage ?? 'رقم الهاتف أو اسم المستخدم مسجل مسبقاً',
+        serverMessage ?? 'رقم الهاتف مسجل مسبقاً',
       );
     }
     if (statusCode == 400) {
@@ -184,52 +170,6 @@ class AuthRepository implements IAuthRepository {
   }
 
   @override
-  Future<AuthResult> register({
-    required String fullName,
-    required String username,
-    required String phoneNumber,
-    required String password,
-    String? role,
-  }) async {
-    try {
-      final response = await _dioClient.dioInstance.post(
-        ApiEndpoints.authRegister,
-        data: {
-          'fullName': fullName.trim(),
-          'username': username.trim(),
-          'phoneNumber': phoneNumber,
-          'password': password,
-          'role': ?role,
-        },
-      );
-      final data = response.data['data'] as Map<String, dynamic>?;
-      return _establishSessionFromPayload(data);
-    } on DioException catch (e) {
-      _handleDioError(e);
-    }
-  }
-
-  @override
-  Future<AuthResult> login({
-    required String phoneNumber,
-    required String password,
-  }) async {
-    try {
-      final response = await _dioClient.dioInstance.post(
-        ApiEndpoints.authLogin,
-        data: {
-          'phoneNumber': phoneNumber,
-          'password': password,
-        },
-      );
-      final data = response.data['data'] as Map<String, dynamic>?;
-      return _establishSessionFromPayload(data);
-    } on DioException catch (e) {
-      _handleDioError(e);
-    }
-  }
-
-  @override
   Future<OtpRequestResult> requestOtp({
     required String phoneNumber,
     String? fullName,
@@ -276,7 +216,7 @@ class AuthRepository implements IAuthRepository {
       );
 
       final data = response.data['data'] as Map<String, dynamic>?;
-      return _establishSessionFromPayload(data);
+      return await _establishSessionFromPayload(data);
     } on DioException catch (e) {
       _handleDioError(e);
     }

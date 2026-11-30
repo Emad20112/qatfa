@@ -29,14 +29,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
   late final bool _ownsViewModel;
 
   final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
-  final TextEditingController _confirmPasswordController =
-      TextEditingController();
 
-  bool _obscurePassword = true;
-  bool _obscureConfirmPassword = true;
   bool _acceptedTerms = false;
   String? _localError;
 
@@ -54,10 +48,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _usernameController.dispose();
     _phoneController.dispose();
-    _passwordController.dispose();
-    _confirmPasswordController.dispose();
     if (_ownsViewModel) {
       _viewModel.dispose();
     }
@@ -69,21 +60,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
     setState(() => _localError = null);
 
     final fullName = _nameController.text.trim();
-    final username = _usernameController.text.trim();
     final phone = _phoneController.text.trim();
-    final password = _passwordController.text;
-    final confirmPassword = _confirmPasswordController.text;
 
     if (fullName.length < 2) {
       setState(
         () => _localError = 'يرجى إدخال الاسم الكامل (حرفين على الأقل)',
-      );
-      return;
-    }
-    if (!AuthViewModel.isValidUsername(username)) {
-      setState(
-        () => _localError =
-            'اسم المستخدم يجب أن يكون بين 3 و30 حرفاً بدون مسافات (أحرف أو أرقام أو . أو _)',
       );
       return;
     }
@@ -94,16 +75,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
       );
       return;
     }
-    if (password.length < 6) {
-      setState(
-        () => _localError = 'يرجى إدخال كلمة مرور من 6 خانات على الأقل',
-      );
-      return;
-    }
-    if (password != confirmPassword) {
-      setState(() => _localError = 'كلمتا المرور غير متطابقتين');
-      return;
-    }
     if (!_acceptedTerms) {
       setState(
         () => _localError = 'يرجى الموافقة على الشروط والأحكام للمتابعة',
@@ -111,11 +82,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
       return;
     }
 
+    // لا اسم مستخدم ولا كلمة مرور: الاسم + الهاتف ثم رمز التحقق OTP.
     final success = await _viewModel.register(
       fullName: fullName,
-      username: username,
       phone: phone,
-      password: password,
     );
 
     if (success && mounted) {
@@ -290,20 +260,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               const SizedBox(height: AppSpacing.s12),
 
-              // حقل اسم المستخدم
-              QatfaAuthTextField(
-                key: const Key('signup_username_field'),
-                controller: _usernameController,
-                hintText: 'اسم المستخدم',
-                prefixIcon: Icons.alternate_email_rounded,
-                keyboardType: TextInputType.text,
-                maxLength: 30,
-                onChanged: (_) {
-                  if (_localError != null) setState(() => _localError = null);
-                },
-              ),
-              const SizedBox(height: AppSpacing.s12),
-
               // حقل رقم الهاتف
               QatfaAuthTextField(
                 key: const Key('signup_phone_field'),
@@ -312,56 +268,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 prefixIcon: Icons.phone_outlined,
                 keyboardType: TextInputType.phone,
                 maxLength: 14,
-                onChanged: (_) {
-                  if (_localError != null) setState(() => _localError = null);
-                },
-              ),
-              const SizedBox(height: AppSpacing.s12),
-
-              // حقل كلمة المرور
-              QatfaAuthTextField(
-                key: const Key('signup_password_field'),
-                controller: _passwordController,
-                hintText: 'كلمة المرور',
-                prefixIcon: Icons.lock_outline_rounded,
-                obscureText: _obscurePassword,
-                suffixIcon: IconButton(
-                  onPressed: () =>
-                      setState(() => _obscurePassword = !_obscurePassword),
-                  icon: Icon(
-                    _obscurePassword
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                    size: 19,
-                    color: const Color(0xFF7C8A83),
-                  ),
-                ),
-                onChanged: (_) {
-                  if (_localError != null) setState(() => _localError = null);
-                },
-              ),
-              const SizedBox(height: AppSpacing.s12),
-
-              // حقل تأكيد كلمة المرور
-              QatfaAuthTextField(
-                key: const Key('signup_confirm_password_field'),
-                controller: _confirmPasswordController,
-                hintText: 'تأكيد كلمة المرور',
-                prefixIcon: Icons.lock_outline_rounded,
                 textInputAction: TextInputAction.done,
-                obscureText: _obscureConfirmPassword,
-                suffixIcon: IconButton(
-                  onPressed: () => setState(
-                    () => _obscureConfirmPassword = !_obscureConfirmPassword,
-                  ),
-                  icon: Icon(
-                    _obscureConfirmPassword
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                    size: 19,
-                    color: const Color(0xFF7C8A83),
-                  ),
-                ),
                 onChanged: (_) {
                   if (_localError != null) setState(() => _localError = null);
                 },

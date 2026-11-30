@@ -30,9 +30,6 @@ class _LoginScreenState extends State<LoginScreen> {
   late final bool _ownsViewModel;
 
   final TextEditingController _phoneController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
-
-  bool _obscurePassword = true;
   String? _localError;
 
   @override
@@ -49,7 +46,6 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void dispose() {
     _phoneController.dispose();
-    _passwordController.dispose();
     if (_ownsViewModel) {
       _viewModel.dispose();
     }
@@ -61,7 +57,6 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _localError = null);
 
     final phone = _phoneController.text.trim();
-    final password = _passwordController.text;
 
     if (!AuthViewModel.isValidYemeniPhone(phone)) {
       setState(
@@ -71,15 +66,8 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    if (password.isEmpty) {
-      setState(() => _localError = 'يرجى إدخال كلمة المرور');
-      return;
-    }
-
-    final success = await _viewModel.login(
-      phone: phone,
-      password: password,
-    );
+    // الدخول برقم الهاتف + رمز التحقق OTP (لا كلمة مرور).
+    final success = await _viewModel.login(phone: phone);
 
     if (success && mounted) {
       widget.onLoginSuccess?.call();
@@ -193,31 +181,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 prefixIcon: Icons.phone_outlined,
                 keyboardType: TextInputType.phone,
                 maxLength: 14,
-                onChanged: (_) {
-                  if (_localError != null) setState(() => _localError = null);
-                },
-              ),
-              const SizedBox(height: AppSpacing.s12),
-
-              // حقل كلمة المرور
-              QatfaAuthTextField(
-                key: const Key('login_password_field'),
-                controller: _passwordController,
-                hintText: 'كلمة المرور',
-                prefixIcon: Icons.lock_outline_rounded,
                 textInputAction: TextInputAction.done,
-                obscureText: _obscurePassword,
-                suffixIcon: IconButton(
-                  onPressed: () =>
-                      setState(() => _obscurePassword = !_obscurePassword),
-                  icon: Icon(
-                    _obscurePassword
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                    size: 19,
-                    color: const Color(0xFF7C8A83),
-                  ),
-                ),
                 onChanged: (_) {
                   if (_localError != null) setState(() => _localError = null);
                 },
@@ -225,7 +189,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: AppSpacing.s10),
 
-              // رابط نسيت كلمة المرور؟
+              // رابط استعادة الحساب (إعادة إرسال رمز التحقق)
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: InkWell(
