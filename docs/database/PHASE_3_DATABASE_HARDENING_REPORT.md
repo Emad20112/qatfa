@@ -1,5 +1,10 @@
 # Phase 3 – تقرير تقوية قاعدة البيانات والهجرة (Database Hardening & Migration Architecture)
 
+> **تحديث لاحق (مهم):** أُزيلت المصادقة باسم المستخدم/كلمة المرور من المنصة بالكامل
+> (باك اند + موبايل + قاعدة بيانات)، وبقيت **الاسم الكامل + رقم الهاتف** فقط مع OTP.
+> الترحيلات المنفذة الآن **3**: `InitialSchema`, `AddUserCredentials`, `DropUserCredentials`
+> (الأخيران يحفظان تاريخ Schema: الأول أضاف الأعمدة والثاني أزالها).
+
 **الفرع:** `feat/db-production-hardening-migrations` (من `origin/main` بعد `git pull --ff-only`).
 **التاريخ:** 2026-11-29.
 **الحالة العامة:** ✅ PASS للشروط القابلة للتحقق محلياً — ⚠️ اختبارات PostgreSQL الحقيقية = **NOT VERIFIED** (لا يوجد خادم قاعدة بيانات في بيئة التنفيذ).
@@ -404,6 +409,17 @@ node --test test/database-migrations.test.mjs
 | 6   | `ee44e51` | `docs(db): تقرير تنفيذ المرحلة الثالثة ونتائج الاختبارات وخطة النشر والاستعادة`          | docs/database/PHASE_3_DATABASE_HARDENING_REPORT.md                                                          |
 | 7   | `a1b6bbc` | `fix(db): رسالة إقلاع آمنة وموحدة عند فشل تهيئة قاعدة البيانات`                            | main.ts, data-source.options.ts, api/package.json, database-guard.test.mjs, REPORT                         |
 | 8   | `bce2a85` | `docs(db): تحديث سجل الـ Commits ونتائج الاختبارات في تقرير المرحلة الثالثة`            | docs/database/PHASE_3_DATABASE_HARDENING_REPORT.md                                                          |
+
+### بعد الدمج في `main`
+
+| #   | Hash      | الرسالة |
+| --- | --------- | --- |
+| 9   | `03a6313` | `merge(db): دمج تقوية قاعدة البيانات ومعمارية TypeORM Migrations في main` |
+| 10  | `0794b6a` | `merge(mobile): دمج إعادة تصميم الصفحة الرئيسية للموبايل في main` |
+| 11  | `??`      | `fix(db): إنشاء ترحيل حقيقي لأعمدة اسم المستخدم (كانت في ملف .sql غير يقرأه TypeORM)` |
+| 12  | `b57ee2a` | `feat(auth): حذف اسم المستخدم وكلمة المرور من الباك اند والاعتماد على الهاتف و OTP` |
+| 13  | `7ec74af` | `test(auth): استبدال اختبار تسجيل الدخول بكلمة المرور باختبار يثبت حذف المسارات` |
+| 14  | `bf235a2` | `feat(mobile): إزالة حقول اسم المستخدم وكلمة المرور من شاشات الدخول والتسجيل` |
 | 9   | `2f0e44c` | `fix(db): تحميل ملف .env قبل قراءة إعدادات أوامر الترحيل`                                | migration-runner.ts                                                                                         |
 | 10  | `fdf2d00` | `fix(db): مطابقة أسماء أعمدة إحداثيات السوق مع Schema الترحيل`                           | market.entity.ts                                                                                            |
 | 11  | `386a5e2` | `fix(db): جعل بذر البيانات المرجعية idempotent لكل سجل`                                   | initial.seed.ts                                                                                             |
