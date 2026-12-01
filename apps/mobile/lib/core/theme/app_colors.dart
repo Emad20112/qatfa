@@ -187,7 +187,11 @@ class QatfaColors extends ThemeExtension<QatfaColors> {
     if (other is! QatfaColors) return this;
     return QatfaColors(
       primary: Color.lerp(primary, other.primary, t)!,
-      primaryContainer: Color.lerp(primaryContainer, other.primaryContainer, t)!,
+      primaryContainer: Color.lerp(
+        primaryContainer,
+        other.primaryContainer,
+        t,
+      )!,
       secondary: Color.lerp(secondary, other.secondary, t)!,
       agate: Color.lerp(agate, other.agate, t)!,
       agateContainer: Color.lerp(agateContainer, other.agateContainer, t)!,

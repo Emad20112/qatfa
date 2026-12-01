@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_colors.dart';
 
 /// زر أيقوني دائري مخصص بتأثير زجاجي نصف شفاف أو حاوية ناعمة
@@ -38,11 +39,7 @@ class QatfaIconButton extends StatelessWidget {
           width: size,
           height: size,
           child: Center(
-            child: Icon(
-              icon,
-              size: iconSize,
-              color: fg,
-            ),
+            child: Icon(icon, size: iconSize, color: fg),
           ),
         ),
       ),

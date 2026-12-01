@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 
@@ -7,10 +8,7 @@ import '../../theme/app_spacing.dart';
 class StatCounterCard extends StatelessWidget {
   final List<StatItem> items;
 
-  const StatCounterCard({
-    super.key,
-    required this.items,
-  });
+  const StatCounterCard({super.key, required this.items});
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +28,11 @@ class StatCounterCard extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(items[i].icon, size: 20, color: items[i].iconColor ?? colors.primary),
+                  Icon(
+                    items[i].icon,
+                    size: 20,
+                    color: items[i].iconColor ?? colors.primary,
+                  ),
                   const SizedBox(height: AppSpacing.s4),
                   Text(
                     items[i].value,
@@ -43,20 +45,13 @@ class StatCounterCard extends StatelessWidget {
                   const SizedBox(height: AppSpacing.s2),
                   Text(
                     items[i].label,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: colors.textSecondary,
-                    ),
+                    style: TextStyle(fontSize: 11, color: colors.textSecondary),
                   ),
                 ],
               ),
             ),
             if (i < items.length - 1)
-              Container(
-                width: 1,
-                height: 36,
-                color: colors.border,
-              ),
+              Container(width: 1, height: 36, color: colors.border),
           ],
         ],
       ),

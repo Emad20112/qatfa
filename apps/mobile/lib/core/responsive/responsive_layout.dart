@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'screen_breakpoints.dart';
 
 /// ويدجت تكيفي يستند إلى قياس المساحة المتاحة (LayoutBuilder)
@@ -19,10 +20,12 @@ class ResponsiveLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth >= ScreenBreakpoints.desktopMin && desktop != null) {
+        if (constraints.maxWidth >= ScreenBreakpoints.desktopMin &&
+            desktop != null) {
           return desktop!(context);
         }
-        if (constraints.maxWidth >= ScreenBreakpoints.tabletMin && tablet != null) {
+        if (constraints.maxWidth >= ScreenBreakpoints.tabletMin &&
+            tablet != null) {
           return tablet!(context);
         }
         return mobile(context);

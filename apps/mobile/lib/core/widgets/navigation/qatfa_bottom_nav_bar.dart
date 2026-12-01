@@ -11,6 +11,9 @@ class QatfaBottomNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
   final VoidCallback onPostDropTap;
+  final String? thirdTabLabel;
+  final IconData? thirdTabIcon;
+  final IconData? thirdTabActiveIcon;
 
   static const double barHeight = 64;
 
@@ -19,6 +22,9 @@ class QatfaBottomNavBar extends StatelessWidget {
     required this.currentIndex,
     required this.onTap,
     required this.onPostDropTap,
+    this.thirdTabLabel,
+    this.thirdTabIcon,
+    this.thirdTabActiveIcon,
   });
 
   static double totalExtent(BuildContext context) {
@@ -88,13 +94,14 @@ class QatfaBottomNavBar extends StatelessWidget {
                     // فراغ مخصص للزر المركزي العائم
                     const SizedBox(width: 76),
 
-                    // 3) حجوزاتي (أيقونة حقيبة التسوق كما في فيجما)
+                    // 3) حجوزاتي أو تفاعلات البائع
                     Expanded(
                       child: _buildNavItem(
                         index: 2,
-                        label: 'حجوزاتي',
-                        icon: Icons.shopping_bag_outlined,
-                        activeIcon: Icons.shopping_bag_rounded,
+                        label: thirdTabLabel ?? 'حجوزاتي',
+                        icon: thirdTabIcon ?? Icons.shopping_bag_outlined,
+                        activeIcon:
+                            thirdTabActiveIcon ?? Icons.shopping_bag_rounded,
                         colors: colors,
                       ),
                     ),

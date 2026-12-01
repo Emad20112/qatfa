@@ -10,7 +10,10 @@ class AppTypography {
   static const List<String> fontFallbacks = ['Cairo', 'Almarai', 'sans-serif'];
 
   /// إنشاء شجرة TextTheme المتكاملة مع الألوان المحددة
-  static TextTheme createTextTheme(Color primaryTextColor, Color secondaryTextColor) {
+  static TextTheme createTextTheme(
+    Color primaryTextColor,
+    Color secondaryTextColor,
+  ) {
     return TextTheme(
       // العناوين الكبرى الرئيسية (24sp)
       displayLarge: TextStyle(

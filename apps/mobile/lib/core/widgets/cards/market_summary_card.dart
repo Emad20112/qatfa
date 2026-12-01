@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../chips/qatfa_status_badge.dart';
@@ -56,7 +57,8 @@ class MarketSummaryCard extends StatelessWidget {
                           ? Image.network(
                               imageUrl!,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => _buildPlaceholder(colors),
+                              errorBuilder: (_, _, _) =>
+                                  _buildPlaceholder(colors),
                             )
                           : _buildPlaceholder(colors),
                     ),
@@ -94,7 +96,11 @@ class MarketSummaryCard extends StatelessWidget {
                     // الموقع
                     Row(
                       children: [
-                        Icon(Icons.location_on_outlined, size: 14, color: colors.primary),
+                        Icon(
+                          Icons.location_on_outlined,
+                          size: 14,
+                          color: colors.primary,
+                        ),
                         const SizedBox(width: AppSpacing.s4),
                         Expanded(
                           child: Text(
@@ -114,7 +120,11 @@ class MarketSummaryCard extends StatelessWidget {
                     // التقييم والمقاوتة
                     Row(
                       children: [
-                        const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF59E0B)),
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 14,
+                          color: Color(0xFFF59E0B),
+                        ),
                         const SizedBox(width: AppSpacing.s2),
                         Text(
                           rating,
@@ -125,7 +135,11 @@ class MarketSummaryCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: AppSpacing.s10),
-                        Icon(Icons.people_outline_rounded, size: 14, color: colors.textSecondary),
+                        Icon(
+                          Icons.people_outline_rounded,
+                          size: 14,
+                          color: colors.textSecondary,
+                        ),
                         const SizedBox(width: AppSpacing.s2),
                         Text(
                           '$activeSellersCount مقاوتي',
@@ -141,7 +155,11 @@ class MarketSummaryCard extends StatelessWidget {
                     // ساعات العمل
                     Row(
                       children: [
-                        Icon(Icons.access_time_rounded, size: 13, color: colors.textSecondary),
+                        Icon(
+                          Icons.access_time_rounded,
+                          size: 13,
+                          color: colors.textSecondary,
+                        ),
                         const SizedBox(width: AppSpacing.s4),
                         Text(
                           workingHours,
@@ -159,7 +177,10 @@ class MarketSummaryCard extends StatelessWidget {
               // زر عرض السوق الجانبي
               Container(
                 margin: const EdgeInsets.only(top: AppSpacing.s16),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: colors.primaryContainer,
                   borderRadius: AppSpacing.radius12,
@@ -175,7 +196,11 @@ class MarketSummaryCard extends StatelessWidget {
                         color: colors.primary,
                       ),
                     ),
-                    Icon(Icons.chevron_left_rounded, size: 16, color: colors.primary),
+                    Icon(
+                      Icons.chevron_left_rounded,
+                      size: 16,
+                      color: colors.primary,
+                    ),
                   ],
                 ),
               ),

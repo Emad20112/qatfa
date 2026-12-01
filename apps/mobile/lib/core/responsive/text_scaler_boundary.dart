@@ -24,9 +24,7 @@ class TextScalerBoundary extends StatelessWidget {
     );
 
     return MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        textScaler: clampedScaler,
-      ),
+      data: MediaQuery.of(context).copyWith(textScaler: clampedScaler),
       child: child,
     );
   }

@@ -40,7 +40,10 @@ class AppSpacing {
   static const EdgeInsets pv16 = EdgeInsets.symmetric(vertical: s16);
 
   static const EdgeInsets cardPadding = EdgeInsets.all(s12);
-  static const EdgeInsets screenPadding = EdgeInsets.symmetric(horizontal: s16, vertical: s12);
+  static const EdgeInsets screenPadding = EdgeInsets.symmetric(
+    horizontal: s16,
+    vertical: s12,
+  );
 
   // ---------------------------------------------------------------------------
   // أنصاف أقطار الزوايا (Border Radii)
@@ -60,5 +63,7 @@ class AppSpacing {
   static const BorderRadius radius20 = BorderRadius.all(Radius.circular(r20));
   static const BorderRadius radius24 = BorderRadius.all(Radius.circular(r24));
   static const BorderRadius radius28 = BorderRadius.all(Radius.circular(r28));
-  static const BorderRadius radiusFull = BorderRadius.all(Radius.circular(rFull));
+  static const BorderRadius radiusFull = BorderRadius.all(
+    Radius.circular(rFull),
+  );
 }

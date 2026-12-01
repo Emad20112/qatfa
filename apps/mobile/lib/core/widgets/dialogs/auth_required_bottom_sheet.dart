@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../buttons/qatfa_primary_button.dart';
@@ -40,15 +41,21 @@ class AuthRequiredBottomSheet extends StatelessWidget {
 
     final sheetBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final borderCol = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textSecondary = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF64748B);
+    final borderCol = isDark
+        ? const Color(0xFF334155)
+        : const Color(0xFFE2E8F0);
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Container(
         decoration: BoxDecoration(
           color: sheetBg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(AppSpacing.r28)),
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppSpacing.r28),
+          ),
           boxShadow: const [
             BoxShadow(
               color: Color(0x33000000),
@@ -60,7 +67,12 @@ class AuthRequiredBottomSheet extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.s20, AppSpacing.s12, AppSpacing.s20, AppSpacing.s24),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.s20,
+              AppSpacing.s12,
+              AppSpacing.s20,
+              AppSpacing.s24,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -138,7 +150,9 @@ class AuthRequiredBottomSheet extends StatelessWidget {
                 Container(
                   padding: AppSpacing.p12,
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAF8),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAF8),
                     borderRadius: AppSpacing.radius16,
                     border: Border.all(color: borderCol),
                   ),
@@ -169,7 +183,11 @@ class AuthRequiredBottomSheet extends StatelessWidget {
                 // زر تسجيل الدخول الأساسي
                 QatfaPrimaryButton(
                   label: 'تسجيل الدخول / إنشاء حساب',
-                  leadingIcon: const Icon(Icons.login_rounded, color: Colors.white, size: 20),
+                  leadingIcon: const Icon(
+                    Icons.login_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
                   onPressed: () {
                     Navigator.of(context).pop(true);
                   },
@@ -191,10 +209,7 @@ class AuthRequiredBottomSheet extends StatelessWidget {
                   },
                   child: const Text(
                     'المتابعة كضيف (إلغاء)',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -212,11 +227,7 @@ class AuthRequiredBottomSheet extends StatelessWidget {
   }) {
     return Row(
       children: [
-        Icon(
-          icon,
-          size: 18,
-          color: AppColors.primaryGreen,
-        ),
+        Icon(icon, size: 18, color: AppColors.primaryGreen),
         const SizedBox(width: AppSpacing.s10),
         Expanded(
           child: Text(

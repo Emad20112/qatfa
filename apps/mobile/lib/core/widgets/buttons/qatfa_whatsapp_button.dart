@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/whatsapp_helper.dart';
@@ -53,7 +54,8 @@ class QatfaWhatsAppButton extends StatelessWidget {
     if (customMessage != null && customMessage!.trim().isNotEmpty) {
       message = customMessage!;
     } else if (dropTitle != null) {
-      final code = bookingCode ?? WhatsAppBookingHelper.generateBookingCode('DROP');
+      final code =
+          bookingCode ?? WhatsAppBookingHelper.generateBookingCode('DROP');
       message = WhatsAppBookingHelper.buildDropBookingMessage(
         bookingCode: code,
         dropTitle: dropTitle!,
@@ -101,7 +103,11 @@ class QatfaWhatsAppButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: Colors.white),
+            const Icon(
+              Icons.chat_bubble_outline_rounded,
+              size: 18,
+              color: Colors.white,
+            ),
             const SizedBox(width: AppSpacing.s6),
             Text(
               label,

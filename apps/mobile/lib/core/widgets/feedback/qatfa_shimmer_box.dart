@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 
@@ -20,7 +21,8 @@ class QatfaShimmerBox extends StatefulWidget {
   State<QatfaShimmerBox> createState() => _QatfaShimmerBoxState();
 }
 
-class _QatfaShimmerBoxState extends State<QatfaShimmerBox> with SingleTickerProviderStateMixin {
+class _QatfaShimmerBoxState extends State<QatfaShimmerBox>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _animation;
 
@@ -32,9 +34,10 @@ class _QatfaShimmerBoxState extends State<QatfaShimmerBox> with SingleTickerProv
       duration: const Duration(milliseconds: 1200),
     )..repeat(reverse: true);
 
-    _animation = Tween<double>(begin: 0.35, end: 0.85).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
+    _animation = Tween<double>(
+      begin: 0.35,
+      end: 0.85,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 
   @override

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import 'app_colors.dart';
 import 'app_typography.dart';
 import 'app_spacing.dart';
@@ -90,8 +91,13 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        hintStyle: textTheme.bodyMedium?.copyWith(color: AppColors.lightTextMuted),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
+        hintStyle: textTheme.bodyMedium?.copyWith(
+          color: AppColors.lightTextMuted,
+        ),
         border: OutlineInputBorder(
           borderRadius: AppSpacing.radiusFull,
           borderSide: const BorderSide(color: AppColors.lightBorder, width: 1),
@@ -102,7 +108,10 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: AppSpacing.radiusFull,
-          borderSide: const BorderSide(color: AppColors.primaryGreen, width: 1.5),
+          borderSide: const BorderSide(
+            color: AppColors.primaryGreen,
+            width: 1.5,
+          ),
         ),
       ),
 
@@ -209,8 +218,13 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.darkSurfaceElevated,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        hintStyle: textTheme.bodyMedium?.copyWith(color: AppColors.darkTextMuted),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
+        hintStyle: textTheme.bodyMedium?.copyWith(
+          color: AppColors.darkTextMuted,
+        ),
         border: OutlineInputBorder(
           borderRadius: AppSpacing.radiusFull,
           borderSide: const BorderSide(color: AppColors.darkBorder, width: 1),

@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 
 /// أنواع حالات القطفات والحجوزات
 enum QatfaStatusType {
-  fresh,       // طازج الآن (أخضر نضر)
-  active,      // نشط الآن في السوق
-  pending,     // قيد التأكيد (برتقالي / أصفر تحذيري)
-  confirmed,   // مؤكد (أخضر زمردي)
-  completed,   // مكتمل (أخضر هادئ)
-  soldOut,     // نفدت الكمية (أحمر)
+  fresh, // طازج الآن (أخضر نضر)
+  active, // نشط الآن في السوق
+  pending, // قيد التأكيد (برتقالي / أصفر تحذيري)
+  confirmed, // مؤكد (أخضر زمردي)
+  completed, // مكتمل (أخضر هادئ)
+  soldOut, // نفدت الكمية (أحمر)
 }
 
 /// شارة الحالة الذكية الملونة (Status Badge)
@@ -58,10 +59,7 @@ class QatfaStatusBadge extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: AppSpacing.radiusFull,
-      ),
+      decoration: BoxDecoration(color: bg, borderRadius: AppSpacing.radiusFull),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -69,10 +67,7 @@ class QatfaStatusBadge extends StatelessWidget {
             Container(
               width: 6,
               height: 6,
-              decoration: BoxDecoration(
-                color: fg,
-                shape: BoxShape.circle,
-              ),
+              decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
             ),
             const SizedBox(width: AppSpacing.s4),
           ],
