@@ -45,14 +45,19 @@ export class NotificationsController {
   @ApiResponse({ status: 200, type: StandardSuccessResponseDto })
   async list(
     @CurrentUser() user: User,
-    @Query() query: { cursor?: string; limit?: number; unreadOnly?: string },
+    @Query()
+    query: {
+      cursor?: string;
+      limit?: number;
+      unreadOnly?: string | boolean;
+    },
   ) {
     const limit = Math.min(Math.max(Number(query.limit) || 20, 1), 50);
     const qb = this.notificationRepository
       .createQueryBuilder("n")
       .where("n.userId = :userId", { userId: user.id });
 
-    if (query.unreadOnly === "true") {
+    if (query.unreadOnly === "true" || query.unreadOnly === true) {
       qb.andWhere("n.isRead = :isRead", { isRead: false });
     }
 
@@ -81,6 +86,20 @@ export class NotificationsController {
       meta: { limit, hasMore, nextCursor, unreadCount },
       pagination: { nextCursor, hasMore, limit },
     };
+  }
+
+  @Get("unread-count")
+  @ApiOperation({
+    summary: "عدد الإشعارات غير المقروءة",
+    description:
+      "عدّاد خفيف يستخدمه جرس الإشعارات في التطبيق بدل تحميل القائمة. يعيد حقلي count وunreadCount لنفس القيمة لتفادي اختلاف القراءة بين الإصدارات.",
+  })
+  @ApiResponse({ status: 200, type: StandardSuccessResponseDto })
+  async unreadCount(@CurrentUser() user: User) {
+    const count = await this.notificationRepository.count({
+      where: { userId: user.id, isRead: false },
+    });
+    return { data: { count, unreadCount: count } };
   }
 
   @Patch("read-all")
