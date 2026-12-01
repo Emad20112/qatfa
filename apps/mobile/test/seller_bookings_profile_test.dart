@@ -7,6 +7,8 @@ import 'package:qatfa/data/repositories/bookings_repository.dart';
 import 'package:qatfa/data/repositories/profile_repository.dart';
 import 'package:qatfa/data/repositories/seller_repository.dart';
 import 'package:qatfa/data/services/auth_session.dart';
+import 'package:qatfa/data/services/session/session_manager.dart';
+import 'package:qatfa/domain/models/profile_models.dart';
 import 'package:qatfa/domain/models/seller_models.dart';
 import 'package:qatfa/ui/features/bookings/view_models/bookings_view_model.dart';
 import 'package:qatfa/ui/features/bookings/views/bookings_screen.dart';
@@ -16,6 +18,53 @@ import 'package:qatfa/ui/features/seller/view_models/quick_publish_view_model.da
 import 'package:qatfa/ui/features/seller/view_models/seller_presets_view_model.dart';
 import 'package:qatfa/ui/features/seller/views/quick_publish_screen.dart';
 import 'package:qatfa/ui/features/seller/views/seller_presets_screen.dart';
+
+/// مستودع ملف شخصي بلا أي شبكة.
+///
+/// اختبارات الودجات تعمل في منطقة زمنية وهمية (FakeAsync)، فأي طلب HTTP حقيقي
+/// لا يكتمل أبداً ويتحوّل إلى تعليق حتى مهلة الاختبار. هذا البديل يُشتق الملف
+/// الشخصي من الجلسة الحالية مباشرة دون أي I/O، فيبقى الاختبار حتمياً وسريعاً.
+class _OfflineProfileRepository extends ProfileRepository {
+  @override
+  Future<UserProfile> getProfile() async {
+    final user = AuthSession.instance.currentUser;
+    if (user == null) {
+      return const UserProfile(
+        id: 'guest',
+        fullName: 'ضيف قطفة',
+        phoneNumber: '',
+        governorate: 'صنعاء',
+        storeName: '',
+        isVerified: false,
+        rating: 5.0,
+        activeRole: AccountRole.buyer,
+        successfulInquiriesCount: 0,
+        activeBookingsCount: 0,
+        favoriteDropsCount: 0,
+        unreadNotificationsCount: 0,
+        muteReviewNotifications: false,
+        pushNewDropsEnabled: true,
+        favoriteMarkets: [],
+        isGuest: true,
+      );
+    }
+    return UserProfile(
+      id: user.id,
+      fullName: user.fullName,
+      phoneNumber: user.phoneNumber,
+      governorate: user.governorate ?? 'صنعاء',
+      storeName: user.storeName ?? (user.isSeller ? 'مفرش القات المختار' : ''),
+      isVerified: user.isActive,
+      rating: 5.0,
+      activeRole: user.isSeller ? AccountRole.seller : AccountRole.buyer,
+      successfulInquiriesCount: 0,
+      activeBookingsCount: 0,
+      favoriteDropsCount: 0,
+      unreadNotificationsCount: 0,
+      isGuest: false,
+    );
+  }
+}
 
 void main() {
   group('Seller Presets & Quick Publish Flow Tests', () {
@@ -230,8 +279,10 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         addTearDown(() => AuthSession.instance.logout());
+        SessionManager.bypassStorageForTests = true;
+        addTearDown(() => SessionManager.bypassStorageForTests = false);
 
-        final vm = ProfileViewModel(repository: ProfileRepository());
+        final vm = ProfileViewModel(repository: _OfflineProfileRepository());
 
         await tester.pumpWidget(
           MaterialApp(
@@ -260,7 +311,8 @@ void main() {
           'mock-token',
         );
         await vm.loadProfile();
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
 
         expect(find.text('يونس العفيف'), findsOneWidget);
         expect(find.textContaining('مشتري'), findsOneWidget);
@@ -279,7 +331,8 @@ void main() {
           'mock-token',
         );
         await vm.loadProfile();
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
 
         expect(find.text('مقاوتي معتمد 🌿'), findsOneWidget);
         expect(find.text('نشر قطفة اليوم'), findsOneWidget);

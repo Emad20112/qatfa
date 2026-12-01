@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
+
 import '../../../data/models/qatfa_models.dart';
 
 /// ويدجت خريطة قطفة التفاعلية المبني على MapLibre GL بهوية قطفة البصرية (#15803D)
@@ -35,10 +37,13 @@ class QatfaMapView extends StatefulWidget {
 }
 
 class QatfaMapViewState extends State<QatfaMapView> {
-  static const String _customStyleUrl = String.fromEnvironment('MAP_TILE_STYLE_URL');
+  static const String _customStyleUrl = String.fromEnvironment(
+    'MAP_TILE_STYLE_URL',
+  );
+  // مفتاح Geoapify يُمرَّر وقت البناء عبر --dart-define فقط، ولا يُخزَّن في Git.
+  // عند غيابه نستخدم بلاطات OpenStreetMap المفتوحة كبديل يعمل بلا أي مفتاح.
   static const String _geoapifyApiKey = String.fromEnvironment(
     'GEOAPIFY_API_KEY',
-    defaultValue: '314c67e37a9a45ab96c5ec6fa587cd48',
   );
 
   static String get _geoapifyVectorStyleUrl =>
@@ -53,25 +58,21 @@ class QatfaMapViewState extends State<QatfaMapView> {
       !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
   static String get _fallbackOsmStyleJson => jsonEncode({
-        'version': 8,
-        'name': 'Qatfa Yemen OSM',
-        'sources': {
-          'osm-raster': {
-            'type': 'raster',
-            'tiles': ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-            'tileSize': 256,
-            'maxzoom': 19,
-            'attribution': '© OpenStreetMap contributors',
-          },
-        },
-        'layers': [
-          {
-            'id': 'osm-raster-layer',
-            'type': 'raster',
-            'source': 'osm-raster',
-          },
-        ],
-      });
+    'version': 8,
+    'name': 'Qatfa Yemen OSM',
+    'sources': {
+      'osm-raster': {
+        'type': 'raster',
+        'tiles': ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+        'tileSize': 256,
+        'maxzoom': 19,
+        'attribution': '© OpenStreetMap contributors',
+      },
+    },
+    'layers': [
+      {'id': 'osm-raster-layer', 'type': 'raster', 'source': 'osm-raster'},
+    ],
+  });
 
   String get _resolvedStyle {
     if (_customStyleUrl.isNotEmpty) return _customStyleUrl;
@@ -150,22 +151,15 @@ class QatfaMapViewState extends State<QatfaMapView> {
 
     final polygon = _marketBoundaryLatLngs();
     await controller.addFill(
-      FillOptions(
-        geometry: [polygon],
-        fillColor: '#15803D',
-        fillOpacity: 0.16,
-      ),
+      FillOptions(geometry: [polygon], fillColor: '#15803D', fillOpacity: 0.16),
     );
     await controller.addLine(
-      LineOptions(
-        geometry: polygon,
-        lineColor: '#15803D',
-        lineWidth: 2.5,
-      ),
+      LineOptions(geometry: polygon, lineColor: '#15803D', lineWidth: 2.5),
     );
 
     if (widget.pinningMode) {
-      final pos = widget.pinnedPosition ??
+      final pos =
+          widget.pinnedPosition ??
           LatLng(widget.market.latitude, widget.market.longitude);
       _pinCircle = await controller.addCircle(
         CircleOptions(
@@ -211,10 +205,7 @@ class QatfaMapViewState extends State<QatfaMapView> {
     widget.onPinChanged?.call(next);
     final controller = _controller;
     if (controller != null && _pinCircle != null) {
-      await controller.updateCircle(
-        _pinCircle!,
-        CircleOptions(geometry: next),
-      );
+      await controller.updateCircle(_pinCircle!, CircleOptions(geometry: next));
     }
   }
 
