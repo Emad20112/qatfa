@@ -1,0 +1,7 @@
+﻿Analyzing mobile...                                             
+
+   info - Use the null-aware marker '?' rather than a null check via an 'if'. Try using '?' - lib\data\services\stores_service.dart:274:11 - use_null_aware_elements
+warning - Unused import: 'package:qatfa/data/services/auth_session.dart'. Try removing the import directive - test\agent2_follow_booking_interactions_test.dart:5:8 - unused_import
+warning - Unused import: 'package:qatfa/domain/models/interaction_models.dart'. Try removing the import directive - test\agent2_follow_booking_interactions_test.dart:7:8 - unused_import
+warning - Unused import: 'package:qatfa/domain/models/notification_models.dart'. Try removing the import directive - test\agent2_follow_booking_interactions_test.dart:8:8 - unused_import
+

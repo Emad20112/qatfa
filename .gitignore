@@ -48,3 +48,6 @@ docker-data/
 *.seed
 *.sublime-project
 docs/architecture/performance/scratch/
+
+# Local data backups - may contain real user data (never commit)
+/backups/

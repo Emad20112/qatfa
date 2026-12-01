@@ -250,7 +250,7 @@ void main() {
         expect(find.text('تسجيل الخروج'), findsNothing);
 
         // 2. تسجيل دخول مستخدم واختبار مزايا الحساب المسجل وتبديل الدور
-        AuthSession.instance.setAuthenticated(
+        await AuthSession.instance.setAuthenticated(
           const AuthUser(
             id: 'usr-yunis-01',
             phoneNumber: '+967 712 345 678',
@@ -269,7 +269,7 @@ void main() {
         expect(find.byKey(const Key('role_switcher_button')), findsNothing);
 
         // 3. التحقق من حساب البائع المقاوِتي وظهور أدوات النشر والمفرش
-        AuthSession.instance.setAuthenticated(
+        await AuthSession.instance.setAuthenticated(
           const AuthUser(
             id: 'usr-yunis-01',
             phoneNumber: '+967 712 345 678',

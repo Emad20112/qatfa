@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 /// الثوابت وعناوين الـ API الخاصة بمنصة قطفة
-/// يدعم تحديد عنوان الخادم عند البناء عبر --dart-define=API_BASE_URL=https://qatfa-black.vercel.app/api/v1
+/// يستخدم خادم Vercel افتراضياً في جميع أوضاع البناء. يمكن اختيار خادم آخر
+/// صراحةً عبر --dart-define=API_BASE_URL=... أثناء التطوير.
 class ApiEndpoints {
   ApiEndpoints._();
 
@@ -12,45 +13,38 @@ class ApiEndpoints {
   static const String productionBaseUrl =
       'https://qatfa-black.vercel.app/api/v1';
 
-  /// عنوان محاكي أندرويد الافتراضي لبيئة التطوير
+  /// عنوان محاكي أندرويد للاستخدام المحلي الصريح فقط عبر API_BASE_URL
   static const String devAndroidBaseUrl = 'http://10.0.2.2:3000/api/v1';
 
-  /// عنوان الحاسوب الشخصي / سطح المكتب لبيئة التطوير
+  /// عنوان الحاسوب الشخصي / سطح المكتب للاستخدام المحلي الصريح فقط
   static const String devDesktopBaseUrl = 'http://localhost:3000/api/v1';
 
-  /// عنوان الخادم الفعلي المعتمد وفق البيئة والمنصة
+  /// عنوان الخادم الافتراضي؛ لا يتغير إلى عنوان محلي في وضع Debug.
   static String get baseUrl {
     if (_envBaseUrl.isNotEmpty) {
       _validateUrlForEnvironment(_envBaseUrl);
       return _envBaseUrl;
     }
 
-    if (kReleaseMode) {
-      return productionBaseUrl;
-    }
-
-    return devAndroidBaseUrl;
+    return productionBaseUrl;
   }
 
-  /// عنوان الخادم لتطبيقات سطح المكتب والمتصفح
+  /// عنوان الخادم لتطبيقات سطح المكتب والمتصفح؛ الإنتاج هو الافتراضي أيضاً.
   static String get desktopBaseUrl {
     if (_envBaseUrl.isNotEmpty) {
       _validateUrlForEnvironment(_envBaseUrl);
       return _envBaseUrl;
     }
 
-    if (kReleaseMode) {
-      return productionBaseUrl;
-    }
-
-    return devDesktopBaseUrl;
+    return productionBaseUrl;
   }
 
   /// التحقق من أمان العنوان في بيئة الإنتاج لمنع تسريب روابط HTTP غير مشفرة
   static void _validateUrlForEnvironment(String url) {
     if (kReleaseMode) {
       final isSecure = url.startsWith('https://');
-      final isLocalhost = url.contains('localhost') ||
+      final isLocalhost =
+          url.contains('localhost') ||
           url.contains('127.0.0.1') ||
           url.contains('10.0.2.2');
       if (!isSecure || isLocalhost) {

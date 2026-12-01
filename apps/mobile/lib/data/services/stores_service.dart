@@ -271,7 +271,7 @@ class StoresService {
       final response = await _client.dioInstance.post(
         ApiEndpoints.saveMyLocation,
         data: {
-          if (marketId != null) 'marketId': marketId,
+          'marketId': ?marketId,
           'latitude': latitude,
           'longitude': longitude,
           'stallNumber': stallNumber.trim(),
