@@ -13,7 +13,7 @@ export class RecordProductViewDto {
     description: "معرّف المنتج (يُقرأ من المسار، ويُتحقق منه)",
   })
   @IsOptional()
-  @IsUUID("4")
+  @IsUUID(undefined)
   productId?: string;
 }
 
@@ -24,12 +24,12 @@ export class RecordProductViewDto {
 export class CreateLeadDto {
   @ApiProperty({ description: "معرف المنتج إن كان النقر من بطاقة منتج" })
   @IsOptional()
-  @IsUUID("4")
+  @IsUUID(undefined)
   productId?: string;
 
   @ApiProperty({ description: "معرف المتجر صاحب العرض" })
   @IsNotEmpty({ message: "معرف المتجر مطلوب" })
-  @IsUUID("4", { message: "معرف المتجر يجب أن يكون UUID صالحاً" })
+  @IsUUID(undefined, { message: "معرف المتجر يجب أن يكون UUID صالحاً" })
   storeId: string;
 
   @ApiProperty({

@@ -96,7 +96,11 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // بادئة المسار الموحدة للمنصة مع استثناء مسارات لوحة التحكم
+  // بادئة المسار الموحدة للمنصة مع استثناء مسارات لوحة التحكم.
+  //
+  // ملاحظة (F6): كل مسارات لوحة التحكم تحت `@Controller("admin")`، لذا لا يوجد
+  // أي `GET /bookings` خارج البادئة. السطر السابق كان exclude لا معنى له،
+  // وأي إضافة خاطئة هنا تُنشئ نقطة نهاية عامة غير محمية بالبادئة — لذلك أُزيل.
   app.setGlobalPrefix(apiPrefix, {
     exclude: [
       { path: "/", method: RequestMethod.GET },
@@ -104,7 +108,6 @@ async function bootstrap() {
       { path: "/sellers", method: RequestMethod.GET },
       { path: "/verifications", method: RequestMethod.GET },
       { path: "/markets", method: RequestMethod.GET },
-      { path: "/bookings", method: RequestMethod.GET },
       { path: "/reports", method: RequestMethod.GET },
       { path: "/analytics", method: RequestMethod.GET },
       { path: "/settings", method: RequestMethod.GET },
@@ -155,7 +158,12 @@ async function bootstrap() {
     .addTag("Geo & Locations (الجغرافيا والأسواق)")
     .addTag("Storage (Cloudflare R2 والتخزين السحابي)")
     .addTag("System & Health (النظام والصحة والإصدارات)")
-    .addTag("Admin Dashboard (لوحة التحكم والإدارة)");
+    .addTag("Admin Dashboard (لوحة التحكم والإدارة)")
+    .addTag("Booking Requests (طلبات الحجز)")
+    .addTag("Follow & Favorites (المتابعة والمفضلة)")
+    .addTag("Seller Interactions (مركز تفاعلات البائع)")
+    .addTag("Notifications (الإشعارات)")
+    .addTag("Product Events (المشاهدات والنقرات)");
 
   if (isProduction) {
     swaggerBuilder.addServer(publicApiUrl, "خادم الإنتاج الرسمي (HTTPS)");

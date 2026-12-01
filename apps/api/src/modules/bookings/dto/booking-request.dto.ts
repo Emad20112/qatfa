@@ -25,7 +25,7 @@ import type {
 export class CreateBookingRequestDto {
   @ApiProperty({ description: "معرف المنتج (القطفة) المطلوب حجزها" })
   @IsNotEmpty({ message: "معرف المنتج مطلوب" })
-  @IsUUID("4", { message: "معرف المنتج يجب أن يكون UUID صالحاً" })
+  @IsUUID(undefined, { message: "معرف المنتج يجب أن يكون UUID صالحاً" })
   productId: string;
 
   @ApiPropertyOptional({
