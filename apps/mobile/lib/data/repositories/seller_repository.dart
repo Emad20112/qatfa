@@ -1,5 +1,7 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
+
 import '../../domain/models/seller_models.dart';
 import '../models/qatfa_models.dart';
 import '../services/auth_session.dart';
@@ -13,8 +15,8 @@ class SellerRepository {
   final DioClient _dioClient;
 
   SellerRepository({SellerLocalService? service, DioClient? dioClient})
-      : _service = service ?? SellerLocalService(),
-        _dioClient = dioClient ?? DioClient();
+    : _service = service ?? SellerLocalService(),
+      _dioClient = dioClient ?? DioClient();
 
   Future<SellerPresets> getPresets() => _service.fetchPresets();
 
@@ -44,7 +46,10 @@ class SellerRepository {
         if (!available.contains(trimmed)) available.insert(0, trimmed);
         if (!selected.contains(trimmed)) selected.insert(0, trimmed);
         return _service.savePresets(
-          current.copyWith(availableGrades: available, selectedGrades: selected),
+          current.copyWith(
+            availableGrades: available,
+            selectedGrades: selected,
+          ),
         );
       case PresetCategory.saleUnit:
         final available = List<String>.from(current.availableUnits);
@@ -145,7 +150,8 @@ class SellerRepository {
           : '$qatType ($qualityGrade) - قطفة الصباح الطازجة',
       qatType: qatType,
       qualityGrade: qualityGrade,
-      sellerName: currentUser?.storeName ??
+      sellerName:
+          currentUser?.storeName ??
           (currentUser?.fullName.isNotEmpty == true
               ? currentUser!.fullName
               : 'مقاوتي معتمد'),
@@ -159,8 +165,7 @@ class SellerRepository {
       stallLocation: currentUser?.stallLocation ?? 'مفرش رقم 12 بالسوق',
       price: priceYer,
       unit: unit,
-      imageUrl:
-          'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=600&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=600&q=80',
       galleryImages: const [],
       isFresh: true,
       isAvailable: isAvailable,

@@ -6,7 +6,7 @@ class SellerLocalService {
   final CameraImageCompressionService _cameraService;
 
   SellerLocalService({CameraImageCompressionService? cameraService})
-      : _cameraService = cameraService ?? CameraImageCompressionService();
+    : _cameraService = cameraService ?? CameraImageCompressionService();
   SellerPresets _presets = const SellerPresets(
     availableTypes: [
       'عنسي',
@@ -21,24 +21,9 @@ class SellerLocalService {
       'يافعي',
     ],
     selectedTypes: ['عنسي', 'همداني', 'شامي', 'أرحبي', 'حوشب'],
-    availableGrades: [
-      'رووس',
-      'عوارض',
-      'قطل',
-      'جمام',
-      'سمين',
-      'قلايد',
-    ],
+    availableGrades: ['رووس', 'عوارض', 'قطل', 'جمام', 'سمين', 'قلايد'],
     selectedGrades: ['رووس', 'عوارض', 'قطل'],
-    availableUnits: [
-      'حبة',
-      'كيلو',
-      'قبضة',
-      'قلايد',
-      'كيس',
-      'شظية',
-      'باقة',
-    ],
+    availableUnits: ['حبة', 'كيلو', 'قبضة', 'قلايد', 'كيس', 'شظية', 'باقة'],
     selectedUnits: ['حبة', 'كيلو', 'قبضة'],
   );
 

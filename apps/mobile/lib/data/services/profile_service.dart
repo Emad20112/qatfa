@@ -1,8 +1,13 @@
 import '../../domain/models/profile_models.dart';
 import 'auth_session.dart';
+import 'bookings_service.dart';
 
 /// خدمة إدارة بيانات الملف الشخصي وإعدادات الحساب
 class ProfileService {
+  final BookingsService _bookingsService;
+
+  ProfileService({BookingsService? bookingsService})
+    : _bookingsService = bookingsService ?? BookingsService();
   static const UserProfile guestProfile = UserProfile(
     id: 'guest',
     fullName: 'ضيف قطفة',
@@ -28,11 +33,14 @@ class ProfileService {
     final session = AuthSession.instance;
     if (session.isAuthenticated && session.currentUser != null) {
       final user = session.currentUser!;
-      final expectedRole =
-          user.isSeller ? AccountRole.seller : AccountRole.buyer;
+      final expectedRole = user.isSeller
+          ? AccountRole.seller
+          : AccountRole.buyer;
+      final activeCount = await _bookingsService.fetchActiveBookingsCount();
       if (_profile.isGuest ||
           _profile.id != user.id ||
-          _profile.activeRole != expectedRole) {
+          _profile.activeRole != expectedRole ||
+          _profile.activeBookingsCount != activeCount) {
         _profile = UserProfile(
           id: user.id,
           fullName: user.fullName,
@@ -44,7 +52,7 @@ class ProfileService {
           rating: 5.0,
           activeRole: expectedRole,
           successfulInquiriesCount: 0,
-          activeBookingsCount: 0,
+          activeBookingsCount: activeCount,
           favoriteDropsCount: 0,
           unreadNotificationsCount: 0,
           isGuest: false,

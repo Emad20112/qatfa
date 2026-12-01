@@ -1,5 +1,11 @@
 import 'dart:io';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+
+import '../../domain/models/store_profile_models.dart';
+import 'api_endpoints.dart';
+import 'auth_session.dart';
 import 'dio_client.dart';
 
 /// بيانات السوق اليمني المسجل في النظام
@@ -110,7 +116,8 @@ class StoresService {
         },
       );
 
-      final data = response.data['data'] as Map<String, dynamic>? ?? response.data;
+      final data =
+          response.data['data'] as Map<String, dynamic>? ?? response.data;
       return Map<String, dynamic>.from(data);
     } catch (_) {
       // وضع احتياطي آمن (Offline/Dev Resilience) لضمان تجربة المستخدم
@@ -127,5 +134,105 @@ class StoresService {
         'district': district,
       };
     }
+  }
+
+  /// متابعة أو إلغاء متابعة متجر (Toggle)
+  Future<Map<String, dynamic>> toggleFollow(String storeId) async {
+    final token = AuthSession.instance.token;
+    final response = await _client.dioInstance.post(
+      ApiEndpoints.storeFollow(storeId),
+      options: Options(
+        headers: token != null ? {'Authorization': 'Bearer $token'} : null,
+      ),
+    );
+    final data =
+        response.data['data'] as Map<String, dynamic>? ?? response.data;
+    return Map<String, dynamic>.from(data);
+  }
+
+  /// جلب المتاجر التي يتابعها المستخدم بترقيم مؤشري
+  Future<Map<String, dynamic>> fetchFollowing({
+    String? cursor,
+    int limit = 20,
+  }) async {
+    final token = AuthSession.instance.token;
+    final response = await _client.dioInstance.get(
+      ApiEndpoints.myFollowing,
+      queryParameters: {'cursor': ?cursor, 'limit': limit},
+      options: Options(
+        headers: token != null ? {'Authorization': 'Bearer $token'} : null,
+      ),
+    );
+    return Map<String, dynamic>.from(response.data);
+  }
+
+  /// إضافة أو إزالة هدف من المفضلة (متجر STORE أو منتج PRODUCT)
+  Future<Map<String, dynamic>> toggleFavorite({
+    required String targetType,
+    required String targetId,
+  }) async {
+    final token = AuthSession.instance.token;
+    final response = await _client.dioInstance.post(
+      ApiEndpoints.toggleFavorite(targetType, targetId),
+      options: Options(
+        headers: token != null ? {'Authorization': 'Bearer $token'} : null,
+      ),
+    );
+    final data =
+        response.data['data'] as Map<String, dynamic>? ?? response.data;
+    return Map<String, dynamic>.from(data);
+  }
+
+  /// جلب قائمة المفضلة
+  Future<Map<String, dynamic>> fetchFavorites({
+    String? targetType,
+    String? cursor,
+    int limit = 20,
+  }) async {
+    final token = AuthSession.instance.token;
+    final response = await _client.dioInstance.get(
+      ApiEndpoints.myFavorites,
+      queryParameters: {
+        'targetType': ?targetType,
+        'cursor': ?cursor,
+        'limit': limit,
+      },
+      options: Options(
+        headers: token != null ? {'Authorization': 'Bearer $token'} : null,
+      ),
+    );
+    return Map<String, dynamic>.from(response.data);
+  }
+
+  /// جلب منتجات متجر محدد بترقيم مؤشري
+  Future<Map<String, dynamic>> fetchStoreProducts(
+    String storeIdOrSlug, {
+    String? cursor,
+    int limit = 20,
+    bool includeInactive = false,
+  }) async {
+    final response = await _client.dioInstance.get(
+      ApiEndpoints.storeProducts(storeIdOrSlug),
+      queryParameters: {
+        'cursor': ?cursor,
+        'limit': limit,
+        if (includeInactive) 'includeInactive': true,
+      },
+    );
+    return Map<String, dynamic>.from(response.data);
+  }
+
+  /// جلب الملف التعريفي للمتجر
+  Future<StoreProfile> fetchStoreProfile(String storeIdOrSlug) async {
+    final token = AuthSession.instance.token;
+    final response = await _client.dioInstance.get(
+      '${ApiEndpoints.storeDetail}/$storeIdOrSlug',
+      options: Options(
+        headers: token != null ? {'Authorization': 'Bearer $token'} : null,
+      ),
+    );
+    final data =
+        response.data['data'] as Map<String, dynamic>? ?? response.data;
+    return StoreProfile.fromJson(Map<String, dynamic>.from(data));
   }
 }

@@ -94,6 +94,48 @@ class ApiEndpoints {
   static const String feedbackReports = '/feedback/reports';
   static const String feedbackReviews = '/feedback/reviews';
 
+  // المتابعة والمفضلة (Follow & Favorites)
+  static String storeFollow(String storeId) => '/stores/$storeId/follow';
+  static const String myFollowing = '/me/following';
+  static String toggleFavorite(String targetType, String targetId) =>
+      '/favorites/$targetType/$targetId';
+  static const String myFavorites = '/me/favorites';
+  static String storeProducts(String idOrSlug) => '/stores/$idOrSlug/products';
+
+  // طلبات الحجز (Booking Requests)
+  static const String bookingRequests = '/bookings/requests';
+  static const String myBookingRequests = '/bookings/requests/me';
+  static const String sellerBookingInbox = '/bookings/requests/inbox';
+  static String withdrawBookingRequest(String id) =>
+      '/bookings/requests/$id/withdraw';
+  static String markBookingRequestSeen(String id) =>
+      '/bookings/requests/$id/seen';
+
+  // تتبع المشاهدات والتواصل
+  static String trackProductView(String productId) =>
+      '/products/$productId/view';
+  static const String trackLead = '/leads';
+
+  // مركز تفاعلات البائع (Seller Interactions Center)
+  static const String sellerInteractionsSummary =
+      '/seller/interactions/summary';
+  static const String sellerInteractionsViews = '/seller/interactions/views';
+  static const String sellerInteractionsFavorites =
+      '/seller/interactions/favorites';
+  static const String sellerInteractionsLeads = '/seller/interactions/leads';
+  static const String sellerInteractionsReviews =
+      '/seller/interactions/reviews';
+  static const String sellerInteractionsReports =
+      '/seller/interactions/reports';
+  static const String sellerInteractionsFollowers =
+      '/seller/interactions/followers';
+
+  // الإشعارات داخل التطبيق (In-App Notifications)
+  static const String notifications = '/notifications';
+  static String markNotificationRead(String id) => '/notifications/$id/read';
+  static const String markAllNotificationsRead = '/notifications/read-all';
+  static const String notificationsUnreadCount = '/notifications/unread-count';
+
   // التخزين السحابي
   static const String storagePresign = '/storage/presign-upload';
 }

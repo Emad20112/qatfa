@@ -6,7 +6,7 @@ class ProfileRepository {
   final ProfileService _service;
 
   ProfileRepository({ProfileService? service})
-      : _service = service ?? ProfileService();
+    : _service = service ?? ProfileService();
 
   Future<UserProfile> getProfile() => _service.fetchProfile();
 
@@ -25,8 +25,9 @@ class ProfileRepository {
       current.copyWith(
         fullName: fullName.trim().isEmpty ? current.fullName : fullName.trim(),
         governorate: governorate,
-        storeName:
-            storeName.trim().isEmpty ? current.storeName : storeName.trim(),
+        storeName: storeName.trim().isEmpty
+            ? current.storeName
+            : storeName.trim(),
       ),
     );
   }

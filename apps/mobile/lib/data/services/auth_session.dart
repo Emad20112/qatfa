@@ -45,8 +45,9 @@ class AuthSession {
       refreshToken: (refreshToken != null && refreshToken.trim().isNotEmpty)
           ? refreshToken
           : null,
-      accessTokenExpiresAt:
-          DateTime.now().add(Duration(seconds: accessTokenExpiresIn)),
+      accessTokenExpiresAt: DateTime.now().add(
+        Duration(seconds: accessTokenExpiresIn),
+      ),
       sessionId: sessionId,
     );
 

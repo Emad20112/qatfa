@@ -1,7 +1,9 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
+
 import '../../domain/models/seller_models.dart';
 
 /// خدمة التقاط صور الكاميرا الحقيقية وضغطها فورياً إلى صيغة WebP
@@ -10,7 +12,7 @@ class CameraImageCompressionService {
   final ImagePicker _picker;
 
   CameraImageCompressionService({ImagePicker? picker})
-      : _picker = picker ?? ImagePicker();
+    : _picker = picker ?? ImagePicker();
 
   /// الحد الأقصى لحجم الصورة المضغوطة بالـ KB
   static const int maxTargetSizeKb = 200;
@@ -82,7 +84,9 @@ class CameraImageCompressionService {
   }
 
   /// ضغط مصفوفة بايتات الصورة إلى صيغة WebP بأقل من 200KB
-  static Future<WebpCompressionResult> compressBytesToWebp(Uint8List rawBytes) async {
+  static Future<WebpCompressionResult> compressBytesToWebp(
+    Uint8List rawBytes,
+  ) async {
     return compute(_processImageCompression, rawBytes);
   }
 
@@ -119,7 +123,9 @@ class CameraImageCompressionService {
 
     // 2. ضغط متكيف إلى WebP للوصول لحجم أقل من 200KB
     int quality = 80;
-    Uint8List webpBytes = Uint8List.fromList(img.encodeWebP(decoded, quality: quality));
+    Uint8List webpBytes = Uint8List.fromList(
+      img.encodeWebP(decoded, quality: quality),
+    );
     int sizeKb = (webpBytes.lengthInBytes / 1024).round();
 
     // إذا تجاوز 200KB نقوم بضغط تدريجي مع الحفاظ على النقاء

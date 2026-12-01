@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+
 import 'api_endpoints.dart';
 import 'network_exceptions.dart';
 import 'session/session_manager.dart';
@@ -19,7 +20,8 @@ class DioClient {
     bool attachSession = true,
     TokenRefreshCoordinator? refreshCoordinator,
   }) {
-    final defaultUrl = (defaultTargetPlatform == TargetPlatform.android && !kIsWeb)
+    final defaultUrl =
+        (defaultTargetPlatform == TargetPlatform.android && !kIsWeb)
         ? ApiEndpoints.baseUrl
         : ApiEndpoints.desktopBaseUrl;
 
@@ -55,7 +57,8 @@ class DioClient {
 
     if (attachSession) {
       final session = SessionManager.instance;
-      final coordinator = refreshCoordinator ??
+      final coordinator =
+          refreshCoordinator ??
           TokenRefreshCoordinator(
             sessionManager: session,
             refreshDio: Dio(
@@ -81,10 +84,7 @@ class DioClient {
     final text = value?.toString() ?? '';
     return text
         .replaceAllMapped(
-          RegExp(
-            r'(Bearer)(\s+)[A-Za-z0-9\-_\.]+',
-            caseSensitive: false,
-          ),
+          RegExp(r'(Bearer)(\s+)[A-Za-z0-9\-_\.]+', caseSensitive: false),
           (m) => '${m.group(1)}${m.group(2)}***',
         )
         .replaceAllMapped(

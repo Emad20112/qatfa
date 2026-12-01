@@ -1,8 +1,19 @@
+import 'package:dio/dio.dart';
+
 import '../../core/widgets/chips/qatfa_status_badge.dart';
 import '../../domain/models/booking_models.dart';
+import '../../domain/models/booking_request_models.dart';
+import 'api_endpoints.dart';
+import 'auth_session.dart';
+import 'dio_client.dart';
 
-/// خدمة سجل الحجوزات والمتابعات المتفق عليها مع المقاوتية
+/// خدمة إدارة طلبات وسجلات الحجوزات (Booking Requests & Orders Service)
 class BookingsService {
+  final DioClient _client;
+
+  BookingsService({DioClient? client}) : _client = client ?? DioClient();
+
+  // بيانات تمثيلية لحالات الاختبار والبيئة المعزولة
   final List<BookingItem> _items = [
     const BookingItem(
       id: 'bk-101',
@@ -47,6 +58,139 @@ class BookingsService {
       phoneNumber: '+967733555666',
     ),
   ];
+
+  // ==========================================
+  // طلبات الحجز الجديدة (HTTP API - Phase 4/6/7)
+  // بدون كمية (D1) وبتتبع الحالات الحقيقية (D3)
+  // ==========================================
+
+  /// إرسال طلب حجز جديد لقطفة معروضة (بلا كمية إطلاقاً)
+  Future<BookingRequest> createBookingRequest({
+    required String productId,
+    String? note,
+    String contactPref = 'APP',
+  }) async {
+    final token = AuthSession.instance.token;
+    final response = await _client.dioInstance.post(
+      ApiEndpoints.bookingRequests,
+      data: {
+        'productId': productId,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        'contactPref': contactPref,
+      },
+      options: Options(
+        headers: token != null ? {'Authorization': 'Bearer $token'} : null,
+      ),
+    );
+
+    final data =
+        response.data['data'] as Map<String, dynamic>? ?? response.data;
+    return BookingRequest.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// جلب طلبات الحجز الخاصة بالمشتري الحالي
+  Future<List<BookingRequest>> fetchMyBookingRequests({
+    String? cursor,
+    int limit = 20,
+  }) async {
+    final token = AuthSession.instance.token;
+    if (token == null) {
+      return const [];
+    }
+
+    final response = await _client.dioInstance.get(
+      ApiEndpoints.myBookingRequests,
+      queryParameters: {'cursor': ?cursor, 'limit': limit},
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    );
+
+    final raw = response.data['data'];
+    if (raw is List) {
+      return raw
+          .map(
+            (item) =>
+                BookingRequest.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  /// عدد طلبات الحجز النشطة للمشتري
+  Future<int> fetchActiveBookingsCount() async {
+    try {
+      final list = await fetchMyBookingRequests(limit: 50);
+      return list.where((r) => r.status.isActionable).length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// سحب طلب الحجز من قبل المشتري (WITHDRAWN)
+  Future<BookingRequest> withdrawBookingRequest(String requestId) async {
+    final token = AuthSession.instance.token;
+    final response = await _client.dioInstance.patch(
+      ApiEndpoints.withdrawBookingRequest(requestId),
+      options: Options(
+        headers: token != null ? {'Authorization': 'Bearer $token'} : null,
+      ),
+    );
+
+    final data =
+        response.data['data'] as Map<String, dynamic>? ?? response.data;
+    return BookingRequest.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// جلب صندوق طلبات الحجز الواردة للبائع (Seller Inbox)
+  Future<List<BookingRequest>> fetchSellerInbox({
+    String? status,
+    String? cursor,
+    int limit = 20,
+  }) async {
+    final token = AuthSession.instance.token;
+    if (token == null) {
+      return const [];
+    }
+    final response = await _client.dioInstance.get(
+      ApiEndpoints.sellerBookingInbox,
+      queryParameters: {
+        if (status != null && status.isNotEmpty) 'status': status,
+        'cursor': ?cursor,
+        'limit': limit,
+      },
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    );
+
+    final raw = response.data['data'];
+    if (raw is List) {
+      return raw
+          .map(
+            (item) =>
+                BookingRequest.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
+          .toList();
+    }
+    return const [];
+  }
+
+  /// تعليم طلب الحجز كـ «شوهد» (SEEN) من قبل البائع
+  Future<BookingRequest> markAsSeen(String requestId) async {
+    final token = AuthSession.instance.token;
+    final response = await _client.dioInstance.patch(
+      ApiEndpoints.markBookingRequestSeen(requestId),
+      options: Options(
+        headers: token != null ? {'Authorization': 'Bearer $token'} : null,
+      ),
+    );
+
+    final data =
+        response.data['data'] as Map<String, dynamic>? ?? response.data;
+    return BookingRequest.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  // ==========================================
+  // دوال التوافق القديمة (Backward Compatibility)
+  // ==========================================
 
   Future<List<BookingItem>> fetchBookings() async {
     return List<BookingItem>.unmodifiable(_items);

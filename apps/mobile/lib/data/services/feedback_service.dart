@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+
 import '../services/auth_session.dart';
 import '../services/dio_client.dart';
 
@@ -6,7 +7,7 @@ class FeedbackService {
   final DioClient _dioClient;
 
   FeedbackService({DioClient? dioClient})
-      : _dioClient = dioClient ?? DioClient();
+    : _dioClient = dioClient ?? DioClient();
 
   /// إرسال بلاغ عن بائع أو قطفة أو مفرش
   Future<Map<String, dynamic>> submitReport({
@@ -38,19 +39,15 @@ class FeedbackService {
           return {
             'success': false,
             'message': data['message'] ?? 'تعذر إرسال البلاغ',
-            'isDuplicate': data['message']?.toString().contains('مسبقاً') ?? false,
+            'isDuplicate':
+                data['message']?.toString().contains('مسبقاً') ?? false,
           };
         }
       }
-      // وضع بديل آمن (Offline / Demo Fallback)
+      // معالجة أخطاء الشبكة والاتصال دون ادعاء نجاح وهمي
       return {
-        'success': true,
-        'message': 'تم استلام بلاغك بنجاح وسيتولى فريق الرقابة والمتابعة مراجعته فوراً (وضع تجريبي)',
-        'data': {
-          'targetType': targetType,
-          'targetId': targetId,
-          'status': 'PENDING',
-        },
+        'success': false,
+        'message': 'تعذر الاتصال بالخادم، يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً.',
       };
     }
   }
@@ -64,16 +61,13 @@ class FeedbackService {
       final token = AuthSession.instance.token;
       final response = await _dioClient.dioInstance.get(
         '/feedback/reports/status',
-        queryParameters: {
-          'targetType': targetType,
-          'targetId': targetId,
-        },
+        queryParameters: {'targetType': targetType, 'targetId': targetId},
         options: Options(
           headers: token != null ? {'Authorization': 'Bearer $token'} : null,
         ),
       );
       final data = response.data['data'] as Map<String, dynamic>? ?? {};
-      return data['alreadyReported'] == true;
+      return data['hasReported'] == true || data['alreadyReported'] == true;
     } catch (_) {
       return false;
     }
@@ -95,8 +89,7 @@ class FeedbackService {
           'rating': rating,
           if (comment != null && comment.trim().isNotEmpty)
             'comment': comment.trim(),
-          if (tags != null && tags.isNotEmpty)
-            'tags': tags,
+          if (tags != null && tags.isNotEmpty) 'tags': tags,
         },
         options: Options(
           headers: token != null ? {'Authorization': 'Bearer $token'} : null,
@@ -114,8 +107,8 @@ class FeedbackService {
         }
       }
       return {
-        'success': true,
-        'message': 'تم تسجيل تقييمك بنجاح وشكراً لمساهمتك في رفع موثوقية السوق (وضع تجريبي)',
+        'success': false,
+        'message': 'تعذر الاتصال بالخادم، يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً.',
       };
     }
   }

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+
 import '../models/qatfa_models.dart';
 import '../services/dio_client.dart';
 import '../services/api_endpoints.dart';
@@ -117,9 +118,17 @@ class DropsRepositoryImpl implements IDropsRepository {
             .toList();
       }
 
-      return _searchLocalDrops(minPrice: minPrice, maxPrice: maxPrice, qatType: qatType);
+      return _searchLocalDrops(
+        minPrice: minPrice,
+        maxPrice: maxPrice,
+        qatType: qatType,
+      );
     } catch (_) {
-      return _searchLocalDrops(minPrice: minPrice, maxPrice: maxPrice, qatType: qatType);
+      return _searchLocalDrops(
+        minPrice: minPrice,
+        maxPrice: maxPrice,
+        qatType: qatType,
+      );
     }
   }
 
@@ -161,7 +170,9 @@ class DropsRepositoryImpl implements IDropsRepository {
   List<DropItem> _filterLocalDrops({String? city, String? qatType}) {
     return MockQatfaData.initialDrops.where((drop) {
       if (city != null && city != 'الكل' && drop.city != city) return false;
-      if (qatType != null && qatType != 'الكل' && drop.qatType != qatType) return false;
+      if (qatType != null && qatType != 'الكل' && drop.qatType != qatType) {
+        return false;
+      }
       return true;
     }).toList();
   }
@@ -173,7 +184,9 @@ class DropsRepositoryImpl implements IDropsRepository {
   }) {
     return MockQatfaData.initialDrops.where((drop) {
       if (drop.price < minPrice || drop.price > maxPrice) return false;
-      if (qatType != null && qatType != 'الكل' && drop.qatType != qatType) return false;
+      if (qatType != null && qatType != 'الكل' && drop.qatType != qatType) {
+        return false;
+      }
       return true;
     }).toList();
   }

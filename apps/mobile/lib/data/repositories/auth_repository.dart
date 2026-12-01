@@ -1,5 +1,7 @@
 import 'dart:io';
+
 import 'package:dio/dio.dart';
+
 import '../models/auth_models.dart';
 import '../services/auth_session.dart';
 import '../services/dio_client.dart';
@@ -28,7 +30,8 @@ class RequestTimeoutException extends AuthException {
 
 class RateLimitException extends AuthException {
   const RateLimitException([
-    String message = 'تم تجاوز الحد المسموح به من المحاولات، يرجى المحاولة لاحقاً',
+    String message =
+        'تم تجاوز الحد المسموح به من المحاولات، يرجى المحاولة لاحقاً',
   ]) : super(message, 429);
 }
 
@@ -86,7 +89,7 @@ class AuthRepository implements IAuthRepository {
   String? _token;
 
   AuthRepository({DioClient? dioClient})
-      : _dioClient = dioClient ?? DioClient();
+    : _dioClient = dioClient ?? DioClient();
 
   Never _handleDioError(DioException e) {
     if (e.type == DioExceptionType.connectionTimeout ||
@@ -118,9 +121,7 @@ class AuthRepository implements IAuthRepository {
       );
     }
     if (statusCode == 409) {
-      throw AuthConflictException(
-        serverMessage ?? 'رقم الهاتف مسجل مسبقاً',
-      );
+      throw AuthConflictException(serverMessage ?? 'رقم الهاتف مسجل مسبقاً');
     }
     if (statusCode == 400) {
       throw AuthValidationException(
