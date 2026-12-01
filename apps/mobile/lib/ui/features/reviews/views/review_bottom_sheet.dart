@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/buttons/qatfa_primary_button.dart';
@@ -133,17 +134,21 @@ class _ReviewBottomSheetState extends State<ReviewBottomSheet> {
 
     final sheetBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final borderCol = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textSecondary = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF64748B);
+    final borderCol = isDark
+        ? const Color(0xFF334155)
+        : const Color(0xFFE2E8F0);
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Container(
         decoration: BoxDecoration(
           color: sheetBg,
-          borderRadius:
-              const BorderRadius.vertical(top: Radius.circular(AppSpacing.r28)),
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppSpacing.r28),
+          ),
           boxShadow: const [
             BoxShadow(
               color: Color(0x33000000),
@@ -185,7 +190,8 @@ class _ReviewBottomSheetState extends State<ReviewBottomSheet> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+                          color: const Color(0xFFF59E0B)
+                              .withValues(alpha: 0.12),
                           borderRadius: AppSpacing.radius12,
                         ),
                         child: const Icon(
@@ -244,8 +250,9 @@ class _ReviewBottomSheetState extends State<ReviewBottomSheet> {
                                 ? Icons.star_rounded
                                 : Icons.star_outline_rounded,
                             size: 38,
-                            color:
-                                isFilled ? const Color(0xFFF59E0B) : borderCol,
+                            color: isFilled
+                                ? const Color(0xFFF59E0B)
+                                : borderCol,
                           ),
                           splashRadius: 24,
                         );
@@ -301,8 +308,9 @@ class _ReviewBottomSheetState extends State<ReviewBottomSheet> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
                           side: BorderSide(
-                            color:
-                                isSelected ? AppColors.primaryGreen : borderCol,
+                            color: isSelected
+                                ? AppColors.primaryGreen
+                                : borderCol,
                           ),
                         ),
                         onSelected: (selected) {
@@ -334,8 +342,7 @@ class _ReviewBottomSheetState extends State<ReviewBottomSheet> {
                     maxLines: 3,
                     maxLength: 250,
                     decoration: InputDecoration(
-                      hintText:
-                          'اكتب رأيك الصادق في جودة القات والتعامل مع المقاوتي...',
+                      hintText: 'اكتب رأيك الصادق في جودة القات والتعامل مع المقاوتي...',
                       hintStyle: TextStyle(fontSize: 12, color: textSecondary),
                       border: OutlineInputBorder(
                         borderRadius: AppSpacing.radius12,

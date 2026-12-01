@@ -11,9 +11,13 @@ import '../../../../core/widgets/chips/qatfa_status_badge.dart';
 import '../../../../core/widgets/dialogs/auth_required_bottom_sheet.dart';
 import '../../../../core/utils/whatsapp_helper.dart';
 import '../../../../data/models/qatfa_models.dart';
+import '../../../../data/repositories/stores_repository.dart';
 import '../../../../data/services/auth_session.dart';
+import '../../../../data/services/view_tracking_service.dart';
+import '../../bookings/views/booking_request_sheet.dart';
 import '../../reports/views/report_bottom_sheet.dart';
 import '../../reviews/views/review_bottom_sheet.dart';
+import '../../store_profile/views/store_profile_screen.dart';
 
 /// شاشة تفاصيل القطفة الكاملة ومواصفاتها (DropDetailScreen)
 /// مطابقة للصورة 5 في مجلد apps/mobile/images_ui/5778591430203871632_120.jpg
@@ -45,6 +49,7 @@ class _DropDetailScreenState extends State<DropDetailScreen> {
         'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80',
       ];
     }
+    ViewTrackingService.instance.trackProductView(widget.drop.id);
   }
 
   @override
@@ -401,6 +406,8 @@ class _DropDetailScreenState extends State<DropDetailScreen> {
                       ),
                       const SizedBox(height: AppSpacing.s10),
                       _buildAttributesGrid(colors, drop),
+                      const SizedBox(height: AppSpacing.s16),
+                      _buildBookingRequestCTA(colors, drop),
 
                       // مسافة أمان للشريط السفلي الثابت
                       const SizedBox(height: 100),
@@ -471,6 +478,16 @@ class _DropDetailScreenState extends State<DropDetailScreen> {
                             return;
                           }
                           setState(() => _isFavorite = !_isFavorite);
+                          try {
+                            await StoresRepository().toggleFavorite(
+                              targetType: 'PRODUCT',
+                              targetId: widget.drop.id,
+                            );
+                          } catch (_) {
+                            if (mounted) {
+                              setState(() => _isFavorite = !_isFavorite);
+                            }
+                          }
                         },
                       ),
                     ],
@@ -493,189 +510,211 @@ class _DropDetailScreenState extends State<DropDetailScreen> {
   }
 
   Widget _buildSellerCard(QatfaColors colors, DropItem drop) {
-    return Container(
-      padding: AppSpacing.p12,
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: AppSpacing.radius16,
-        border: Border.all(color: colors.border),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 24,
-            backgroundColor: colors.primaryContainer,
-            child: Icon(Icons.person_rounded, color: colors.primary, size: 28),
-          ),
-          const SizedBox(width: AppSpacing.s12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      drop.sellerName,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.bold,
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.s4),
-                    if (drop.isVerifiedSeller)
-                      Icon(
-                        Icons.verified_rounded,
-                        size: 16,
-                        color: colors.primary,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.s2),
-                Text(
-                  'مقاوتي معتمد في ${drop.marketName}',
-                  style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
-                ),
-                const SizedBox(height: AppSpacing.s4),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.star_rounded,
-                      size: 15,
-                      color: Color(0xFFF59E0B),
-                    ),
-                    const SizedBox(width: AppSpacing.s2),
-                    Text(
-                      '${drop.rating} (${drop.reviewsCount} تقييم)',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.s12),
-                    Text(
-                      '🛍️ +${drop.completedSales} مبيعة مكتملة',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.s8),
-                Row(
-                  children: [
-                    InkWell(
-                      onTap: () async {
-                        if (AuthSession.instance.isGuest) {
-                          final nav = Navigator.of(context);
-                          final toLogin = await AuthRequiredBottomSheet.show(
-                            context,
-                            actionTitle: 'تقييم المقاوتي ومشاركة تجربتك',
-                          );
-                          if (toLogin == true && mounted) {
-                            nav.pushNamed('/login');
-                          }
-                          return;
-                        }
-                        if (!mounted) return;
-                        ReviewBottomSheet.show(
-                          context,
-                          storeId: drop.id,
-                          sellerName: drop.sellerName,
-                          marketName: drop.marketName,
-                        );
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: const Color(0xFFF59E0B)
-                                .withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Icon(
-                              Icons.star_outline_rounded,
-                              size: 14,
-                              color: Color(0xFFD97706),
-                            ),
-                            SizedBox(width: 4),
-                            Text(
-                              'تقييم المقاوتي',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFD97706),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.s8),
-                    InkWell(
-                      onTap: () async {
-                        if (AuthSession.instance.isGuest) {
-                          final toLogin = await AuthRequiredBottomSheet.show(
-                            context,
-                            actionTitle: 'تقديم بلاغ عن البائع',
-                          );
-                          if (toLogin == true && mounted) {
-                            Navigator.of(context).pushNamed('/login');
-                          }
-                          return;
-                        }
-                        ReportBottomSheet.show(
-                          context,
-                          targetType: 'SELLER',
-                          targetId: drop.sellerPhone,
-                          targetTitle: drop.sellerName,
-                        );
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.surfaceElevated,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: colors.border),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.flag_outlined,
-                              size: 13,
-                              color: colors.textSecondary,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              'إبلاغ',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+    return InkWell(
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => StoreProfileScreen(
+              storeIdOrSlug: drop.sellerPhone.isNotEmpty
+                  ? drop.sellerPhone
+                  : drop.sellerName,
             ),
           ),
-        ],
+        );
+      },
+      borderRadius: AppSpacing.radius16,
+      child: Container(
+        padding: AppSpacing.p12,
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: AppSpacing.radius16,
+          border: Border.all(color: colors.border),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 24,
+              backgroundColor: colors.primaryContainer,
+              child: Icon(
+                Icons.person_rounded,
+                color: colors.primary,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.s12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        drop.sellerName,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.bold,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.s4),
+                      if (drop.isVerifiedSeller)
+                        Icon(
+                          Icons.verified_rounded,
+                          size: 16,
+                          color: colors.primary,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.s2),
+                  Text(
+                    'مقاوتي معتمد في ${drop.marketName}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.s4),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.star_rounded,
+                        size: 15,
+                        color: Color(0xFFF59E0B),
+                      ),
+                      const SizedBox(width: AppSpacing.s2),
+                      Text(
+                        '${drop.rating} (${drop.reviewsCount} تقييم)',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.s12),
+                      Text(
+                        '🛍️ +${drop.completedSales} مبيعة مكتملة',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.s8),
+                  Row(
+                    children: [
+                      InkWell(
+                        onTap: () async {
+                          if (AuthSession.instance.isGuest) {
+                            final nav = Navigator.of(context);
+                            final toLogin = await AuthRequiredBottomSheet.show(
+                              context,
+                              actionTitle: 'تقييم المقاوتي ومشاركة تجربتك',
+                            );
+                            if (toLogin == true && mounted) {
+                              nav.pushNamed('/login');
+                            }
+                            return;
+                          }
+                          if (!mounted) return;
+                          ReviewBottomSheet.show(
+                            context,
+                            storeId: drop.id,
+                            sellerName: drop.sellerName,
+                            marketName: drop.marketName,
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF59E0B)
+                                .withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: const Color(0xFFF59E0B)
+                                  .withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: const [
+                              Icon(
+                                Icons.star_outline_rounded,
+                                size: 14,
+                                color: Color(0xFFD97706),
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                'تقييم المقاوتي',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFFD97706),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.s8),
+                      InkWell(
+                        onTap: () async {
+                          if (AuthSession.instance.isGuest) {
+                            final toLogin = await AuthRequiredBottomSheet.show(
+                              context,
+                              actionTitle: 'تقديم بلاغ عن البائع',
+                            );
+                            if (toLogin == true && mounted) {
+                              Navigator.of(context).pushNamed('/login');
+                            }
+                            return;
+                          }
+                          ReportBottomSheet.show(
+                            context,
+                            targetType: 'SELLER',
+                            targetId: drop.sellerPhone,
+                            targetTitle: drop.sellerName,
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.surfaceElevated,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: colors.border),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.flag_outlined,
+                                size: 13,
+                                color: colors.textSecondary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'إبلاغ',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -810,6 +849,68 @@ class _DropDetailScreenState extends State<DropDetailScreen> {
     );
   }
 
+  Widget _buildBookingRequestCTA(QatfaColors colors, DropItem drop) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      decoration: BoxDecoration(
+        color: colors.primaryContainer.withAlpha(40),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.primary.withAlpha(80)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.bookmark_added_rounded,
+                color: colors.primary,
+                size: 24,
+              ),
+              const SizedBox(width: AppSpacing.s8),
+              Expanded(
+                child: Text(
+                  'طلب حجز موثق في المفرش',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.bold,
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.s6),
+          Text(
+            'أرسل نيّة حجز موثقة للمقاوتي لتجهيز القطفة باسمك واستلامها مباشرة بالسوق.',
+            style: TextStyle(
+              fontSize: 12,
+              color: colors.textSecondary,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.s12),
+          SizedBox(
+            width: double.infinity,
+            height: 44,
+            child: ElevatedButton.icon(
+              icon: const Icon(Icons.send_rounded, size: 18),
+              label: const Text('إرسال طلب الحجز الآن (بدون كمية)'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: colors.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: () => BookingRequestSheet.show(context, drop: drop),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildStickyBottomBar(QatfaColors colors, DropItem drop) {
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -843,8 +944,10 @@ class _DropDetailScreenState extends State<DropDetailScreen> {
                   }
                   return;
                 }
-                final cleanNumber =
-                    drop.sellerPhone.replaceAll(RegExp(r'\s+'), '');
+                final cleanNumber = drop.sellerPhone.replaceAll(
+                  RegExp(r'\s+'),
+                  '',
+                );
                 final uri = Uri.parse('tel:$cleanNumber');
                 try {
                   if (await canLaunchUrl(uri)) {
@@ -885,8 +988,9 @@ class _DropDetailScreenState extends State<DropDetailScreen> {
                     return;
                   }
 
-                  final bookingCode =
-                      WhatsAppBookingHelper.generateBookingCode(drop.id);
+                  final bookingCode = WhatsAppBookingHelper.generateBookingCode(
+                    drop.id,
+                  );
                   final msg = WhatsAppBookingHelper.buildDropBookingMessage(
                     bookingCode: bookingCode,
                     dropTitle: drop.title,

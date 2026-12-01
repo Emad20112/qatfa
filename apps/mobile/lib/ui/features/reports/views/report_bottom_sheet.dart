@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/buttons/qatfa_primary_button.dart';
@@ -78,8 +79,7 @@ class _ReportBottomSheetState extends State<ReportBottomSheet> {
         _alreadyReported = reported;
         _isCheckingStatus = false;
         if (reported) {
-          _statusMessage =
-              'لقد قمت بتقديم بلاغ مسبقاً، وهو قيد المراجعة والمتابعة لدى الإدارة.';
+          _statusMessage = 'لقد قمت بتقديم بلاغ مسبقاً، وهو قيد المراجعة والمتابعة لدى الإدارة.';
         }
       });
     }
@@ -145,17 +145,21 @@ class _ReportBottomSheetState extends State<ReportBottomSheet> {
 
     final sheetBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final borderCol = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textSecondary = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF64748B);
+    final borderCol = isDark
+        ? const Color(0xFF334155)
+        : const Color(0xFFE2E8F0);
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Container(
         decoration: BoxDecoration(
           color: sheetBg,
-          borderRadius:
-              const BorderRadius.vertical(top: Radius.circular(AppSpacing.r28)),
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppSpacing.r28),
+          ),
           boxShadow: const [
             BoxShadow(
               color: Color(0x33000000),
@@ -280,8 +284,7 @@ class _ReportBottomSheetState extends State<ReportBottomSheet> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  _statusMessage ??
-                                      'لقد قمت بتقديم بلاغ مسبقاً، ولا يمكنك تكرار البلاغ لنفس الهدف. البلاغ قيد التحقق من إدارة المنصة.',
+                                  _statusMessage ?? 'لقد قمت بتقديم بلاغ مسبقاً، ولا يمكنك تكرار البلاغ لنفس الهدف. البلاغ قيد التحقق من إدارة المنصة.',
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: textSecondary,
@@ -389,9 +392,11 @@ class _ReportBottomSheetState extends State<ReportBottomSheet> {
                       maxLines: 3,
                       maxLength: 300,
                       decoration: InputDecoration(
-                        hintText:
-                            'وضّح ما حدث معك للمساعدة في اتخاذ الإجراء اللازم...',
-                        hintStyle: TextStyle(fontSize: 12, color: textSecondary),
+                        hintText: 'وضّح ما حدث معك للمساعدة في اتخاذ الإجراء اللازم...',
+                        hintStyle: TextStyle(
+                          fontSize: 12,
+                          color: textSecondary,
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: AppSpacing.radius12,
                           borderSide: BorderSide(color: borderCol),
@@ -415,7 +420,9 @@ class _ReportBottomSheetState extends State<ReportBottomSheet> {
                     const SizedBox(height: AppSpacing.s16),
 
                     QatfaPrimaryButton(
-                      label: _isLoading ? 'جارٍ الإرسال...' : 'إرسال البلاغ للإدارة',
+                      label: _isLoading
+                          ? 'جارٍ الإرسال...'
+                          : 'إرسال البلاغ للإدارة',
                       leadingIcon: const Icon(
                         Icons.send_rounded,
                         color: Colors.white,

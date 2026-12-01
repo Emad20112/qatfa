@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
+
 import '../../../../core/responsive/text_scaler_boundary.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -113,7 +114,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
     await showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppSpacing.r24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppSpacing.r24),
+        ),
       ),
       builder: (sheetContext) {
         return Directionality(
@@ -145,14 +148,30 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.s12),
-                  _detailRow(colors, Icons.storefront_rounded, 'المقاوتي',
-                      booking.sellerName),
-                  _detailRow(colors, Icons.location_on_outlined, 'السوق والمفرش',
-                      '${booking.marketName} • ${booking.stallNumber}'),
-                  _detailRow(colors, Icons.payments_outlined, 'السعر المتفق عليه',
-                      '$formattedPrice ر.ي (${booking.quantity})'),
-                  _detailRow(colors, Icons.schedule_rounded, 'موعد الاستلام',
-                      booking.expectedTimeText),
+                  _detailRow(
+                    colors,
+                    Icons.storefront_rounded,
+                    'المقاوتي',
+                    booking.sellerName,
+                  ),
+                  _detailRow(
+                    colors,
+                    Icons.location_on_outlined,
+                    'السوق والمفرش',
+                    '${booking.marketName} • ${booking.stallNumber}',
+                  ),
+                  _detailRow(
+                    colors,
+                    Icons.payments_outlined,
+                    'السعر المتفق عليه',
+                    '$formattedPrice ر.ي (${booking.quantity})',
+                  ),
+                  _detailRow(
+                    colors,
+                    Icons.schedule_rounded,
+                    'موعد الاستلام',
+                    booking.expectedTimeText,
+                  ),
                   const SizedBox(height: AppSpacing.s16),
                   Row(
                     children: [
@@ -161,25 +180,43 @@ class _BookingsScreenState extends State<BookingsScreen> {
                           phoneNumber: booking.phoneNumber,
                           dropTitle: booking.title,
                           price: '$formattedPrice ر.ي',
-                          bookingCode: WhatsAppBookingHelper.generateBookingCode(booking.id),
+                          bookingCode:
+                              booking.id.startsWith('QTF-') ||
+                                  booking.id.startsWith('BK-')
+                              ? booking.id
+                              : WhatsAppBookingHelper.generateBookingCode(
+                                  booking.id,
+                                ),
                           sellerName: booking.sellerName,
                           marketName: booking.marketName,
                           stallLocation: booking.stallNumber,
                           harvestTime: booking.expectedTimeText,
                           buyerName: AuthSession.instance.currentUser?.fullName,
-                          buyerPhone: AuthSession.instance.currentUser?.phoneNumber,
-                          customMessage: WhatsAppBookingHelper.buildBookingFollowupMessage(
-                            bookingCode: WhatsAppBookingHelper.generateBookingCode(booking.id),
-                            title: booking.title,
-                            sellerName: booking.sellerName,
-                            marketName: booking.marketName,
-                            stallNumber: booking.stallNumber,
-                            price: '$formattedPrice ر.ي',
-                            quantity: booking.quantity,
-                            expectedTimeText: booking.expectedTimeText,
-                            buyerName: AuthSession.instance.currentUser?.fullName,
-                            buyerPhone: AuthSession.instance.currentUser?.phoneNumber,
-                          ),
+                          buyerPhone:
+                              AuthSession.instance.currentUser?.phoneNumber,
+                          customMessage:
+                              WhatsAppBookingHelper.buildBookingFollowupMessage(
+                                bookingCode:
+                                    booking.id.startsWith('QTF-') ||
+                                        booking.id.startsWith('BK-')
+                                    ? booking.id
+                                    : WhatsAppBookingHelper.generateBookingCode(
+                                        booking.id,
+                                      ),
+                                title: booking.title,
+                                sellerName: booking.sellerName,
+                                marketName: booking.marketName,
+                                stallNumber: booking.stallNumber,
+                                price: '$formattedPrice ر.ي',
+                                quantity: booking.quantity,
+                                expectedTimeText: booking.expectedTimeText,
+                                buyerName:
+                                    AuthSession.instance.currentUser?.fullName,
+                                buyerPhone: AuthSession
+                                    .instance
+                                    .currentUser
+                                    ?.phoneNumber,
+                              ),
                           label: 'مراسلة واتساب',
                           height: 44,
                         ),
@@ -241,13 +278,17 @@ class _BookingsScreenState extends State<BookingsScreen> {
 
   Future<void> _showRatingSheet(BookingItem booking) async {
     int selectedStars = booking.userRating ?? 5;
-    final noteController = TextEditingController(text: booking.userReviewNote ?? '');
+    final noteController = TextEditingController(
+      text: booking.userReviewNote ?? '',
+    );
 
     final submitted = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppSpacing.r24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppSpacing.r24),
+        ),
       ),
       builder: (sheetContext) {
         final colors = context.colors;
@@ -260,7 +301,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   left: AppSpacing.s20,
                   right: AppSpacing.s20,
                   top: AppSpacing.s20,
-                  bottom: MediaQuery.viewInsetsOf(sheetContext).bottom +
+                  bottom:
+                      MediaQuery.viewInsetsOf(sheetContext).bottom +
                       AppSpacing.s20,
                 ),
                 child: Column(
@@ -277,7 +319,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     const SizedBox(height: AppSpacing.s6),
                     Text(
                       booking.title,
-                      style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: colors.textSecondary,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.s16),
                     Row(
@@ -289,7 +334,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
                           onPressed: () =>
                               setSheetState(() => selectedStars = starNumber),
                           icon: Icon(
-                            active ? Icons.star_rounded : Icons.star_outline_rounded,
+                            active
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
                             color: active ? colors.primary : colors.textMuted,
                             size: 36,
                           ),
@@ -333,7 +380,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('شكراً لتقييمك ($selectedStars نجوم) لتجربة ${booking.sellerName}'),
+            content: Text(
+              'شكراً لتقييمك ($selectedStars نجوم) لتجربة ${booking.sellerName}',
+            ),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -389,64 +438,82 @@ class _BookingsScreenState extends State<BookingsScreen> {
                                       child: CircularProgressIndicator(),
                                     )
                                   : filtered.isEmpty
-                                      ? _buildEmptyState(colors)
-                                      : ListView.separated(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: AppSpacing.s16,
-                                            vertical: AppSpacing.s4,
-                                          ),
-                                          itemCount: filtered.length,
-                                          separatorBuilder: (_, _) =>
-                                              const SizedBox(
+                                  ? _buildEmptyState(colors)
+                                  : ListView.separated(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.s16,
+                                        vertical: AppSpacing.s4,
+                                      ),
+                                      itemCount: filtered.length,
+                                      separatorBuilder: (_, _) =>
+                                          const SizedBox(
                                             height: AppSpacing.s12,
                                           ),
-                                          itemBuilder: (context, index) {
-                                            final item = filtered[index];
-                                            return BookingCard(
-                                              title: item.title,
-                                              sellerName: item.sellerName,
-                                              price: _priceFormat
-                                                  .format(item.priceYer),
-                                              quantity: item.quantity,
-                                              dateText: item.dateText,
-                                              expectedTimeText:
-                                                  item.expectedTimeText,
-                                              statusType: item.statusType,
-                                              statusLabel: item.statusLabel,
-                                              phoneNumber: item.phoneNumber,
-                                              onCancelTap: item.statusType ==
-                                                      QatfaStatusType.pending
-                                                  ? () =>
-                                                      _confirmCancelBooking(item)
-                                                  : null,
-                                              onDetailsTap: () =>
-                                                  _showDetailsSheet(item),
-                                              onRateTap: item.statusType ==
-                                                      QatfaStatusType.completed
-                                                  ? () => _showRatingSheet(item)
-                                                  : null,
-                                              onWhatsAppTap: () async {
-                                                final code = WhatsAppBookingHelper.generateBookingCode(item.id);
-                                                final msg = WhatsAppBookingHelper.buildBookingFollowupMessage(
+                                      itemBuilder: (context, index) {
+                                        final item = filtered[index];
+                                        return BookingCard(
+                                          title: item.title,
+                                          sellerName: item.sellerName,
+                                          price: _priceFormat.format(
+                                            item.priceYer,
+                                          ),
+                                          quantity: item.quantity,
+                                          dateText: item.dateText,
+                                          expectedTimeText:
+                                              item.expectedTimeText,
+                                          statusType: item.statusType,
+                                          statusLabel: item.statusLabel,
+                                          phoneNumber: item.phoneNumber,
+                                          onCancelTap:
+                                              item.statusType ==
+                                                  QatfaStatusType.pending
+                                              ? () =>
+                                                    _confirmCancelBooking(item)
+                                              : null,
+                                          onDetailsTap: () =>
+                                              _showDetailsSheet(item),
+                                          onRateTap:
+                                              item.statusType ==
+                                                  QatfaStatusType.completed
+                                              ? () => _showRatingSheet(item)
+                                              : null,
+                                          onWhatsAppTap: () async {
+                                            final code =
+                                                item.id.startsWith('QTF-') ||
+                                                    item.id.startsWith('BK-')
+                                                ? item.id
+                                                : WhatsAppBookingHelper.generateBookingCode(
+                                                    item.id,
+                                                  );
+                                            final msg =
+                                                WhatsAppBookingHelper.buildBookingFollowupMessage(
                                                   bookingCode: code,
                                                   title: item.title,
                                                   sellerName: item.sellerName,
                                                   marketName: item.marketName,
                                                   stallNumber: item.stallNumber,
-                                                  price: '${_priceFormat.format(item.priceYer)} ر.ي',
+                                                  price:
+                                                      '${_priceFormat.format(item.priceYer)} ر.ي',
                                                   quantity: item.quantity,
-                                                  expectedTimeText: item.expectedTimeText,
-                                                  buyerName: AuthSession.instance.currentUser?.fullName,
-                                                  buyerPhone: AuthSession.instance.currentUser?.phoneNumber,
+                                                  expectedTimeText:
+                                                      item.expectedTimeText,
+                                                  buyerName: AuthSession
+                                                      .instance
+                                                      .currentUser
+                                                      ?.fullName,
+                                                  buyerPhone: AuthSession
+                                                      .instance
+                                                      .currentUser
+                                                      ?.phoneNumber,
                                                 );
-                                                await WhatsAppBookingHelper.launchWhatsApp(
-                                                  phoneNumber: item.phoneNumber,
-                                                  message: msg,
-                                                );
-                                              },
+                                            await WhatsAppBookingHelper.launchWhatsApp(
+                                              phoneNumber: item.phoneNumber,
+                                              message: msg,
                                             );
                                           },
-                                        ),
+                                        );
+                                      },
+                                    ),
                             ),
 
                             // بطاقة الملخص المالي والكمي الخضراء في الأسفل
@@ -609,7 +676,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
 
   Widget _buildFinancialSummaryCard(QatfaColors colors) {
     final totalCount = _viewModel.totalCount;
-    final formattedTotal = _priceFormat.format(_viewModel.totalValueYer);
+    final formattedTotal = _priceFormat.format(_viewModel.activeValueYer);
 
     return Container(
       margin: const EdgeInsets.fromLTRB(
@@ -733,7 +800,9 @@ class _FilterPillTab extends StatelessWidget {
               Icon(
                 icon,
                 size: 15,
-                color: isSelected ? Colors.white : (iconColor ?? colors.primary),
+                color: isSelected
+                    ? Colors.white
+                    : (iconColor ?? colors.primary),
               ),
               const SizedBox(width: AppSpacing.s6),
               Text(
