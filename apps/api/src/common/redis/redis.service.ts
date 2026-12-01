@@ -33,7 +33,18 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   constructor(private readonly configService: ConfigService) {}
 
   onModuleInit() {
-    const host = this.configService.get<string>("REDIS_HOST", "localhost");
+    // إن لم يُضبط REDIS_HOST صراحةً فلا نحاول الاتصال بـ localhost داخل بيئة
+    // serverless: محاولة فاشلة لكل نسخة تُضيف زمن إقلاع لا فائدة منه.
+    // RedisService يملك أصلاً fallback في الذاكرة، فالتعطيل آمن وظيفياً.
+    const configuredHost = this.configService.get<string>("REDIS_HOST");
+    if (!configuredHost) {
+      this.logger.log(
+        "REDIS_HOST غير مضبوط — العمل بذاكرة احتياطية محلية (بدون Redis)",
+      );
+      return;
+    }
+
+    const host = configuredHost;
     const port = parseInt(
       this.configService.get<string>("REDIS_PORT", "6379"),
       10,

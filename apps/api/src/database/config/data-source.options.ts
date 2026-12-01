@@ -2,6 +2,7 @@ import type { TypeOrmModuleOptions } from "@nestjs/typeorm";
 import { SAFE_SQL_LOG_LEVELS } from "./logging";
 import { AllEntities } from "../index";
 import type { DatabaseConfig } from "./database.config";
+import { isServerlessRuntime } from "./database.config";
 import { resolveMigrationFiles } from "./resolve-migrations";
 
 /**
@@ -40,6 +41,10 @@ export function buildTypeOrmOptions(
     extra: {
       max: config.poolSize,
       connectionTimeoutMillis: config.connectTimeoutMs,
+      // في serverless: لا نُبقي اتصالات خاملة تستنفد حدّ الـ pooler.
+      ...(isServerlessRuntime(process.env as Record<string, string | undefined>)
+        ? { idleTimeoutMillis: 5000, maxUses: 7500 }
+        : {}),
     },
   };
 

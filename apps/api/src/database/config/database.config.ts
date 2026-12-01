@@ -218,6 +218,19 @@ interface PostgresSeed {
   database?: string;
 }
 
+/**
+ * هل نعمل داخل بيئة serverless قصيرة العمر؟
+ * Vercel يضبط VERCEL=1 تلقائياً؛ لا نعتمد على NODE_ENV وحده لأن التشغيل
+ * المحلي قد يكون production أيضاً.
+ */
+export function isServerlessRuntime(env: EnvLike): boolean {
+  return (
+    readString(env, "VERCEL") === "1" ||
+    Boolean(readString(env, "VERCEL_ENV")) ||
+    Boolean(readString(env, "AWS_LAMBDA_FUNCTION_NAME"))
+  );
+}
+
 function buildPostgresConfig(env: EnvLike, seed: PostgresSeed): DatabaseConfig {
   const { isProduction } = seed;
 
@@ -246,13 +259,18 @@ function buildPostgresConfig(env: EnvLike, seed: PostgresSeed): DatabaseConfig {
     database: seed.database ?? "",
     schema: readString(env, "DB_SCHEMA") || "public",
     ssl: sslEnabled ? { rejectUnauthorized } : false,
+    //
+    // حجم الـ pool للـ serverless: كل نسخة Vercel تفتح pool مستقلاً، ومع 10
+    // اتصالات لكل نسخة يستنفد الـ pooler حدّه بسرعة فتعلق الطلبات حتى المهلة.
+    // لذلك الافتراضي 3 في Vercel/Serverless (يمكن الزيادة عبر DB_POOL_SIZE).
     poolSize: parseInteger(env, "DB_POOL_SIZE", {
-      fallback: 10,
+      fallback: isServerlessRuntime(env) ? 3 : 10,
       min: 1,
       max: 100,
     }),
     connectTimeoutMs: parseInteger(env, "DB_CONNECT_TIMEOUT_MS", {
-      fallback: 10000,
+      // Vercel يحدّ مدة الاستدعاء؛ انتظار 10 ثوانٍ لاتصال واحد يساوي فشلاً مؤكداً.
+      fallback: isServerlessRuntime(env) ? 5000 : 10000,
       min: 1000,
       max: 120000,
     }),

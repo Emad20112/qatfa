@@ -23,5 +23,12 @@
         "../../packages/shared-types/dist"
       ]
     }
-  }
+  },
+  "exclude": [
+    "node_modules",
+    "dist",
+    "dist-migrations",
+    "dist-smoke",
+    "api"
+  ]
 }
