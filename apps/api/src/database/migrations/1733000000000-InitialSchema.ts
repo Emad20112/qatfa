@@ -72,9 +72,13 @@ export class InitialSchema1733000000000 implements MigrationInterface {
       );
     }
 
-    // TypeORM يستخدم uuid_generate_v4() لمفاتيح UUID؛ الامتداد مطلوب لقاعدة نظيفة.
-    // (uuid-ossp امتداد موثوق يمكن لمالك القاعدة إنشاؤه دون صلاحيات superuser في PG13+.)
-    await queryRunner.query(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
+    // مفاتيح UUID الافتراضية تستخدم gen_random_uuid() من نواة PostgreSQL 13+.
+    //
+    // لماذا لا uuid_generate_v4()؟ لأن uuid-ossp امتداد خارجي، وفي Supabase
+    // يُثبَّت في schema «extensions» ولا يُحلّ عندما يُشغَّل TypeORM المهاجرات
+    // بـ search_path مخصص — فتفشل كل CREATE TABLE برسالة
+    // `function uuid_generate_v4() does not exist`. gen_random_uuid() في
+    // pg_catalog ومتاح دائمًا بلا امتداد ولا بحث في search_path.
 
     await this.createReferenceTables(queryRunner, schema);
     await this.createUserTables(queryRunner, schema);
@@ -143,7 +147,7 @@ export class InitialSchema1733000000000 implements MigrationInterface {
   ): Promise<void> {
     await queryRunner.query(`
       CREATE TABLE "${schema}"."users" (
-        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "id" uuid NOT NULL DEFAULT gen_random_uuid(),
         "phone_number" varchar(20) NOT NULL,
         "full_name" varchar(100) NOT NULL,
         "role" varchar(20) NOT NULL DEFAULT 'CUSTOMER',
@@ -161,7 +165,7 @@ export class InitialSchema1733000000000 implements MigrationInterface {
 
     await queryRunner.query(`
       CREATE TABLE "${schema}"."stores" (
-        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "id" uuid NOT NULL DEFAULT gen_random_uuid(),
         "user_id" uuid NOT NULL,
         "store_name" varchar(150) NOT NULL,
         "slug" varchar(160) NOT NULL,
@@ -209,7 +213,7 @@ export class InitialSchema1733000000000 implements MigrationInterface {
   ): Promise<void> {
     await queryRunner.query(`
       CREATE TABLE "${schema}"."products" (
-        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "id" uuid NOT NULL DEFAULT gen_random_uuid(),
         "store_id" uuid NOT NULL,
         "title" varchar(150) NOT NULL,
         "qat_type" varchar(100) NOT NULL,
@@ -278,7 +282,7 @@ export class InitialSchema1733000000000 implements MigrationInterface {
   ): Promise<void> {
     await queryRunner.query(`
       CREATE TABLE "${schema}"."reviews" (
-        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "id" uuid NOT NULL DEFAULT gen_random_uuid(),
         "store_id" uuid NOT NULL,
         "user_id" uuid NOT NULL,
         "rating" integer NOT NULL,
@@ -298,7 +302,7 @@ export class InitialSchema1733000000000 implements MigrationInterface {
 
     await queryRunner.query(`
       CREATE TABLE "${schema}"."reports" (
-        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "id" uuid NOT NULL DEFAULT gen_random_uuid(),
         "user_id" uuid NOT NULL,
         "target_type" varchar(50) NOT NULL,
         "target_id" varchar(64) NOT NULL,
@@ -339,7 +343,7 @@ export class InitialSchema1733000000000 implements MigrationInterface {
   ): Promise<void> {
     await queryRunner.query(`
       CREATE TABLE "${schema}"."user_sessions" (
-        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "id" uuid NOT NULL DEFAULT gen_random_uuid(),
         "user_id" uuid NOT NULL,
         "platform" varchar(16) NOT NULL DEFAULT 'mobile',
         "scope" varchar(32) NOT NULL DEFAULT 'user',

@@ -31,23 +31,23 @@ const TEST_URL = process.env.TEST_DATABASE_URL;
 
 const EXPECTED_TABLES = [
   "app_versions",
+  "booking_requests",
   "districts",
+  "favorites",
   "governorates",
   "lead_clicks",
   "markets",
   "migrations",
+  "notifications",
+  "product_view_daily",
+  "product_views",
   "products",
   "reports",
   "reviews",
+  "store_followers",
   "stores",
   "user_sessions",
   "users",
-  "store_followers",
-  "favorites",
-  "product_views",
-  "product_view_daily",
-  "notifications",
-  "booking_requests",
 ];
 
 async function loadRunner() {
@@ -227,8 +227,9 @@ test(
       schema,
     );
     try {
+      const totalMigrations = resolveMigrationFiles().length;
       const first = await runMigrationsWithLock(ds);
-      assert.equal(first.pendingBefore, 1);
+      assert.equal(first.pendingBefore, totalMigrations);
       assert.equal(first.pendingAfter, 0);
 
       const second = await runMigrationsWithLock(ds);
@@ -238,8 +239,14 @@ test(
         "لا يجب أن تُنفَّذ Migration ثانية",
       );
 
-      const applied = await ds.query('SELECT name FROM "migrations"');
-      assert.equal(applied.length, 1, "يجب أن يكون سجل واحد فقط");
+      const applied = await ds.query(
+        `SELECT name FROM "${schema}"."migrations"`,
+      );
+      assert.equal(
+        applied.length,
+        resolveMigrationFiles().length,
+        "يجب أن يكون عدد السجلات مساوياً لعدد المهاجرات",
+      );
 
       const pending = await listPendingMigrations(ds);
       assert.deepEqual(pending, []);
@@ -282,11 +289,11 @@ test(
     await ds1.initialize();
     await ds1.runMigrations({ transaction: "all" });
     await ds1.query(
-      `INSERT INTO users (phone_number, full_name) VALUES ('+967700000001', 'مستخدم اختبار')`,
+      `INSERT INTO "${schema}".users (phone_number, full_name) VALUES ('+967700000001', 'مستخدم اختبار')`,
     );
     await ds1.destroy();
 
-    // 2) إسقاط جدول migrations فقط لمحاكاة قاعدة قديمة بلا سجل
+    // 2) إسقاط جداول سجل المهاجرات فقط لمحاكاة قاعدة قديمة بلا سجل
     const ds2 = makeDataSource(
       DataSource,
       entities,
@@ -294,17 +301,18 @@ test(
       schema,
     );
     await ds2.initialize();
-    await ds2.query('DROP TABLE "migrations"');
+    await ds2.query(`DROP TABLE "${schema}"."migrations"`);
     const pendingBefore = await (
       await import(
         pathToFileURL(path.join(migrationsDist, "migration-runner.js")).href
       )
     ).listPendingMigrations(ds2);
-    assert.equal(pendingBefore.length, 1);
+    assert.equal(pendingBefore.length, resolveMigrationFiles().length);
 
-    // 3) تشغيل Baseline على Schema قائمة → Adopt بدون تغيير
+    // 3) تشغيل كل المهاجرات على Schema قائمة → Baseline Adopt ثم تخطّي الباقي
+    //    (كلها idempotent)، والبيانات القائمة تبقى سليمة.
     await ds2.runMigrations({ transaction: "all" });
-    const rows = await ds2.query("SELECT phone_number FROM users");
+    const rows = await ds2.query(`SELECT phone_number FROM "${schema}".users`);
     assert.equal(rows.length, 1, "يجب ألا تُفقد البيانات أثناء الـ Adopt");
     assert.equal(rows[0].phone_number, "+967700000001");
     await ds2.destroy();

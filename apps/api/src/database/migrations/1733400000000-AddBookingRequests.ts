@@ -22,7 +22,7 @@ export class AddBookingRequests1733400000000 implements MigrationInterface {
 
     await queryRunner.query(`
       CREATE TABLE IF NOT EXISTS ${t("booking_requests")} (
-        "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
+        "id" uuid NOT NULL DEFAULT gen_random_uuid(),
         "reference_code" varchar(24) NOT NULL,
         "buyer_id" uuid NOT NULL,
         "store_id" uuid NOT NULL,

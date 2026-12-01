@@ -32,17 +32,42 @@ export interface MigrationJobResult {
 export async function listPendingMigrations(
   dataSource: DataSource,
 ): Promise<string[]> {
-  const loaded = (dataSource.migrations ?? [])
-    .map((migration) => migration.constructor?.name ?? "")
-    .filter(Boolean);
-  if (loaded.length === 0) return [];
-
   const runner = dataSource.createQueryRunner();
   try {
-    const hasTable = await runner.hasTable("migrations");
-    if (!hasTable) return loaded;
+    // مصدر الحقيقة هو ما حمّله TypeORM فعلاً — وقد يعيد نسخاً "ghost" للمهاجرات
+    // المعلّقة داخل MigrationExecutor. استخدام dataSource.migrations قد يعدّ
+    // مهاجرة منفَّذة كمعلّقة (أو العكس عند schema مخصص).
+    const loaded: string[] =
+      typeof (dataSource as any).migrations !== "undefined" &&
+      Array.isArray((dataSource as any).migrations)
+        ? (dataSource as any).migrations
+            .map((migration: any) => migration?.name ?? migration?.constructor?.name ?? "")
+            .filter(Boolean)
+        : [];
+    if (loaded.length === 0) return [];
+
+    const tableName = dataSource.options.migrationsTableName || "migrations";
+    const schema =
+      (dataSource.options as { schema?: string }).schema ||
+      (dataSource.driver.options as { schema?: string }).schema;
+    const qualified = schema
+      ? `"${schema}"."${tableName}"`
+      : `"${tableName}"`;
+
+    // لا نعتمد على runner.hasTable("migrations"): عند استخدام schema مخصص
+    // يبحث TypeORM في public فلا يجد الجدول ويُبلّغ أن كل المهاجرات معلّقة.
+    // التحقق عبر information_schema صريح ومحدد بالـ schema.
+    const exists: Array<{ exists: boolean }> = await runner.query(
+      `SELECT EXISTS (
+         SELECT 1 FROM information_schema.tables
+          WHERE table_name = $1 AND table_schema = COALESCE($2, current_schema())
+       ) AS exists`,
+      [tableName, schema ?? null],
+    );
+    if (!exists[0]?.exists) return loaded;
+
     const rows: Array<{ name: string }> = await runner.query(
-      'SELECT name FROM "migrations"',
+      `SELECT "name" FROM ${qualified}`,
     );
     const applied = new Set(rows.map((row) => row.name));
     return loaded.filter((name) => !applied.has(name));
