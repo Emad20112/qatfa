@@ -399,26 +399,29 @@ export class AdminController {
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Get("bookings")
   @ApiBearerAuth()
-  @ApiOperation({ summary: "استعراض ومتابعة حجوزات القات عبر المنصة" })
-  getBookings(@Query() query: BookingsQueryDto) {
-    return this.adminService.getBookings({
+  @ApiOperation({ summary: "استعراض طلبات الحجز الحقيقية عبر المنصة" })
+  @ApiResponse({ status: 200, type: StandardSuccessResponseDto })
+  async getBookings(@Query() query: BookingsQueryDto) {
+    return { data: await this.adminService.getBookings({
       search: query.search,
       status: query.status,
-    });
+    }) };
   }
 
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Patch("bookings/:id")
   @ApiBearerAuth()
-  @ApiOperation({ summary: "تحديث حالة الحجز والمخزون" })
-  @ApiParam({ name: "id", description: "معرف الحجز" })
-  updateBooking(
+  @ApiOperation({ summary: "تحديث حالة طلب حجز (SEEN/WITHDRAWN) والمخزون" })
+  @ApiParam({ name: "id", description: "معرف طلب الحجز" })
+  async updateBooking(
     @Param("id") id: string,
     @Body() body: UpdateBookingDto,
     @CurrentUser() user: User,
   ) {
-    return this.adminService.updateBookingStatus(id, body, user.fullName);
+    return {
+      data: await this.adminService.updateBookingStatus(id, body, user.fullName),
+    };
   }
 
   @UseGuards(AuthGuard("jwt"), RolesGuard)

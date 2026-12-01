@@ -8,6 +8,7 @@ import { Governorate } from "../../database/entities/governorate.entity";
 import { District } from "../../database/entities/district.entity";
 import { Market } from "../../database/entities/market.entity";
 import { AppVersion } from "../../database/entities/app-version.entity";
+import { BookingRequest } from "../../database/entities/booking-request.entity";
 import { AdminController } from "./admin.controller";
 import { AdminService } from "./admin.service";
 
@@ -22,6 +23,7 @@ import { AdminService } from "./admin.service";
       District,
       Market,
       AppVersion,
+      BookingRequest,
     ]),
   ],
   controllers: [AdminController],

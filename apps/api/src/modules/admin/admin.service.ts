@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { Repository, MoreThanOrEqual } from "typeorm";
 import { scryptSync, randomBytes, timingSafeEqual } from "crypto";
 import {
   AppUpdateType,
@@ -25,6 +25,11 @@ import { District } from "../../database/entities/district.entity";
 import { Market } from "../../database/entities/market.entity";
 import { AppVersion } from "../../database/entities/app-version.entity";
 import { Report } from "../../database/entities/report.entity";
+import {
+  BookingRequest,
+  BookingRequestStatus,
+} from "../../database/entities/booking-request.entity";
+import { maskPhoneNumber } from "../../common/utils/redaction.util";
 import { AuthService } from "../auth/auth.service";
 
 export interface VerificationRequestRecord {
@@ -71,17 +76,22 @@ export interface BookingDropRecord {
   bookingCode: string;
   title: string;
   qatType: string;
-  qualityGrade: QualityGrade;
+  qualityGrade: QualityGrade | string;
   storeName: string;
   marketName: string;
   customerName: string;
   customerPhone: string;
   price: number;
-  currency: Currency;
-  priceUnit: PriceUnit;
-  stockStatus: StockStatus;
-  bookingStatus: "CONFIRMED" | "PENDING" | "COMPLETED" | "CANCELLED";
+  currency: Currency | string | null;
+  priceUnit: PriceUnit | string;
+  stockStatus: StockStatus | null;
+  /**
+   * الحالات الحقيقية لطلبات الحجز فقط (لا «مكتمل» ولا «مؤكد»).
+   * انظر docs/ROADMAP_FOLLOW_BOOKING_INTERACTIONS.md (D3).
+   */
+  bookingStatus: BookingRequestStatus;
   createdAtLabel: string;
+  createdAt?: string;
 }
 
 export interface AuditLogRecord {
@@ -357,76 +367,9 @@ export class AdminService {
   ];
 
   private readonly bookings: BookingDropRecord[] = [
-    {
-      id: "bk-1",
-      bookingCode: "BK-2025-4410",
-      title: "قطفة همداني رووس درجة أولى",
-      qatType: "همداني",
-      qualityGrade: QualityGrade.RUOOS,
-      storeName: "مفرش الأمانة للقات الهمداني",
-      marketName: "سوق شميلة الشعبي",
-      customerName: "طارق العريقي",
-      customerPhone: "+967771554433",
-      price: 5000,
-      currency: Currency.YER_OLD,
-      priceUnit: PriceUnit.HABBAH,
-      stockStatus: StockStatus.AVAILABLE,
-      bookingStatus: "CONFIRMED",
-      createdAtLabel: "منذ 20 دقيقة",
-    },
-    {
-      id: "bk-2",
-      bookingCode: "BK-2025-4409",
-      title: "شامي صعدي طازج - قلايد",
-      qatType: "شامي",
-      qualityGrade: QualityGrade.QATAF,
-      storeName: "مفرش الأمانة للقات الهمداني",
-      marketName: "سوق شميلة الشعبي",
-      customerName: "سمير الشامي",
-      customerPhone: "+967772334455",
-      price: 8500,
-      currency: Currency.YER_OLD,
-      priceUnit: PriceUnit.QILADAH,
-      stockStatus: StockStatus.LOW_STOCK,
-      bookingStatus: "PENDING",
-      createdAtLabel: "منذ 45 دقيقة",
-    },
-    {
-      id: "bk-3",
-      bookingCode: "BK-2025-4408",
-      title: "قعطبي فاخر - قبضة يومية",
-      qatType: "قعطبي",
-      qualityGrade: QualityGrade.RUOOS,
-      storeName: "ركن يافع والضالع المركزي",
-      marketName: "سوق قات الشيخ عثمان المركزي",
-      customerName: "نادر العدني",
-      customerPhone: "+967733667788",
-      price: 12000,
-      currency: Currency.YER_NEW,
-      priceUnit: PriceUnit.QABDAH,
-      stockStatus: StockStatus.AVAILABLE,
-      bookingStatus: "COMPLETED",
-      createdAtLabel: "منذ ساعتين",
-    },
-    {
-      id: "bk-4",
-      bookingCode: "BK-2025-4407",
-      title: "عنسي قطاف صباحي - حبة",
-      qatType: "عنسي",
-      qualityGrade: QualityGrade.QATAF,
-      storeName: "أبو خالد الزراعية",
-      marketName: "سوق مذبح وعلي محسن",
-      customerName: "وليد الذماري",
-      customerPhone: "+967778112233",
-      price: 7000,
-      currency: Currency.YER_OLD,
-      priceUnit: PriceUnit.HABBAH,
-      stockStatus: StockStatus.SOLD_OUT,
-      bookingStatus: "CANCELLED",
-      createdAtLabel: "منذ 4 ساعات",
-    },
+    // ملاحظة (F7): لا بيانات حجوزات وهمية. المصدر الوحيد هو جدول
+    // `booking_requests` الحقيقي (getBookings/updateBookingStatus).
   ];
-
   private readonly auditLogs: AuditLogRecord[] = [
     {
       id: "aud-1",
@@ -537,6 +480,8 @@ export class AdminService {
     private readonly marketRepository: Repository<Market>,
     @InjectRepository(AppVersion)
     private readonly versionRepository: Repository<AppVersion>,
+    @InjectRepository(BookingRequest)
+    private readonly bookingRequestRepository: Repository<BookingRequest>,
     private readonly jwtService: JwtService,
     private readonly authService: AuthService,
   ) {}
@@ -731,12 +676,17 @@ export class AdminService {
   }
 
   async getDashboardSummary(range = "week") {
-    const [users, stores, products, govs] = await Promise.all([
-      this.userRepository.find(),
-      this.storeRepository.find(),
-      this.productRepository.find(),
-      this.govRepository.find({ relations: ["districts", "districts.markets"] }),
-    ]);
+    const [users, stores, products, govs, totalBookings, monthlyBookings] =
+      await Promise.all([
+        this.userRepository.find(),
+        this.storeRepository.find(),
+        this.productRepository.find(),
+        this.govRepository.find({ relations: ["districts", "districts.markets"] }),
+        this.bookingRequestRepository.count(),
+        this.bookingRequestRepository.count({
+          where: { createdAt: MoreThanOrEqual(this.startOfMonth()) },
+        }),
+      ]);
 
     const pendingVerificationsCount = this.verifications.filter(
       (v) => v.status === "PENDING_AMBER" || v.status === "PENDING_BLUE",
@@ -804,7 +754,7 @@ export class AdminService {
         pendingRequestsTrend: 25,
         verifiedSellers: 841 + stores.filter((s) => s.isVerifiedBadge).length,
         verifiedSellersTrend: 8,
-        totalBookings: 12476 + this.bookings.length,
+        totalBookings,
         totalBookingsTrend: 12,
       },
       sidebarBadgeCount: pendingVerificationsCount,
@@ -831,7 +781,7 @@ export class AdminService {
       quickStats: {
         registeredSellers: 890 + stores.length,
         activeUsers: 5238 + users.filter((u) => u.isActive).length,
-        monthlyBookings: 1846 + this.bookings.length,
+        monthlyBookings,
         reportsAndIssues: 315 + this.reports.length,
         activeProducts: products.filter((p) => p.isActive).length,
       },
@@ -1165,8 +1115,23 @@ export class AdminService {
     return this.getGeoOverview();
   }
 
-  getBookings(query: { search?: string; status?: string }) {
-    let items = [...this.bookings];
+  /**
+   * قائمة طلبات الحجز الحقيقية (F7) — من جدول `booking_requests`، لا بيانات وهمية.
+   *
+   * ملاحظة: حالات المنصة الحقيقية SENT/SEEN/EXPIRED/WITHDRAWN فقط. لا «مكتمل».
+   * رقم المشتري مقنّع في القوائم.
+   */
+  async getBookings(query: { search?: string; status?: string }) {
+    const rows = await this.bookingRequestRepository.find({
+      relations: ["buyer", "store", "product"],
+      order: { createdAt: "DESC" },
+      take: 200,
+    });
+
+    let items: BookingDropRecord[] = rows.map((row) =>
+      this.mapBookingRequest(row),
+    );
+
     if (query.search) {
       const q = query.search.trim().toLowerCase();
       items = items.filter(
@@ -1183,29 +1148,104 @@ export class AdminService {
     return items;
   }
 
-  updateBookingStatus(
+  private mapBookingRequest(row: BookingRequest): BookingDropRecord {
+    return {
+      id: row.id,
+      bookingCode: row.referenceCode,
+      title: row.productTitle,
+      qatType: row.qatType,
+      qualityGrade: row.qualityGrade,
+      storeName: row.store?.storeName ?? "مفرش محذوف",
+      marketName: (row.store as any)?.market?.nameAr ?? "",
+      customerName: row.buyer?.fullName ?? "مشتري",
+      customerPhone: row.buyer?.phoneNumber
+        ? maskPhoneNumber(row.buyer.phoneNumber)
+        : "[NO_PHONE]",
+      price: Number(row.agreedPrice),
+      currency: row.currency,
+      priceUnit: row.priceUnit,
+      stockStatus: row.product?.stockStatus ?? null,
+      bookingStatus: row.status,
+      createdAtLabel: this.relativeTimeLabel(row.createdAt),
+      createdAt: new Date(row.createdAt).toISOString(),
+    };
+  }
+
+  private startOfMonth(): Date {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  }
+
+  private relativeTimeLabel(date: Date | string): string {
+    const diffMs = Date.now() - new Date(date).getTime();
+    const minutes = Math.floor(diffMs / 60000);
+    if (minutes < 1) return "الآن";
+    if (minutes < 60) return `منذ ${minutes} دقيقة`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `منذ ${hours} ساعة`;
+    const days = Math.floor(hours / 24);
+    return `منذ ${days} يوم`;
+  }
+
+  /**
+   * تحديث حالة الطلب من لوحة الإدارة.
+   *
+   * لا يُسمح بتعيين «مكتمل/مؤكد» (غير موجودين أصلاً). الإدارة قد تعلّم الطلب
+   * كمشاهَد (SEEN) أو تسحبه (WITHDRAWN). تحديث المخزون يبقى على المنتج المرتبط.
+   */
+  async updateBookingStatus(
     id: string,
     payload: {
-      bookingStatus?: BookingDropRecord["bookingStatus"];
+      bookingStatus?: "SEEN" | "WITHDRAWN";
       stockStatus?: StockStatus;
     },
     adminName: string,
   ) {
-    const item = this.bookings.find((b) => b.id === id);
-    if (!item) {
-      throw new NotFoundException("الحجز غير موجود");
+    const row = await this.bookingRequestRepository.findOne({
+      where: { id },
+      relations: ["buyer", "store", "product"],
+    });
+    if (!row) {
+      throw new NotFoundException("طلب الحجز غير موجود");
     }
-    if (payload.bookingStatus) item.bookingStatus = payload.bookingStatus;
-    if (payload.stockStatus) item.stockStatus = payload.stockStatus;
+
+    if (payload.bookingStatus) {
+      if (
+        payload.bookingStatus === "SEEN" &&
+        row.status !== "SENT" &&
+        row.status !== "SEEN"
+      ) {
+        throw new BadRequestException(
+          "يمكن تعليم الطلب كمشاهَد فقط من حالة «أُرسل»",
+        );
+      }
+      row.status = payload.bookingStatus;
+      if (payload.bookingStatus === "SEEN" && !row.seenAt) {
+        row.seenAt = new Date();
+      }
+    }
+
+    await this.bookingRequestRepository.save(row);
+
+    if (payload.stockStatus && row.productId) {
+      await this.productRepository.update(row.productId, {
+        stockStatus: payload.stockStatus,
+      });
+    }
 
     this.recordAudit(
       adminName,
-      "تحديث حالة حجز/قطفة",
+      "تحديث حالة طلب حجز",
       "UPDATE",
-      `${item.bookingCode} - ${item.title}`,
+      `${row.referenceCode} - ${row.productTitle}`,
       JSON.stringify(payload),
     );
-    return item;
+
+    const refreshed = await this.bookingRequestRepository.findOne({
+      where: { id },
+      relations: ["buyer", "store", "product"],
+    });
+    return this.mapBookingRequest(refreshed ?? row);
   }
 
   getReports(query: { search?: string; status?: string }) {

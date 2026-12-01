@@ -561,3 +561,69 @@ test("INT-12 الإشعارات: تُنشأ من الخادم، تُقرأ با�
   assert.equal(foreign.status, 200);
   assert.equal(foreign.json.data.updated, false);
 });
+test("INT-13 لوحة الإدارة: طلبات حجز حقيقية فقط وحالات المنصة الحقيقية", async () => {
+  requireServer();
+  const admin = await call("/admin/auth/login", {
+    method: "POST",
+    body: { password: process.env.ADMIN_PASSCODE || "123456" },
+  });
+  assert.equal(admin.status, 200);
+  const adminToken = admin.json.data.accessToken;
+
+  // أنشئ طلباً حقيقياً ليتأكد أنه يظهر للإدارة
+  const buyerToken = await loginWithOtp("+967770900321", "مشتري لوحة الإدارة");
+  const created = await call("/bookings/requests", {
+    method: "POST",
+    token: buyerToken,
+    body: { productId: PRODUCT_1, contactPref: "APP" },
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.json));
+  const realId = created.json.data.id;
+
+  const bookings = await call("/admin/bookings", { token: adminToken });
+  assert.equal(bookings.status, 200, JSON.stringify(bookings.json));
+  const rows = bookings.json.data;
+  assert.ok(Array.isArray(rows), "يجب أن تكون مصفوفة");
+  assert.ok(
+    rows.some((b) => b.id === realId),
+    "طلب الحجز الحقيقي يجب أن يظهر في لوحة الإدارة",
+  );
+  assert.ok(
+    !rows.some((b) => String(b.id).startsWith("bk-")),
+    "لا يجب أن تظهر أي حجوزات وهمية (bk-*)",
+  );
+  for (const row of rows) {
+    assert.ok(
+      ["SENT", "SEEN", "EXPIRED", "WITHDRAWN"].includes(row.bookingStatus),
+      `حالة غير معتمدة: ${row.bookingStatus}`,
+    );
+    assert.ok(
+      row.customerPhone.includes("***") || row.customerPhone === "[NO_PHONE]",
+      "رقم المشتري يجب أن يُقنَّع في لوحة الإدارة",
+    );
+  }
+
+  // الحالات الوهمية القديمة (مكتمل/مؤكد/قيد الانتظار/ملغي) يجب أن تُرفض
+  const fakeStatus = await call(`/admin/bookings/${realId}`, {
+    method: "PATCH",
+    token: adminToken,
+    body: { bookingStatus: "COMPLETED" },
+  });
+  assert.equal(fakeStatus.status, 400);
+
+  const seen = await call(`/admin/bookings/${realId}`, {
+    method: "PATCH",
+    token: adminToken,
+    body: { bookingStatus: "SEEN" },
+  });
+  assert.equal(seen.status, 200, JSON.stringify(seen.json));
+  assert.equal(seen.json.data.bookingStatus, "SEEN");
+
+  // لوحة المعلومات: أرقام حقيقية (لا 12476/1846)
+  const dashboard = await call("/admin/dashboard", { token: adminToken });
+  assert.equal(dashboard.status, 200);
+  assert.ok(
+    dashboard.json.data.kpis.totalBookings < 12476,
+    "عدّاد الحجوزات يجب أن يكون من قاعدة البيانات لا رقماً صلباً",
+  );
+});

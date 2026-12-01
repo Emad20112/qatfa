@@ -209,12 +209,15 @@ export class ToggleMarketDto {
 
 export class UpdateBookingDto {
   @ApiPropertyOptional({
-    enum: ["CONFIRMED", "PENDING", "COMPLETED", "CANCELLED"],
-    description: "حالة الحجز",
+    enum: ["SEEN", "WITHDRAWN"],
+    description:
+      "حالة طلب الحجز. لا توجد حالات «مكتمل/مؤكد» في المنصة — الحالات الحقيقية SENT/SEEN/EXPIRED/WITHDRAWN فقط.",
   })
   @IsOptional()
-  @IsIn(["CONFIRMED", "PENDING", "COMPLETED", "CANCELLED"])
-  bookingStatus?: "CONFIRMED" | "PENDING" | "COMPLETED" | "CANCELLED";
+  @IsIn(["SEEN", "WITHDRAWN"], {
+    message: "الحالة يجب أن تكون SEEN أو WITHDRAWN",
+  })
+  bookingStatus?: "SEEN" | "WITHDRAWN";
 
   @ApiPropertyOptional({ enum: StockStatus, description: "حالة توفر المخزون" })
   @IsOptional()
