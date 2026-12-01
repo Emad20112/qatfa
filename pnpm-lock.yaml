@@ -164,6 +164,7 @@ settings:
 
 overrides:
   '@fastify/middie>path-to-regexp': 8.4.2
+  '@fastify/static>content-disposition': 2.0.0
 
 importers:
 
@@ -1734,9 +1735,9 @@ packages:
   concat-map@0.0.1:
     resolution: {integrity: sha512-/Srv4dswyQNBfohGpz9o6Yb3Gz3SrUDqBH5rTuhGR7ahtlbYKnVxw2bCFMRljaA7EXHaXZ8wsHdodFvbkhKmqg==}
 
-  content-disposition@3.1.0:
-    resolution: {integrity: sha512-6lwVDK9bsenmMu7hxcLuUiu+FzFBDAdfQR1LKbE+SCo7/Qfpm2NG8X9f8AJgumfoVID/4r1stSxcmCeiT7pfkQ==}
-    engines: {node: '>=22'}
+  content-disposition@2.0.0:
+    resolution: {integrity: sha512-qqGFOrKmFP1lTfG24opOJFcTMza1BqyTSUKVbMGUP5uRsBH+C00Q1loOk+JSFshyRE0ji4HtCJeNN2WHWd6PGw==}
+    engines: {node: '>=18'}
 
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
@@ -3634,7 +3635,7 @@ snapshots:
       '@fastify/accept-negotiator': 2.1.2
       '@fastify/error': 4.3.0
       '@fastify/send': 4.2.1
-      content-disposition: 3.1.0
+      content-disposition: 2.0.0
       fastify-plugin: 6.0.1
       fastq: 1.20.3
       glob: 14.0.7
@@ -4594,7 +4595,7 @@ snapshots:
 
   concat-map@0.0.1: {}
 
-  content-disposition@3.1.0: {}
+  content-disposition@2.0.0: {}
 
   convert-source-map@2.0.0: {}
 
