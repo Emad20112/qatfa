@@ -218,6 +218,19 @@ interface PostgresSeed {
   database?: string;
 }
 
+function isSupabasePoolerTarget(seed: PostgresSeed): boolean {
+  let host = seed.host ?? "";
+  if (seed.url) {
+    try {
+      host = new URL(seed.url).hostname;
+    } catch {
+      return false;
+    }
+  }
+
+  return /^[a-z0-9-]+\.pooler\.supabase\.com\.?$/i.test(host.trim());
+}
+
 /**
  * هل نعمل داخل بيئة serverless قصيرة العمر؟
  * Vercel يضبط VERCEL=1 تلقائياً؛ لا نعتمد على NODE_ENV وحده لأن التشغيل
@@ -234,8 +247,8 @@ export function isServerlessRuntime(env: EnvLike): boolean {
 function buildPostgresConfig(env: EnvLike, seed: PostgresSeed): DatabaseConfig {
   const { isProduction } = seed;
 
-  // SSL: إلزامي في الإنتاج، واختياري محلياً. لا يُستخدم rejectUnauthorized=false
-  // بصورة صامتة في الإنتاج.
+  // SSL is required in production. Supabase's shared pooler is the explicit
+  // exception: keep TLS encryption, but default to not verifying its certificate chain.
   const sslEnabled = parseBoolean(env, "DB_SSL", isProduction);
   if (isProduction && !sslEnabled) {
     throw new DatabaseConfigurationError(
@@ -245,7 +258,7 @@ function buildPostgresConfig(env: EnvLike, seed: PostgresSeed): DatabaseConfig {
   const rejectUnauthorized = parseBoolean(
     env,
     "DB_SSL_REJECT_UNAUTHORIZED",
-    true,
+    !isSupabasePoolerTarget(seed),
   );
 
   return {
