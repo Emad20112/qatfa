@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -24,10 +25,16 @@ class WhatsAppBookingHelper {
   }
 
   /// توليد كود حجز منظم ومميز يسهل حفظه وتتبعه بين المشتري والمقاوتي
+  /// [F1]: يُفضل دائماً استخدام كود الحجز الموثق المولد من الخادم (referenceCode)
+  @Deprecated(
+    'Use server-generated referenceCode from booking request where available',
+  )
   static String generateBookingCode(String sourceId, {DateTime? date}) {
     final now = date ?? DateTime.now();
     final cleanId = sourceId.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
-    final suffix = cleanId.isNotEmpty ? cleanId : now.millisecondsSinceEpoch.toString().substring(8);
+    final suffix = cleanId.isNotEmpty
+        ? cleanId
+        : now.millisecondsSinceEpoch.toString().substring(8);
     return 'QTF-${now.year}-$suffix';
   }
 
@@ -53,7 +60,9 @@ class WhatsAppBookingHelper {
     buffer.writeln('🌱 القطفة: $dropTitle');
     buffer.writeln('🌿 النوع والجودة: $qatType ($qualityGrade)');
     buffer.writeln('💰 السعر المعروض: $price');
-    final marketDisplay = marketName.startsWith('سوق') ? marketName : 'سوق $marketName';
+    final marketDisplay = marketName.startsWith('سوق')
+        ? marketName
+        : 'سوق $marketName';
     buffer.writeln('📍 مفرش المقاوتي: $sellerName - $marketDisplay');
     if (stallLocation != null && stallLocation.trim().isNotEmpty) {
       buffer.writeln('🏷️ موقع المفرش: $stallLocation');
@@ -68,7 +77,9 @@ class WhatsAppBookingHelper {
       buffer.writeln('📱 هاتف المشتري: $buyerPhone');
     }
     buffer.writeln('');
-    buffer.writeln('هل القطفة لا زالت متوفرة وجاهزة للاستلام المباشر كاش من المفرش؟');
+    buffer.writeln(
+      'هل القطفة لا زالت متوفرة وجاهزة للاستلام المباشر كاش من المفرش؟',
+    );
 
     return buffer.toString();
   }
@@ -122,7 +133,9 @@ class WhatsAppBookingHelper {
     final encodedMessage = Uri.encodeComponent(message);
 
     // الرابط المباشر لتطبيق واتساب مع الرابط الاحتياطي للويب
-    final appUri = Uri.parse('whatsapp://send?phone=$cleanNumber&text=$encodedMessage');
+    final appUri = Uri.parse(
+      'whatsapp://send?phone=$cleanNumber&text=$encodedMessage',
+    );
     final webUri = Uri.parse('https://wa.me/$cleanNumber?text=$encodedMessage');
 
     try {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/responsive/text_scaler_boundary.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -22,8 +23,10 @@ class OtpVerificationScreen extends StatefulWidget {
 }
 
 class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
-  final List<TextEditingController> _controllers =
-      List.generate(6, (_) => TextEditingController());
+  final List<TextEditingController> _controllers = List.generate(
+    6,
+    (_) => TextEditingController(),
+  );
   final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
 
   @override
@@ -63,7 +66,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     final code = _getEnteredCode();
     if (code.length != 6) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('يرجى إدخال رمز التحقق المكون من 6 أرقام')),
+        const SnackBar(
+          content: Text('يرجى إدخال رمز التحقق المكون من 6 أرقام'),
+        ),
       );
       return;
     }
@@ -92,9 +97,15 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
           backgroundColor: AppColors.primaryGreenDark,
           content: Row(
             children: [
-              const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+              const Icon(
+                Icons.check_circle_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
               const SizedBox(width: 8),
-              Text('أهلاً بك يا ${widget.viewModel.user?.fullName ?? "مستخدم قطفة"}، تم تسجيل الدخول بنجاح!'),
+              Text(
+                'أهلاً بك يا ${widget.viewModel.user?.fullName ?? "مستخدم قطفة"}، تم تسجيل الدخول بنجاح!',
+              ),
             ],
           ),
         ),
@@ -126,7 +137,11 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
               elevation: 0,
               centerTitle: true,
               leading: IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+                icon: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
                 onPressed: () => Navigator.of(context).maybePop(),
               ),
               title: const Text(
@@ -153,10 +168,14 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                           width: 64,
                           height: 64,
                           decoration: BoxDecoration(
-                            color: AppColors.primaryGreen.withValues(alpha: 0.1),
+                            color: AppColors.primaryGreen.withValues(
+                              alpha: 0.1,
+                            ),
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: AppColors.primaryGreen.withValues(alpha: 0.25),
+                              color: AppColors.primaryGreen.withValues(
+                                alpha: 0.25,
+                              ),
                               width: 2,
                             ),
                           ),
@@ -174,9 +193,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                         'أدخل رمز التحقق (OTP)',
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.primaryGreenDark,
-                            ),
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.primaryGreenDark,
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.s6),
                       Text(
@@ -218,11 +237,15 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                                   contentPadding: EdgeInsets.zero,
                                   border: OutlineInputBorder(
                                     borderRadius: AppSpacing.radius12,
-                                    borderSide: const BorderSide(color: AppColors.lightBorder),
+                                    borderSide: const BorderSide(
+                                      color: AppColors.lightBorder,
+                                    ),
                                   ),
                                   enabledBorder: OutlineInputBorder(
                                     borderRadius: AppSpacing.radius12,
-                                    borderSide: const BorderSide(color: AppColors.lightBorder),
+                                    borderSide: const BorderSide(
+                                      color: AppColors.lightBorder,
+                                    ),
                                   ),
                                   focusedBorder: OutlineInputBorder(
                                     borderRadius: AppSpacing.radius12,
@@ -251,7 +274,11 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.error_outline_rounded, color: Colors.red.shade700, size: 18),
+                              Icon(
+                                Icons.error_outline_rounded,
+                                color: Colors.red.shade700,
+                                size: 18,
+                              ),
                               const SizedBox(width: AppSpacing.s8),
                               Expanded(
                                 child: Text(
@@ -276,16 +303,25 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                           onTap: () => _useQuickCode(vm.demoOtp!),
                           borderRadius: AppSpacing.radius12,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFFF0FDF4),
                               borderRadius: AppSpacing.radius12,
-                              border: Border.all(color: const Color(0xFF86EFAC)),
+                              border: Border.all(
+                                color: const Color(0xFF86EFAC),
+                              ),
                             ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.flash_on_rounded, color: Color(0xFF15803D), size: 18),
+                                const Icon(
+                                  Icons.flash_on_rounded,
+                                  color: Color(0xFF15803D),
+                                  size: 18,
+                                ),
                                 const SizedBox(width: AppSpacing.s6),
                                 Text(
                                   'تعبئة تلقائية للرمز التجريبي: [${vm.demoOtp}]',
@@ -306,7 +342,11 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                       QatfaPrimaryButton(
                         label: 'تأكيد ودخول',
                         isLoading: vm.isLoading,
-                        leadingIcon: const Icon(Icons.check_circle_outline_rounded, color: Colors.white, size: 18),
+                        leadingIcon: const Icon(
+                          Icons.check_circle_outline_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
                         onPressed: _handleVerify,
                       ),
 
@@ -326,7 +366,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                             )
                           else
                             TextButton.icon(
-                              onPressed: vm.canResend ? () => vm.resendOtp() : null,
+                              onPressed: vm.canResend
+                                  ? () => vm.resendOtp()
+                                  : null,
                               icon: const Icon(Icons.refresh_rounded, size: 16),
                               label: const Text(
                                 'إعادة إرسال رمز جديد',

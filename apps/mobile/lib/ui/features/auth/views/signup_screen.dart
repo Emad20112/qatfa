@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -38,7 +39,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
   void initState() {
     super.initState();
     _ownsViewModel = widget.viewModel == null;
-    _viewModel = widget.viewModel ??
+    _viewModel =
+        widget.viewModel ??
         AuthViewModel(initialRole: widget.initialRole ?? 'CUSTOMER');
     if (widget.initialRole != null) {
       _viewModel.setRole(widget.initialRole!);
@@ -63,9 +65,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     final phone = _phoneController.text.trim();
 
     if (fullName.length < 2) {
-      setState(
-        () => _localError = 'يرجى إدخال الاسم الكامل (حرفين على الأقل)',
-      );
+      setState(() => _localError = 'يرجى إدخال الاسم الكامل (حرفين على الأقل)');
       return;
     }
     if (!AuthViewModel.isValidYemeniPhone(phone)) {
@@ -83,10 +83,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     }
 
     // لا اسم مستخدم ولا كلمة مرور: الاسم + الهاتف ثم رمز التحقق OTP.
-    final success = await _viewModel.register(
-      fullName: fullName,
-      phone: phone,
-    );
+    final success = await _viewModel.register(fullName: fullName, phone: phone);
 
     if (success && mounted) {
       widget.onSignUpSuccess?.call();
@@ -94,9 +91,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
           (_viewModel.user?.storeId == null ||
               _viewModel.user!.storeId!.isEmpty)) {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (_) => const SellerOnboardingScreen(),
-          ),
+          MaterialPageRoute(builder: (_) => const SellerOnboardingScreen()),
         );
         return;
       }
@@ -198,10 +193,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final titleCol =
-        isDark ? AppColors.darkTextPrimary : const Color(0xFF0F172A);
-    final secondaryCol =
-        isDark ? AppColors.darkTextSecondary : const Color(0xFF475569);
+    final titleCol = isDark
+        ? AppColors.darkTextPrimary
+        : const Color(0xFF0F172A);
+    final secondaryCol = isDark
+        ? AppColors.darkTextSecondary
+        : const Color(0xFF475569);
 
     return ListenableBuilder(
       listenable: _viewModel,
@@ -226,9 +223,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               Row(
                 children: [
                   Icon(
-                    isSeller
-                        ? Icons.storefront_rounded
-                        : Icons.person_rounded,
+                    isSeller ? Icons.storefront_rounded : Icons.person_rounded,
                     size: 21,
                     color: const Color(0xFF0D4E26),
                   ),
@@ -309,9 +304,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         GestureDetector(
-                          onTap: () => setState(
-                            () => _acceptedTerms = !_acceptedTerms,
-                          ),
+                          onTap: () =>
+                              setState(() => _acceptedTerms = !_acceptedTerms),
                           child: Text(
                             'أوافق على ',
                             style: TextStyle(
@@ -353,7 +347,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
               // زر إنشاء حساب
               QatfaAuthSubmitButton(
                 key: const Key('signup_submit_button'),
-                label: _viewModel.isLoading ? 'جارٍ إنشاء الحساب...' : 'إنشاء حساب',
+                label: _viewModel.isLoading
+                    ? 'جارٍ إنشاء الحساب...'
+                    : 'إنشاء حساب',
                 icon: Icons.person_add_alt_1_rounded,
                 isLoading: _viewModel.isLoading,
                 onPressed: _handleSignUp,

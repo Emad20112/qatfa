@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -91,18 +92,27 @@ class BookingCard extends StatelessWidget {
                       const SizedBox(height: AppSpacing.s2),
                       Row(
                         children: [
-                          Icon(Icons.person_outline_rounded, size: 14, color: colors.textSecondary),
+                          Icon(
+                            Icons.person_outline_rounded,
+                            size: 14,
+                            color: colors.textSecondary,
+                          ),
                           const SizedBox(width: AppSpacing.s4),
                           Text(
                             sellerName,
-                            style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colors.textSecondary,
+                            ),
                           ),
                         ],
                       ),
                       const SizedBox(height: AppSpacing.s4),
                       Text(
                         '$price ر.ي',
-                        style: AppTypography.priceTagMedium(color: colors.agate),
+                        style: AppTypography.priceTagMedium(
+                          color: colors.agate,
+                        ),
                       ),
                       Text(
                         'الكمية: $quantity',
@@ -126,10 +136,17 @@ class BookingCard extends StatelessWidget {
                       children: [
                         Text(
                           dateText,
-                          style: TextStyle(fontSize: 10.5, color: colors.textSecondary),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: colors.textSecondary,
+                          ),
                         ),
                         const SizedBox(width: AppSpacing.s4),
-                        Icon(Icons.calendar_today_outlined, size: 12, color: colors.textSecondary),
+                        Icon(
+                          Icons.calendar_today_outlined,
+                          size: 12,
+                          color: colors.textSecondary,
+                        ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.s2),
@@ -164,10 +181,15 @@ class BookingCard extends StatelessWidget {
           onPressed: onRateTap,
           style: OutlinedButton.styleFrom(
             side: BorderSide(color: colors.primary.withValues(alpha: 0.3)),
-            shape: const RoundedRectangleBorder(borderRadius: AppSpacing.radiusFull),
+            shape: const RoundedRectangleBorder(
+              borderRadius: AppSpacing.radiusFull,
+            ),
           ),
           icon: const Icon(Icons.star_outline_rounded, size: 16),
-          label: Text('تقييم التجربة', style: TextStyle(color: colors.primary, fontSize: 13)),
+          label: Text(
+            'تقييم التجربة',
+            style: TextStyle(color: colors.primary, fontSize: 13),
+          ),
         ),
       );
     }
@@ -183,10 +205,15 @@ class BookingCard extends StatelessWidget {
                 style: TextButton.styleFrom(
                   backgroundColor: colors.statusSoldOut.withValues(alpha: 0.1),
                   foregroundColor: colors.statusSoldOut,
-                  shape: const RoundedRectangleBorder(borderRadius: AppSpacing.radiusFull),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppSpacing.radiusFull,
+                  ),
                 ),
                 icon: const Icon(Icons.close_rounded, size: 16),
-                label: const Text('إلغاء الحجز', style: TextStyle(fontSize: 12.5)),
+                label: const Text(
+                  'إلغاء الحجز',
+                  style: TextStyle(fontSize: 12.5),
+                ),
               ),
             ),
           )
@@ -230,9 +257,14 @@ class BookingCard extends StatelessWidget {
                 style: TextButton.styleFrom(
                   backgroundColor: colors.primaryContainer,
                   foregroundColor: colors.primary,
-                  shape: const RoundedRectangleBorder(borderRadius: AppSpacing.radiusFull),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppSpacing.radiusFull,
+                  ),
                 ),
-                child: const Text('عرض التفاصيل', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                child: const Text(
+                  'عرض التفاصيل',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                ),
               ),
             ),
           ),

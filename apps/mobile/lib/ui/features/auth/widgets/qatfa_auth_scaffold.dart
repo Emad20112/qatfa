@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/responsive/text_scaler_boundary.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -26,11 +27,11 @@ class QatfaAuthScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scaffoldBg =
-        isDark ? AppColors.darkScaffold : const Color(0xFFF3F6F4);
+    final scaffoldBg = isDark
+        ? AppColors.darkScaffold
+        : const Color(0xFFF3F6F4);
     final cardBg = isDark ? AppColors.darkSurface : Colors.white;
-    final cardBorder =
-        isDark ? AppColors.darkBorder : const Color(0xFFE5ECE7);
+    final cardBorder = isDark ? AppColors.darkBorder : const Color(0xFFE5ECE7);
     final hasOverlap = headerOverlapWidget != null;
 
     return Directionality(
@@ -114,8 +115,7 @@ class QatfaAuthScaffold extends StatelessWidget {
                                       ),
                                       decoration: BoxDecoration(
                                         color: cardBg,
-                                        borderRadius:
-                                            BorderRadius.circular(20),
+                                        borderRadius: BorderRadius.circular(20),
                                         border: Border.all(
                                           color: cardBorder,
                                           width: 1,
@@ -123,8 +123,9 @@ class QatfaAuthScaffold extends StatelessWidget {
                                         boxShadow: [
                                           BoxShadow(
                                             color: isDark
-                                                ? Colors.black
-                                                    .withValues(alpha: 0.25)
+                                                ? Colors.black.withValues(
+                                                    alpha: 0.25,
+                                                  )
                                                 : const Color(0x0E0A3B1E),
                                             blurRadius: 22,
                                             offset: const Offset(0, 8),
@@ -193,11 +194,7 @@ class _AuthHeroHeader extends StatelessWidget {
       width: double.infinity,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            Color(0xFF0A4A23),
-            Color(0xFF0E5A2B),
-            Color(0xFF146833),
-          ],
+          colors: [Color(0xFF0A4A23), Color(0xFF0E5A2B), Color(0xFF146833)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -207,9 +204,7 @@ class _AuthHeroHeader extends StatelessWidget {
           // أفق صنعاء التراثي الشفاف في خلفية الهيدر
           Positioned.fill(
             child: IgnorePointer(
-              child: CustomPaint(
-                painter: _HeaderSkylineAndLeavesPainter(),
-              ),
+              child: CustomPaint(painter: _HeaderSkylineAndLeavesPainter()),
             ),
           ),
           SafeArea(
@@ -243,7 +238,8 @@ class _AuthHeroHeader extends StatelessWidget {
                               button: true,
                               label: 'رجوع',
                               child: InkWell(
-                                onTap: onBack ??
+                                onTap:
+                                    onBack ??
                                     () => Navigator.of(context).maybePop(),
                                 borderRadius: BorderRadius.circular(999),
                                 child: Container(
@@ -253,8 +249,9 @@ class _AuthHeroHeader extends StatelessWidget {
                                     color: Colors.white.withValues(alpha: 0.14),
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.24),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.24,
+                                      ),
                                     ),
                                   ),
                                   child: const Icon(
@@ -311,11 +308,7 @@ class _AuthHeroHeader extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.eco_rounded,
-              color: Color(0xFF4ADE80),
-              size: 28,
-            ),
+            const Icon(Icons.eco_rounded, color: Color(0xFF4ADE80), size: 28),
             const SizedBox(width: 4),
             Text(
               'قطفة',
@@ -361,8 +354,7 @@ class QatfaAuthRoleToggle extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final containerBg = isDark ? AppColors.darkSurfaceElevated : Colors.white;
-    final borderCol =
-        isDark ? AppColors.darkBorder : const Color(0xFFE3EAE5);
+    final borderCol = isDark ? AppColors.darkBorder : const Color(0xFFE3EAE5);
 
     return Container(
       height: 48,
@@ -426,8 +418,9 @@ class _RolePillItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final activeBg = const Color(0xFF0D4E26);
-    final inactiveText =
-        isDark ? AppColors.darkTextSecondary : const Color(0xFF334155);
+    final inactiveText = isDark
+        ? AppColors.darkTextSecondary
+        : const Color(0xFF334155);
 
     return Material(
       color: Colors.transparent,
@@ -499,16 +492,17 @@ class QatfaAuthTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fillCol =
-        isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF3F6F4);
-    final borderCol =
-        isDark ? AppColors.darkBorder : const Color(0xFFE7ECE9);
-    final textCol =
-        isDark ? AppColors.darkTextPrimary : const Color(0xFF1E293B);
-    final hintCol =
-        isDark ? AppColors.darkTextMuted : const Color(0xFF7C8A83);
-    final iconCol =
-        isDark ? AppColors.darkTextSecondary : const Color(0xFF64748B);
+    final fillCol = isDark
+        ? AppColors.darkSurfaceElevated
+        : const Color(0xFFF3F6F4);
+    final borderCol = isDark ? AppColors.darkBorder : const Color(0xFFE7ECE9);
+    final textCol = isDark
+        ? AppColors.darkTextPrimary
+        : const Color(0xFF1E293B);
+    final hintCol = isDark ? AppColors.darkTextMuted : const Color(0xFF7C8A83);
+    final iconCol = isDark
+        ? AppColors.darkTextSecondary
+        : const Color(0xFF64748B);
 
     return TextField(
       controller: controller,
@@ -553,10 +547,7 @@ class QatfaAuthTextField extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: Color(0xFF058A42),
-            width: 1.5,
-          ),
+          borderSide: const BorderSide(color: Color(0xFF058A42), width: 1.5),
         ),
       ),
     );
@@ -588,8 +579,8 @@ class QatfaAuthSubmitButton extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           backgroundColor: const Color(0xFF058A42),
           foregroundColor: Colors.white,
-          disabledBackgroundColor:
-              const Color(0xFF058A42).withValues(alpha: 0.6),
+          disabledBackgroundColor: const Color(0xFF058A42)
+              .withValues(alpha: 0.6),
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -644,10 +635,10 @@ class QatfaAuthFooterDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final lineCol =
-        isDark ? AppColors.darkBorder : const Color(0xFFD5DFD9);
-    final promptCol =
-        isDark ? AppColors.darkTextSecondary : const Color(0xFF526059);
+    final lineCol = isDark ? AppColors.darkBorder : const Color(0xFFD5DFD9);
+    final promptCol = isDark
+        ? AppColors.darkTextSecondary
+        : const Color(0xFF526059);
 
     return Row(
       children: [
@@ -708,12 +699,42 @@ class _HeaderSkylineAndLeavesPainter extends CustomPainter {
 
     // مبانٍ تراثية مبسطة على امتداد العرض العلوي
     final buildings = <Rect>[
-      Rect.fromLTWH(size.width * 0.03, size.height * 0.16, 26, size.height * 0.56),
-      Rect.fromLTWH(size.width * 0.11, size.height * 0.24, 34, size.height * 0.48),
-      Rect.fromLTWH(size.width * 0.21, size.height * 0.12, 28, size.height * 0.60),
-      Rect.fromLTWH(size.width * 0.72, size.height * 0.15, 28, size.height * 0.57),
-      Rect.fromLTWH(size.width * 0.81, size.height * 0.22, 34, size.height * 0.50),
-      Rect.fromLTWH(size.width * 0.90, size.height * 0.18, 24, size.height * 0.54),
+      Rect.fromLTWH(
+        size.width * 0.03,
+        size.height * 0.16,
+        26,
+        size.height * 0.56,
+      ),
+      Rect.fromLTWH(
+        size.width * 0.11,
+        size.height * 0.24,
+        34,
+        size.height * 0.48,
+      ),
+      Rect.fromLTWH(
+        size.width * 0.21,
+        size.height * 0.12,
+        28,
+        size.height * 0.60,
+      ),
+      Rect.fromLTWH(
+        size.width * 0.72,
+        size.height * 0.15,
+        28,
+        size.height * 0.57,
+      ),
+      Rect.fromLTWH(
+        size.width * 0.81,
+        size.height * 0.22,
+        34,
+        size.height * 0.50,
+      ),
+      Rect.fromLTWH(
+        size.width * 0.90,
+        size.height * 0.18,
+        24,
+        size.height * 0.54,
+      ),
     ];
     for (final rect in buildings) {
       canvas.drawRRect(
@@ -727,10 +748,28 @@ class _HeaderSkylineAndLeavesPainter extends CustomPainter {
       ..color = const Color(0xFF22C55E).withValues(alpha: 0.28)
       ..style = PaintingStyle.fill;
 
-    _drawLeaf(canvas, Offset(size.width - 14, size.height * 0.26), 28, -0.5, leafPaint);
-    _drawLeaf(canvas, Offset(size.width - 28, size.height * 0.36), 20, -1.0, leafPaint);
+    _drawLeaf(
+      canvas,
+      Offset(size.width - 14, size.height * 0.26),
+      28,
+      -0.5,
+      leafPaint,
+    );
+    _drawLeaf(
+      canvas,
+      Offset(size.width - 28, size.height * 0.36),
+      20,
+      -1.0,
+      leafPaint,
+    );
     _drawLeaf(canvas, Offset(16, size.height * 0.72), 26, 0.7, leafPaint);
-    _drawLeaf(canvas, Offset(size.width - 14, size.height * 0.76), 24, -0.8, leafPaint);
+    _drawLeaf(
+      canvas,
+      Offset(size.width - 14, size.height * 0.76),
+      24,
+      -0.8,
+      leafPaint,
+    );
   }
 
   void _drawLeaf(
@@ -765,8 +804,9 @@ class _BottomAuthDecorPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final skylinePaint = Paint()
-      ..color = (isDark ? Colors.white : const Color(0xFF0E5A2B))
-          .withValues(alpha: isDark ? 0.04 : 0.05)
+      ..color = (isDark ? Colors.white : const Color(0xFF0E5A2B)).withValues(
+        alpha: isDark ? 0.04 : 0.05,
+      )
       ..style = PaintingStyle.fill;
 
     // أفق خفيف في الأسفل
@@ -852,14 +892,10 @@ class QatfaAuthErrorBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: isDark
-            ? const Color(0xFF3F1515)
-            : const Color(0xFFFEF2F2),
+        color: isDark ? const Color(0xFF3F1515) : const Color(0xFFFEF2F2),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isDark
-              ? const Color(0xFF7F1D1D)
-              : const Color(0xFFFECACA),
+          color: isDark ? const Color(0xFF7F1D1D) : const Color(0xFFFECACA),
         ),
       ),
       child: Row(

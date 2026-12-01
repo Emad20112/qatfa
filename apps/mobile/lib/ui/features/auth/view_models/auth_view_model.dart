@@ -1,15 +1,11 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../../../../data/models/auth_models.dart';
 import '../../../../data/repositories/auth_repository.dart';
 
-enum AuthStatus {
-  initial,
-  loading,
-  otpSent,
-  authenticated,
-  error,
-}
+enum AuthStatus { initial, loading, otpSent, authenticated, error }
 
 class AuthViewModel extends ChangeNotifier {
   final IAuthRepository _authRepository;
@@ -24,14 +20,17 @@ class AuthViewModel extends ChangeNotifier {
   int _resendCountdown = 0;
   Timer? _countdownTimer;
 
-  AuthViewModel({IAuthRepository? authRepository, String initialRole = 'CUSTOMER'})
-      : _authRepository = authRepository ?? AuthRepository(),
-        _selectedRole = initialRole;
+  AuthViewModel({
+    IAuthRepository? authRepository,
+    String initialRole = 'CUSTOMER',
+  }) : _authRepository = authRepository ?? AuthRepository(),
+       _selectedRole = initialRole;
 
   AuthStatus get status => _status;
   bool get isLoading => _status == AuthStatus.loading;
   bool get isOtpSent => _status == AuthStatus.otpSent;
-  bool get isAuthenticated => _status == AuthStatus.authenticated && _user != null;
+  bool get isAuthenticated =>
+      _status == AuthStatus.authenticated && _user != null;
   String? get errorMessage => _errorMessage;
   String get phoneNumber => _phoneNumber;
   String get fullName => _fullName;
@@ -112,6 +111,7 @@ class AuthViewModel extends ChangeNotifier {
 
     return requestOtp(phone: trimmedPhone);
   }
+
   /// تحديد مزود الخدمة اليمني وفق البادئة
   static String getYemeniOperator(String raw) {
     final cleaned = cleanPhone(raw);
@@ -133,10 +133,7 @@ class AuthViewModel extends ChangeNotifier {
   }
 
   /// طلب إرسال رمز التحقق OTP (لاستعادة الحساب أو الدخول السريع)
-  Future<bool> requestOtp({
-    required String phone,
-    String? name,
-  }) async {
+  Future<bool> requestOtp({required String phone, String? name}) async {
     final trimmedPhone = phone.trim();
     if (!isValidYemeniPhone(trimmedPhone)) {
       _errorMessage =

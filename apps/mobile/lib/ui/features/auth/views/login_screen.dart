@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -36,7 +37,8 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     _ownsViewModel = widget.viewModel == null;
-    _viewModel = widget.viewModel ??
+    _viewModel =
+        widget.viewModel ??
         AuthViewModel(initialRole: widget.initialRole ?? 'CUSTOMER');
     if (widget.initialRole != null) {
       _viewModel.setRole(widget.initialRole!);
@@ -75,9 +77,7 @@ class _LoginScreenState extends State<LoginScreen> {
           (_viewModel.user?.storeId == null ||
               _viewModel.user!.storeId!.isEmpty)) {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (_) => const SellerOnboardingScreen(),
-          ),
+          MaterialPageRoute(builder: (_) => const SellerOnboardingScreen()),
         );
         return;
       }
@@ -136,8 +136,9 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final titleCol =
-        isDark ? AppColors.darkTextPrimary : const Color(0xFF0F172A);
+    final titleCol = isDark
+        ? AppColors.darkTextPrimary
+        : const Color(0xFF0F172A);
 
     return ListenableBuilder(
       listenable: _viewModel,
