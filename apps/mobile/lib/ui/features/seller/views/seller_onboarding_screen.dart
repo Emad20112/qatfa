@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/responsive/text_scaler_boundary.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -27,7 +28,8 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
   late String _selectedMarket;
 
   final TextEditingController _storeNameController = TextEditingController();
-  final TextEditingController _stallLocationController = TextEditingController();
+  final TextEditingController _stallLocationController =
+      TextEditingController();
   final TextEditingController _whatsappController = TextEditingController();
 
   bool _isSaving = false;
@@ -40,7 +42,8 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
     _selectedGov = StoresService.yemeniGeoData.keys.first;
     final districts = StoresService.yemeniGeoData[_selectedGov]!.keys;
     _selectedDistrict = districts.first;
-    final markets = StoresService.yemeniGeoData[_selectedGov]![_selectedDistrict]!;
+    final markets =
+        StoresService.yemeniGeoData[_selectedGov]![_selectedDistrict]!;
     _selectedMarket = markets.first;
 
     // استيراد بيانات المستخدم الحالي إن وجدت
@@ -67,7 +70,8 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
       _selectedGov = newGov;
       final districts = StoresService.yemeniGeoData[_selectedGov]!.keys;
       _selectedDistrict = districts.first;
-      final markets = StoresService.yemeniGeoData[_selectedGov]![_selectedDistrict]!;
+      final markets =
+          StoresService.yemeniGeoData[_selectedGov]![_selectedDistrict]!;
       _selectedMarket = markets.first;
     });
   }
@@ -76,7 +80,8 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
     if (newDistrict == null || newDistrict == _selectedDistrict) return;
     setState(() {
       _selectedDistrict = newDistrict;
-      final markets = StoresService.yemeniGeoData[_selectedGov]![_selectedDistrict]!;
+      final markets =
+          StoresService.yemeniGeoData[_selectedGov]![_selectedDistrict]!;
       _selectedMarket = markets.first;
     });
   }
@@ -92,7 +97,9 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
     }
 
     if (stallLocation.isEmpty) {
-      setState(() => _errorMessage = 'يرجى إدخال رقم أو موقع المفرش داخل السوق');
+      setState(
+        () => _errorMessage = 'يرجى إدخال رقم أو موقع المفرش داخل السوق',
+      );
       return;
     }
 
@@ -115,25 +122,28 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
         phoneWhatsapp: whatsapp.isNotEmpty ? whatsapp : phone,
       );
 
-      final storeId = result['id']?.toString() ?? 'store_${DateTime.now().millisecondsSinceEpoch}';
+      final storeId =
+          result['id']?.toString() ??
+          'store_${DateTime.now().millisecondsSinceEpoch}';
 
       // تحديث الجلسة وحفظ التغييرات بالجهاز
-      final updatedUser = (currentUser ??
-              AuthUser(
-                id: 'usr_${DateTime.now().millisecondsSinceEpoch}',
-                phoneNumber: phone,
-                fullName: storeName,
+      final updatedUser =
+          (currentUser ??
+                  AuthUser(
+                    id: 'usr_${DateTime.now().millisecondsSinceEpoch}',
+                    phoneNumber: phone,
+                    fullName: storeName,
+                    role: 'SELLER',
+                  ))
+              .copyWith(
                 role: 'SELLER',
-              ))
-          .copyWith(
-        role: 'SELLER',
-        storeId: storeId,
-        storeName: storeName,
-        marketName: _selectedMarket,
-        stallLocation: stallLocation,
-        governorate: _selectedGov,
-        district: _selectedDistrict,
-      );
+                storeId: storeId,
+                storeName: storeName,
+                marketName: _selectedMarket,
+                stallLocation: stallLocation,
+                governorate: _selectedGov,
+                district: _selectedDistrict,
+              );
 
       await AuthSession.instance.updateUser(updatedUser);
 
@@ -144,7 +154,11 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
           backgroundColor: AppColors.primaryGreenDark,
           content: Row(
             children: [
-              const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+              const Icon(
+                Icons.check_circle_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text('تم توثيق $storeName في $_selectedMarket بنجاح!'),
@@ -183,12 +197,18 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
     final bgLight = isDark ? const Color(0xFF0F172A) : const Color(0xFFF6F8F6);
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textSecondary = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF64748B);
     final inputBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAF8);
-    final borderCol = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final borderCol = isDark
+        ? const Color(0xFF334155)
+        : const Color(0xFFE2E8F0);
 
-    final availableDistricts = StoresService.yemeniGeoData[_selectedGov]!.keys.toList();
-    final availableMarkets = StoresService.yemeniGeoData[_selectedGov]![_selectedDistrict]!;
+    final availableDistricts = StoresService.yemeniGeoData[_selectedGov]!.keys
+        .toList();
+    final availableMarkets =
+        StoresService.yemeniGeoData[_selectedGov]![_selectedDistrict]!;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -232,16 +252,25 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
                                 decoration: BoxDecoration(
                                   color: Colors.white.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.25),
+                                  ),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: const [
-                                    Icon(Icons.storefront_rounded, size: 16, color: Color(0xFFFBBF24)),
+                                    Icon(
+                                      Icons.storefront_rounded,
+                                      size: 16,
+                                      color: Color(0xFFFBBF24),
+                                    ),
                                     SizedBox(width: 6),
                                     Text(
                                       'حساب مقاوِتي / بائع',
@@ -255,8 +284,12 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
                                 ),
                               ),
                               IconButton(
-                                onPressed: () => Navigator.of(context).maybePop(),
-                                icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                                onPressed: () =>
+                                    Navigator.of(context).maybePop(),
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  color: Colors.white70,
+                                ),
                               ),
                             ],
                           ),
@@ -288,7 +321,9 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
                 Transform.translate(
                   offset: const Offset(0, -20),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.s16,
+                    ),
                     child: Container(
                       padding: const EdgeInsets.all(AppSpacing.s20),
                       decoration: BoxDecoration(
@@ -311,16 +346,23 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: AppColors.statusDanger.withValues(alpha: 0.1),
+                                color: AppColors.statusDanger.withValues(
+                                  alpha: 0.1,
+                                ),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: AppColors.statusDanger.withValues(alpha: 0.3),
+                                  color: AppColors.statusDanger.withValues(
+                                    alpha: 0.3,
+                                  ),
                                 ),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.error_outline_rounded,
-                                      color: AppColors.statusDanger, size: 20),
+                                  const Icon(
+                                    Icons.error_outline_rounded,
+                                    color: AppColors.statusDanger,
+                                    size: 20,
+                                  ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
@@ -339,7 +381,11 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
                           ],
 
                           // عنوان القسم الأول
-                          _sectionHeader('الموقع الجغرافي والسوق', Icons.location_on_rounded, textPrimary),
+                          _sectionHeader(
+                            'الموقع الجغرافي والسوق',
+                            Icons.location_on_rounded,
+                            textPrimary,
+                          ),
                           const SizedBox(height: AppSpacing.s12),
 
                           // المحافظة
@@ -350,7 +396,13 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
                             items: StoresService.yemeniGeoData.keys.map((gov) {
                               return DropdownMenuItem(
                                 value: gov,
-                                child: Text(gov, style: TextStyle(fontSize: 13.5, color: textPrimary)),
+                                child: Text(
+                                  gov,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    color: textPrimary,
+                                  ),
+                                ),
                               );
                             }).toList(),
                             onChanged: _onGovChanged,
@@ -366,7 +418,13 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
                             items: availableDistricts.map((dist) {
                               return DropdownMenuItem(
                                 value: dist,
-                                child: Text(dist, style: TextStyle(fontSize: 13.5, color: textPrimary)),
+                                child: Text(
+                                  dist,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    color: textPrimary,
+                                  ),
+                                ),
                               );
                             }).toList(),
                             onChanged: _onDistrictChanged,
@@ -375,18 +433,29 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
                           const SizedBox(height: AppSpacing.s12),
 
                           // السوق
-                          _fieldLabel('السوق الذي يتواجد فيه مفرشك', textPrimary),
+                          _fieldLabel(
+                            'السوق الذي يتواجد فيه مفرشك',
+                            textPrimary,
+                          ),
                           const SizedBox(height: 6),
                           DropdownButtonFormField<String>(
                             value: _selectedMarket,
                             items: availableMarkets.map((mkt) {
                               return DropdownMenuItem(
                                 value: mkt,
-                                child: Text(mkt, style: TextStyle(fontSize: 13.5, color: textPrimary)),
+                                child: Text(
+                                  mkt,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    color: textPrimary,
+                                  ),
+                                ),
                               );
                             }).toList(),
                             onChanged: (newMkt) {
-                              if (newMkt != null) setState(() => _selectedMarket = newMkt);
+                              if (newMkt != null) {
+                                setState(() => _selectedMarket = newMkt);
+                              }
                             },
                             decoration: _dropdownDecoration(inputBg, borderCol),
                           ),
@@ -397,7 +466,11 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
                           const SizedBox(height: AppSpacing.s16),
 
                           // عنوان القسم الثاني
-                          _sectionHeader('بيانات وهوية المفرش', Icons.badge_rounded, textPrimary),
+                          _sectionHeader(
+                            'بيانات وهوية المفرش',
+                            Icons.badge_rounded,
+                            textPrimary,
+                          ),
                           const SizedBox(height: AppSpacing.s12),
 
                           // اسم المفرش التجاري
@@ -416,7 +489,10 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
                           const SizedBox(height: AppSpacing.s12),
 
                           // رقم أو موقع المفرش داخل السوق
-                          _fieldLabel('رقم أو موقع المفرش داخل السوق', textPrimary),
+                          _fieldLabel(
+                            'رقم أو موقع المفرش داخل السوق',
+                            textPrimary,
+                          ),
                           const SizedBox(height: 6),
                           TextField(
                             controller: _stallLocationController,
@@ -431,7 +507,10 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
                           const SizedBox(height: AppSpacing.s12),
 
                           // رقم الواتساب للتواصل
-                          _fieldLabel('رقم الواتساب لاستقبال الحجوزات', textPrimary),
+                          _fieldLabel(
+                            'رقم الواتساب لاستقبال الحجوزات',
+                            textPrimary,
+                          ),
                           const SizedBox(height: 6),
                           TextField(
                             controller: _whatsappController,

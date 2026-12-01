@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../data/services/auth_session.dart';
 import '../../../../data/services/profile_service.dart';
@@ -9,7 +10,7 @@ class ProfileViewModel extends ChangeNotifier {
   final ProfileRepository _repository;
 
   ProfileViewModel({ProfileRepository? repository})
-      : _repository = repository ?? ProfileRepository();
+    : _repository = repository ?? ProfileRepository();
 
   UserProfile? _profile;
   UserProfile? get profile => _profile;

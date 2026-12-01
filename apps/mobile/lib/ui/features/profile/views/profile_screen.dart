@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/responsive/text_scaler_boundary.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -65,7 +66,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppSpacing.r24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppSpacing.r24),
+        ),
       ),
       builder: (sheetContext) {
         return Directionality(
@@ -77,7 +80,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   left: AppSpacing.s20,
                   right: AppSpacing.s20,
                   top: AppSpacing.s20,
-                  bottom: MediaQuery.viewInsetsOf(sheetContext).bottom +
+                  bottom:
+                      MediaQuery.viewInsetsOf(sheetContext).bottom +
                       AppSpacing.s20,
                 ),
                 child: Column(
@@ -86,8 +90,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     const Text(
                       'تعديل البيانات الشخصية',
-                      style:
-                          TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.s12),
                     TextField(
@@ -122,10 +128,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       items: governorates
                           .map(
-                            (gov) => DropdownMenuItem(
-                              value: gov,
-                              child: Text(gov),
-                            ),
+                            (gov) =>
+                                DropdownMenuItem(value: gov, child: Text(gov)),
                           )
                           .toList(),
                       onChanged: (val) {
@@ -176,7 +180,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppSpacing.r24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppSpacing.r24),
+        ),
       ),
       builder: (sheetContext) {
         return Directionality(
@@ -209,7 +215,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.location_on_rounded, color: colors.primary),
+                          Icon(
+                            Icons.location_on_rounded,
+                            color: colors.primary,
+                          ),
                           const SizedBox(width: AppSpacing.s10),
                           Expanded(
                             child: Column(
@@ -256,7 +265,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppSpacing.r24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppSpacing.r24),
+        ),
       ),
       builder: (sheetContext) {
         return Directionality(
@@ -328,7 +339,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppSpacing.r24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppSpacing.r24),
+        ),
       ),
       builder: (sheetContext) {
         return Directionality(
@@ -347,13 +360,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   SizedBox(height: AppSpacing.s12),
                   ListTile(
-                    leading: Icon(Icons.eco_rounded, color: AppColors.freshGreen),
+                    leading: Icon(
+                      Icons.eco_rounded,
+                      color: AppColors.freshGreen,
+                    ),
                     title: Text('وصلت قطفة همداني رووس عند مفرش السالمي'),
                     subtitle: Text('قبل 12 دقيقة • سوق علي محسن'),
                   ),
                   ListTile(
-                    leading:
-                        Icon(Icons.verified_rounded, color: AppColors.primaryGreen),
+                    leading: Icon(
+                      Icons.verified_rounded,
+                      color: AppColors.primaryGreen,
+                    ),
                     title: Text('تم توثيق رقم هاتفك بنجاح'),
                     subtitle: Text('حسابك يحمل شارة التوثيق الرسمية'),
                   ),
@@ -370,7 +388,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppSpacing.r24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppSpacing.r24),
+        ),
       ),
       builder: (sheetContext) {
         return Directionality(
@@ -394,8 +414,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   SizedBox(height: AppSpacing.s12),
                   ListTile(
-                    leading: Icon(Icons.phone_in_talk_rounded,
-                        color: AppColors.primaryGreen),
+                    leading: Icon(
+                      Icons.phone_in_talk_rounded,
+                      color: AppColors.primaryGreen,
+                    ),
                     title: Text('الرقم الموحد للدعم الميداني'),
                     subtitle: Text('+967 777 000 100'),
                   ),
@@ -453,21 +475,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
       widget.onNavigateBookings!();
       return;
     }
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const BookingsScreen()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const BookingsScreen()));
   }
 
   void _openQuickPublish() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const QuickPublishScreen()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const QuickPublishScreen()));
   }
 
   void _openPresets() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const SellerPresetsScreen()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const SellerPresetsScreen()));
   }
 
   @override
@@ -510,7 +529,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 720),
                         child: ListView(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.s24),
+                          padding: const EdgeInsets.only(
+                            bottom: AppSpacing.s24,
+                          ),
                           children: [
                             // بطاقة الملف الشخصي
                             _buildProfileHeroCard(colors, profile),
@@ -529,7 +550,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 items: [
                                   StatItem(
                                     label: 'تواصل ناجح',
-                                    value: '${profile.successfulInquiriesCount}',
+                                    value:
+                                        '${profile.successfulInquiriesCount}',
                                     icon: Icons.phone_forwarded_rounded,
                                     iconColor: colors.primary,
                                   ),
@@ -566,12 +588,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         final nav = Navigator.of(context);
                                         final toLogin =
                                             await AuthRequiredBottomSheet.show(
-                                          context,
-                                          actionTitle: 'تعديل البيانات الشخصية',
-                                        );
+                                              context,
+                                              actionTitle:
+                                                  'تعديل البيانات الشخصية',
+                                            );
                                         if (toLogin == true && mounted) {
-                                          nav.pushNamed('/login').then((_) =>
-                                              _viewModel.loadProfile());
+                                          nav
+                                              .pushNamed('/login')
+                                              .then(
+                                                (_) => _viewModel.loadProfile(),
+                                              );
                                         }
                                         return;
                                       }
@@ -580,8 +606,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ),
                                   _ProfileActionTile(
                                     title: 'الأسواق والمفارش المفضلة',
-                                    subtitle:
-                                        'إدارة الأسواق القريبة والمفارش المعتمدة',
+                                    subtitle: 'إدارة الأسواق القريبة والمفارش المعتمدة',
                                     icon: Icons.location_on_outlined,
                                     iconColor: colors.primary,
                                     iconBg: colors.primaryContainer,
@@ -590,13 +615,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         final nav = Navigator.of(context);
                                         final toLogin =
                                             await AuthRequiredBottomSheet.show(
-                                          context,
-                                          actionTitle:
-                                              'الأسواق والمفارش المفضلة',
-                                        );
+                                              context,
+                                              actionTitle:
+                                                  'الأسواق والمفارش المفضلة',
+                                            );
                                         if (toLogin == true && mounted) {
-                                          nav.pushNamed('/login').then((_) =>
-                                              _viewModel.loadProfile());
+                                          nav
+                                              .pushNamed('/login')
+                                              .then(
+                                                (_) => _viewModel.loadProfile(),
+                                              );
                                         }
                                         return;
                                       }
@@ -615,16 +643,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         final nav = Navigator.of(context);
                                         final toLogin =
                                             await AuthRequiredBottomSheet.show(
-                                          context,
-                                          actionTitle: 'عرض القطفات المفضلة',
-                                        );
+                                              context,
+                                              actionTitle:
+                                                  'عرض القطفات المفضلة',
+                                            );
                                         if (toLogin == true && mounted) {
-                                          nav.pushNamed('/login').then((_) =>
-                                              _viewModel.loadProfile());
+                                          nav
+                                              .pushNamed('/login')
+                                              .then(
+                                                (_) => _viewModel.loadProfile(),
+                                              );
                                         }
                                         return;
                                       }
-                                      ScaffoldMessenger.of(context).showSnackBar(
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
                                         SnackBar(
                                           content: Text(
                                             'لديك ${profile.favoriteDropsCount} قطفات محفوظة في المفضلة',
@@ -646,13 +680,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         final nav = Navigator.of(context);
                                         final toLogin =
                                             await AuthRequiredBottomSheet.show(
-                                          context,
-                                          actionTitle:
-                                              'سجل الطلبات والحجوزات',
-                                        );
+                                              context,
+                                              actionTitle:
+                                                  'سجل الطلبات والحجوزات',
+                                            );
                                         if (toLogin == true && mounted) {
-                                          nav.pushNamed('/login').then((_) =>
-                                              _viewModel.loadProfile());
+                                          nav
+                                              .pushNamed('/login')
+                                              .then(
+                                                (_) => _viewModel.loadProfile(),
+                                              );
                                         }
                                         return;
                                       }
@@ -692,8 +729,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       subtitle: 'الخروج من حسابك بأمان',
                                       icon: Icons.logout_rounded,
                                       iconColor: colors.statusSoldOut,
-                                      iconBg: colors.statusSoldOut
-                                          .withValues(alpha: 0.14),
+                                      iconBg: colors.statusSoldOut.withValues(
+                                        alpha: 0.14,
+                                      ),
                                       isDangerTile: true,
                                       onTap: _confirmLogout,
                                     ),
@@ -988,7 +1026,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       const SizedBox(width: AppSpacing.s4),
-                      Icon(Icons.phone_rounded, size: 13, color: colors.primary),
+                      Icon(
+                        Icons.phone_rounded,
+                        size: 13,
+                        color: colors.primary,
+                      ),
                     ],
                   ),
                 ),
@@ -1080,10 +1122,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildSellerQuickToolsBanner(
-    QatfaColors colors,
-    UserProfile profile,
-  ) {
+  Widget _buildSellerQuickToolsBanner(QatfaColors colors, UserProfile profile) {
     return Container(
       margin: AppSpacing.ph16,
       padding: AppSpacing.p12,
@@ -1129,7 +1168,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   icon: const Icon(Icons.add_a_photo_rounded, size: 17),
                   label: const Text(
                     'نشر قطفة اليوم',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
@@ -1139,7 +1181,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onPressed: _openPresets,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
-                    side: BorderSide(color: Colors.white.withValues(alpha: 0.5)),
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.5),
+                    ),
                     minimumSize: const Size.fromHeight(42),
                     shape: const RoundedRectangleBorder(
                       borderRadius: AppSpacing.radiusFull,
@@ -1148,7 +1192,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   icon: const Icon(Icons.bolt_rounded, size: 17),
                   label: const Text(
                     'قوائمي السريعة',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
@@ -1166,7 +1213,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: AppSpacing.ph20,
           child: Row(
             children: [
-              Expanded(child: Divider(color: colors.primary.withValues(alpha: 0.35))),
+              Expanded(
+                child: Divider(color: colors.primary.withValues(alpha: 0.35)),
+              ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s10),
                 child: Text(
@@ -1178,7 +1227,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
               ),
-              Expanded(child: Divider(color: colors.primary.withValues(alpha: 0.35))),
+              Expanded(
+                child: Divider(color: colors.primary.withValues(alpha: 0.35)),
+              ),
             ],
           ),
         ),
@@ -1321,10 +1372,7 @@ class _YemenTerracesPainter extends CustomPainter {
   final Color primary;
   final Color fresh;
 
-  const _YemenTerracesPainter({
-    required this.primary,
-    required this.fresh,
-  });
+  const _YemenTerracesPainter({required this.primary, required this.fresh});
 
   @override
   void paint(Canvas canvas, Size size) {

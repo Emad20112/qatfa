@@ -158,329 +158,335 @@ class _SmartBudgetSearchModalState extends State<SmartBudgetSearchModal> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-          // مقبض السحب العلوي (Drag Handle)
-          Center(
-            child: Container(
-              width: 44,
-              height: 4,
-              decoration: BoxDecoration(
-                color: colors.border,
-                borderRadius: AppSpacing.radiusFull,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.s12),
-
-          // ترويسة النافذة
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.tune_rounded, color: colors.primary, size: 22),
-                  const SizedBox(width: AppSpacing.s8),
-                  Text(
-                    'البحث الذكي بالميزانية والفلترة',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: colors.textPrimary,
-                    ),
+              // مقبض السحب العلوي (Drag Handle)
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.border,
+                    borderRadius: AppSpacing.radiusFull,
                   ),
-                ],
+                ),
               ),
-              IconButton(
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ],
-          ),
-          const Divider(height: 1),
+              const SizedBox(height: AppSpacing.s12),
 
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.s12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              // ترويسة النافذة
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // 1. حقل الميزانية المتوفرة
                   Row(
                     children: [
-                      const Icon(
-                        Icons.account_balance_wallet_outlined,
-                        size: 18,
-                        color: Color(0xFFE65100),
-                      ),
-                      const SizedBox(width: AppSpacing.s6),
+                      Icon(Icons.tune_rounded, color: colors.primary, size: 22),
+                      const SizedBox(width: AppSpacing.s8),
                       Text(
-                        'كم المبلغ المتوفر في جيبك الآن؟',
+                        'البحث الذكي بالميزانية والفلترة',
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: 16,
                           fontWeight: FontWeight.bold,
                           color: colors.textPrimary,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.s8),
-
-                  Container(
-                    decoration: BoxDecoration(
-                      color: colors.surfaceElevated,
-                      borderRadius: AppSpacing.radius16,
-                      border: Border.all(
-                        color: colors.primary.withValues(alpha: 0.3),
-                        width: 1.5,
-                      ),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _budgetController,
-                            keyboardType: TextInputType.number,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFFE65100),
-                            ),
-                            decoration: const InputDecoration(
-                              hintText: 'مثال: 8000',
-                              border: InputBorder.none,
-                            ),
-                            onChanged: (_) => setState(() {}),
-                          ),
-                        ),
-                        Text(
-                          'ريال يمني',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.pop(context),
                   ),
-                  const SizedBox(height: AppSpacing.s8),
+                ],
+              ),
+              const Divider(height: 1),
 
-                  // مفتاح نطاق البحث المرن (±10%)
-                  InkWell(
-                    onTap: () {
-                      setState(() => _isFlexibleRange = !_isFlexibleRange);
-                    },
-                    borderRadius: AppSpacing.radius12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _isFlexibleRange
-                            ? colors.primaryContainer.withValues(alpha: 0.5)
-                            : Colors.transparent,
-                        borderRadius: AppSpacing.radius12,
-                      ),
-                      child: Row(
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.s12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 1. حقل الميزانية المتوفرة
+                      Row(
                         children: [
-                          Icon(
-                            _isFlexibleRange
-                                ? Icons.check_circle_rounded
-                                : Icons.radio_button_unchecked_rounded,
-                            size: 20,
-                            color: _isFlexibleRange
-                                ? colors.primary
-                                : colors.textMuted,
+                          const Icon(
+                            Icons.account_balance_wallet_outlined,
+                            size: 18,
+                            color: Color(0xFFE65100),
                           ),
-                          const SizedBox(width: AppSpacing.s8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'نطاق بحث مرن (±10% حول المبلغ)',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: colors.textPrimary,
-                                  ),
-                                ),
-                                if (enteredBudget > 0 && _isFlexibleRange)
-                                  Text(
-                                    'يبحث بين $minCalculated و $maxCalculated ريال',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: colors.primary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                              ],
+                          const SizedBox(width: AppSpacing.s6),
+                          Text(
+                            'كم المبلغ المتوفر في جيبك الآن؟',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: colors.textPrimary,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.s16),
+                      const SizedBox(height: AppSpacing.s8),
 
-                  // 2. محدد نطاق السوق المختار
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.storefront_outlined,
-                        size: 18,
-                        color: colors.primary,
-                      ),
-                      const SizedBox(width: AppSpacing.s6),
-                      Text(
-                        'نطاق السوق الشعبي المختار',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.bold,
-                          color: colors.textPrimary,
+                      Container(
+                        decoration: BoxDecoration(
+                          color: colors.surfaceElevated,
+                          borderRadius: AppSpacing.radius16,
+                          border: Border.all(
+                            color: colors.primary.withValues(alpha: 0.3),
+                            width: 1.5,
+                          ),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _budgetController,
+                                keyboardType: TextInputType.number,
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFFE65100),
+                                ),
+                                decoration: const InputDecoration(
+                                  hintText: 'مثال: 8000',
+                                  border: InputBorder.none,
+                                ),
+                                onChanged: (_) => setState(() {}),
+                              ),
+                            ),
+                            Text(
+                              'ريال يمني',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.s8),
-                  Wrap(
-                    spacing: AppSpacing.s8,
-                    runSpacing: AppSpacing.s8,
-                    children: _marketsInCity.map((market) {
-                      final isSel = market == _selectedMarket;
-                      return QatfaChoiceChip(
-                        label: market,
-                        isSelected: isSel,
-                        onSelected: (_) {
-                          setState(() => _selectedMarket = market);
+                      const SizedBox(height: AppSpacing.s8),
+
+                      // مفتاح نطاق البحث المرن (±10%)
+                      InkWell(
+                        onTap: () {
+                          setState(() => _isFlexibleRange = !_isFlexibleRange);
                         },
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: AppSpacing.s16),
-
-                  // 3. رقاقات أنواع القات
-                  Row(
-                    children: [
-                      Icon(Icons.eco_outlined, size: 18, color: colors.primary),
-                      const SizedBox(width: AppSpacing.s6),
-                      Text(
-                        'نوع القات المطلوب',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.bold,
-                          color: colors.textPrimary,
+                        borderRadius: AppSpacing.radius12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _isFlexibleRange
+                                ? colors.primaryContainer.withValues(alpha: 0.5)
+                                : Colors.transparent,
+                            borderRadius: AppSpacing.radius12,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                _isFlexibleRange
+                                    ? Icons.check_circle_rounded
+                                    : Icons.radio_button_unchecked_rounded,
+                                size: 20,
+                                color: _isFlexibleRange
+                                    ? colors.primary
+                                    : colors.textMuted,
+                              ),
+                              const SizedBox(width: AppSpacing.s8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'نطاق بحث مرن (±10% حول المبلغ)',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: colors.textPrimary,
+                                      ),
+                                    ),
+                                    if (enteredBudget > 0 && _isFlexibleRange)
+                                      Text(
+                                        'يبحث بين $minCalculated و $maxCalculated ريال',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: colors.primary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.s8),
-                  Wrap(
-                    spacing: AppSpacing.s8,
-                    runSpacing: AppSpacing.s8,
-                    children: QatfaClassificationConstants.qatTypes.map((type) {
-                      final isSel = type == _selectedQatType;
-                      return QatfaChoiceChip(
-                        label: type,
-                        isSelected: isSel,
-                        onSelected: (_) {
-                          setState(() => _selectedQatType = type);
-                        },
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: AppSpacing.s16),
+                      const SizedBox(height: AppSpacing.s16),
 
-                  // 4. رقاقات الصنف والجودة
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.workspace_premium_outlined,
-                        size: 18,
-                        color: colors.primary,
+                      // 2. محدد نطاق السوق المختار
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.storefront_outlined,
+                            size: 18,
+                            color: colors.primary,
+                          ),
+                          const SizedBox(width: AppSpacing.s6),
+                          Text(
+                            'نطاق السوق الشعبي المختار',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: AppSpacing.s6),
-                      Text(
-                        'الصنف والجودة',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.bold,
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.s8),
-                  Wrap(
-                    spacing: AppSpacing.s8,
-                    runSpacing: AppSpacing.s8,
-                    children:
-                        [
-                          QatfaClassificationConstants.allFilter,
-                          ...QatfaClassificationConstants.qualityGrades,
-                        ].map((grade) {
-                          final isSel = grade == _selectedQualityGrade;
+                      const SizedBox(height: AppSpacing.s8),
+                      Wrap(
+                        spacing: AppSpacing.s8,
+                        runSpacing: AppSpacing.s8,
+                        children: _marketsInCity.map((market) {
+                          final isSel = market == _selectedMarket;
                           return QatfaChoiceChip(
-                            label: grade,
+                            label: market,
                             isSelected: isSel,
                             onSelected: (_) {
-                              setState(() => _selectedQualityGrade = grade);
+                              setState(() => _selectedMarket = market);
                             },
                           );
                         }).toList(),
+                      ),
+                      const SizedBox(height: AppSpacing.s16),
+
+                      // 3. رقاقات أنواع القات
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.eco_outlined,
+                            size: 18,
+                            color: colors.primary,
+                          ),
+                          const SizedBox(width: AppSpacing.s6),
+                          Text(
+                            'نوع القات المطلوب',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.s8),
+                      Wrap(
+                        spacing: AppSpacing.s8,
+                        runSpacing: AppSpacing.s8,
+                        children: QatfaClassificationConstants.qatTypes.map((
+                          type,
+                        ) {
+                          final isSel = type == _selectedQatType;
+                          return QatfaChoiceChip(
+                            label: type,
+                            isSelected: isSel,
+                            onSelected: (_) {
+                              setState(() => _selectedQatType = type);
+                            },
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: AppSpacing.s16),
+
+                      // 4. رقاقات الصنف والجودة
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.workspace_premium_outlined,
+                            size: 18,
+                            color: colors.primary,
+                          ),
+                          const SizedBox(width: AppSpacing.s6),
+                          Text(
+                            'الصنف والجودة',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.s8),
+                      Wrap(
+                        spacing: AppSpacing.s8,
+                        runSpacing: AppSpacing.s8,
+                        children:
+                            [
+                              QatfaClassificationConstants.allFilter,
+                              ...QatfaClassificationConstants.qualityGrades,
+                            ].map((grade) {
+                              final isSel = grade == _selectedQualityGrade;
+                              return QatfaChoiceChip(
+                                label: grade,
+                                isSelected: isSel,
+                                onSelected: (_) {
+                                  setState(() => _selectedQualityGrade = grade);
+                                },
+                              );
+                            }).toList(),
+                      ),
+                      const SizedBox(height: AppSpacing.s16),
+
+                      // 5. حالة التوفر
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          'المتوفر في السوق الآن فقط',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'استبعاد العروض المنتهية أو المغلقة لتوفير المشوار',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                        value: _availableOnly,
+                        activeThumbColor: colors.primary,
+                        activeTrackColor: colors.primary.withValues(alpha: 0.3),
+                        onChanged: (val) {
+                          setState(() => _availableOnly = val);
+                        },
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: AppSpacing.s16),
+                ),
+              ),
 
-          // 5. حالة التوفر
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              'المتوفر في السوق الآن فقط',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: colors.textPrimary,
+              // زر التطبيق والبحث
+              QatfaPrimaryButton(
+                label: 'إظهار القطفات والمقاوتة المناسبين لميزانيتي',
+                height: 50,
+                isLoading: _isSearching,
+                leadingIcon: const Icon(
+                  Icons.search_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                onPressed: _applyBudgetSearch,
               ),
-            ),
-            subtitle: Text(
-              'استبعاد العروض المنتهية أو المغلقة لتوفير المشوار',
-              style: TextStyle(
-                fontSize: 11,
-                color: colors.textSecondary,
-              ),
-            ),
-            value: _availableOnly,
-            activeThumbColor: colors.primary,
-            activeTrackColor: colors.primary.withValues(alpha: 0.3),
-            onChanged: (val) {
-              setState(() => _availableOnly = val);
-            },
+            ],
           ),
-                ],
-              ),
-            ),
-          ),
-
-          // زر التطبيق والبحث
-          QatfaPrimaryButton(
-            label: 'إظهار القطفات والمقاوتة المناسبين لميزانيتي',
-            height: 50,
-            isLoading: _isSearching,
-            leadingIcon: const Icon(
-              Icons.search_rounded,
-              color: Colors.white,
-              size: 20,
-            ),
-            onPressed: _applyBudgetSearch,
-          ),
-        ],
+        ),
       ),
-    ),
-  ),
-);
+    );
   }
 }

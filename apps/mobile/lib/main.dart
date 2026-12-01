@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'core/theme/app_theme.dart';
 import 'core/responsive/text_scaler_boundary.dart';
 import 'app/app_router.dart';
@@ -26,9 +27,7 @@ class QatfaApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
-        BlocProvider<CitySelectorBloc>(
-          create: (_) => CitySelectorBloc(),
-        ),
+        BlocProvider<CitySelectorBloc>(create: (_) => CitySelectorBloc()),
         BlocProvider<DropsFeedBloc>(
           create: (_) => DropsFeedBloc()..add(const LoadDropsFeed()),
         ),

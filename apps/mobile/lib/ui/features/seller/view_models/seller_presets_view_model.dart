@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import '../../../../data/repositories/seller_repository.dart';
 import '../../../../domain/models/seller_models.dart';
 
@@ -7,7 +8,7 @@ class SellerPresetsViewModel extends ChangeNotifier {
   final SellerRepository _repository;
 
   SellerPresetsViewModel({SellerRepository? repository})
-      : _repository = repository ?? SellerRepository();
+    : _repository = repository ?? SellerRepository();
 
   SellerPresets? _presets;
   SellerPresets? get presets => _presets;
@@ -128,8 +129,7 @@ class SellerPresetsViewModel extends ChangeNotifier {
       }
     }
 
-    final total =
-        qatTypes.length + qualityGrades.length + saleUnits.length;
+    final total = qatTypes.length + qualityGrades.length + saleUnits.length;
     _statusMessage = total > 1
         ? 'تمت إضافة $total عناصر وتحديدها في قوائمك السريعة'
         : 'تمت إضافة العنصر وتحديده في قوائمك السريعة';

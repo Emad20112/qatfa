@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import '../../../../data/repositories/seller_repository.dart';
 import '../../../../domain/models/seller_models.dart';
 
@@ -7,7 +8,7 @@ class QuickPublishViewModel extends ChangeNotifier {
   final SellerRepository _repository;
 
   QuickPublishViewModel({SellerRepository? repository})
-      : _repository = repository ?? SellerRepository();
+    : _repository = repository ?? SellerRepository();
 
   SellerPresets? _presets;
   SellerPresets? get presets => _presets;

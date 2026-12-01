@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
+
 import '../../../../core/responsive/text_scaler_boundary.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -49,7 +50,8 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
     super.initState();
     _repository = widget.repository ?? SellerRepository();
     _ownsViewModel = widget.viewModel == null;
-    _viewModel = widget.viewModel ?? QuickPublishViewModel(repository: _repository);
+    _viewModel =
+        widget.viewModel ?? QuickPublishViewModel(repository: _repository);
     _priceController = TextEditingController();
     _expressController = TextEditingController();
     _viewModel.addListener(_syncTextControllers);
@@ -60,7 +62,9 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
     if (_priceController.text != _viewModel.priceInput) {
       _priceController.value = TextEditingValue(
         text: _viewModel.priceInput,
-        selection: TextSelection.collapsed(offset: _viewModel.priceInput.length),
+        selection: TextSelection.collapsed(
+          offset: _viewModel.priceInput.length,
+        ),
       );
     }
     if (_expressController.text != _viewModel.expressDescription) {
@@ -239,7 +243,8 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
                 });
               },
               onConfirm: () {
-                final hasAny = splitInput(typeController.text).isNotEmpty ||
+                final hasAny =
+                    splitInput(typeController.text).isNotEmpty ||
                     splitInput(gradeController.text).isNotEmpty ||
                     splitInput(unitController.text).isNotEmpty;
                 if (!hasAny) return;
@@ -284,7 +289,9 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
     await showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppSpacing.r24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppSpacing.r24),
+        ),
       ),
       builder: (sheetContext) {
         return Directionality(
@@ -370,7 +377,9 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
       await showModalBottomSheet<void>(
         context: context,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppSpacing.r24)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppSpacing.r24),
+          ),
         ),
         builder: (sheetContext) {
           final colors = context.colors;
@@ -386,7 +395,10 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.warning_amber_rounded, color: colors.statusPending),
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          color: colors.statusPending,
+                        ),
                         const SizedBox(width: AppSpacing.s8),
                         Expanded(
                           child: Text(
@@ -402,17 +414,25 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
                     const SizedBox(height: AppSpacing.s8),
                     Text(
                       'تم إخفاء القطفة من نتائج البحث لتفادي اتصالات الزبائن على بضاعة نافدة.',
-                      style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: colors.textSecondary,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.s16),
                     SizedBox(
                       width: double.infinity,
                       child: QatfaPrimaryButton(
                         label: 'إعادة تفعيل العرض للزبائن',
-                        leadingIcon: const Icon(Icons.refresh_rounded, size: 18),
+                        leadingIcon: const Icon(
+                          Icons.refresh_rounded,
+                          size: 18,
+                        ),
                         onPressed: () async {
                           Navigator.of(sheetContext).pop();
-                          await _viewModel.toggleProductAvailability(updated.id);
+                          await _viewModel.toggleProductAvailability(
+                            updated.id,
+                          );
                         },
                       ),
                     ),
@@ -532,12 +552,17 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
                             color: colors.statusSoldOut.withValues(alpha: 0.12),
                             borderRadius: AppSpacing.radius12,
                             border: Border.all(
-                              color: colors.statusSoldOut.withValues(alpha: 0.35),
+                              color: colors.statusSoldOut.withValues(
+                                alpha: 0.35,
+                              ),
                             ),
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.error_outline_rounded, color: colors.statusSoldOut),
+                              Icon(
+                                Icons.error_outline_rounded,
+                                color: colors.statusSoldOut,
+                              ),
                               const SizedBox(width: AppSpacing.s8),
                               Expanded(
                                 child: Text(
@@ -590,7 +615,9 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
               borderRadius: AppSpacing.radius12,
             ),
             child: Icon(
-              isOpen ? Icons.storefront_rounded : Icons.store_mall_directory_outlined,
+              isOpen
+                  ? Icons.storefront_rounded
+                  : Icons.store_mall_directory_outlined,
               color: statusColor,
             ),
           ),
@@ -600,9 +627,7 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isOpen
-                      ? 'متجري متاح ويستقبل الطلبات'
-                      : 'متجري مغلق مؤقتاً',
+                  isOpen ? 'متجري متاح ويستقبل الطلبات' : 'متجري مغلق مؤقتاً',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
@@ -613,10 +638,7 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
                   isOpen
                       ? '${widget.storeName} • ظاهر على خريطة السوق'
                       : 'تم إخفاء المتجر وإيقاف الاستفسارات مؤقتاً',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: colors.textSecondary,
-                  ),
+                  style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
                 ),
               ],
             ),
@@ -704,8 +726,9 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
                 label: media != null
                     ? 'WebP • ${media.compressedWebpSizeKb}KB'
                     : 'كاميرا حية',
-                statusType:
-                    media != null ? QatfaStatusType.fresh : QatfaStatusType.active,
+                statusType: media != null
+                    ? QatfaStatusType.fresh
+                    : QatfaStatusType.active,
               ),
             ],
           ),
@@ -774,7 +797,9 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
               decoration: BoxDecoration(
                 color: colors.primaryContainer,
                 borderRadius: AppSpacing.radius16,
-                border: Border.all(color: colors.primary.withValues(alpha: 0.25)),
+                border: Border.all(
+                  color: colors.primary.withValues(alpha: 0.25),
+                ),
               ),
               child: Row(
                 children: [
@@ -871,11 +896,11 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
             maxLines: 3,
             onChanged: _viewModel.updateExpressDescription,
             decoration: InputDecoration(
-              hintText:
-                  'مثال: قات حوشب طازج قطفة الفجر نظيف وممتاز، متواجدين في سوق شميلة...',
+              hintText: 'مثال: قات حوشب طازج قطفة الفجر نظيف وممتاز، متواجدين في سوق شميلة...',
               border: OutlineInputBorder(borderRadius: AppSpacing.radius12),
-              enabledBorder:
-                  OutlineInputBorder(borderRadius: AppSpacing.radius12),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: AppSpacing.radius12,
+              ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: AppSpacing.radius12,
                 borderSide: BorderSide(color: colors.primary, width: 1.5),
@@ -992,8 +1017,9 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
 
   Widget _buildGiantPriceSection(QatfaColors colors) {
     final parsed = int.tryParse(_viewModel.priceInput) ?? 0;
-    final formattedDisplay =
-        parsed > 0 ? '${_priceFormatter.format(parsed)} ر.ي' : '0 ر.ي';
+    final formattedDisplay = parsed > 0
+        ? '${_priceFormatter.format(parsed)} ر.ي'
+        : '0 ر.ي';
 
     return Container(
       padding: AppSpacing.p16,
@@ -1033,9 +1059,8 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
             controller: _priceController,
             keyboardType: TextInputType.number,
             textAlign: TextAlign.center,
-            style: AppTypography.priceTagLarge(color: colors.textPrimary).copyWith(
-              fontSize: 26,
-            ),
+            style: AppTypography.priceTagLarge(color: colors.textPrimary)
+                .copyWith(fontSize: 26),
             onChanged: _viewModel.setPrice,
             decoration: InputDecoration(
               hintText: 'أدخل السعر مثال: 12000',
@@ -1069,7 +1094,8 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
             children: ['5000', '8000', '10000', '12000', '15000', '20000']
                 .map(
                   (presetPrice) => QatfaChoiceChip(
-                    label: '${_priceFormatter.format(int.parse(presetPrice))} ر.ي',
+                    label:
+                        '${_priceFormatter.format(int.parse(presetPrice))} ر.ي',
                     isSelected: _viewModel.priceInput == presetPrice,
                     onSelected: (_) => _viewModel.setPrice(presetPrice),
                   ),
@@ -1290,7 +1316,11 @@ class _AvailabilityOptionTile extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 18, color: isSelected ? activeColor : colors.textMuted),
+              Icon(
+                icon,
+                size: 18,
+                color: isSelected ? activeColor : colors.textMuted,
+              ),
               const SizedBox(width: AppSpacing.s6),
               Flexible(
                 child: Text(

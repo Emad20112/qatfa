@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/responsive/text_scaler_boundary.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -12,10 +13,7 @@ import '../view_models/seller_presets_view_model.dart';
 class SellerPresetsScreen extends StatefulWidget {
   final SellerPresetsViewModel? viewModel;
 
-  const SellerPresetsScreen({
-    super.key,
-    this.viewModel,
-  });
+  const SellerPresetsScreen({super.key, this.viewModel});
 
   @override
   State<SellerPresetsScreen> createState() => _SellerPresetsScreenState();
@@ -72,7 +70,8 @@ class _SellerPresetsScreenState extends State<SellerPresetsScreen>
 
     Widget buildContent(StateSetter setDialogState) {
       final colors = context.colors;
-      final total = splitInput(typeController.text).length +
+      final total =
+          splitInput(typeController.text).length +
           splitInput(gradeController.text).length +
           splitInput(unitController.text).length;
 
@@ -140,7 +139,8 @@ class _SellerPresetsScreenState extends State<SellerPresetsScreen>
                 });
               },
               onConfirm: () {
-                final hasAny = splitInput(typeController.text).isNotEmpty ||
+                final hasAny =
+                    splitInput(typeController.text).isNotEmpty ||
                     splitInput(gradeController.text).isNotEmpty ||
                     splitInput(unitController.text).isNotEmpty;
                 if (!hasAny) return;
@@ -344,7 +344,9 @@ class _SellerPresetsScreenState extends State<SellerPresetsScreen>
                               Container(
                                 padding: AppSpacing.p12,
                                 decoration: BoxDecoration(
-                                  color: colors.statusFresh.withValues(alpha: 0.12),
+                                  color: colors.statusFresh.withValues(
+                                    alpha: 0.12,
+                                  ),
                                   borderRadius: AppSpacing.radius12,
                                 ),
                                 child: Text(
@@ -430,8 +432,9 @@ class _SellerPresetsScreenState extends State<SellerPresetsScreen>
                             child: SizedBox(
                               height: 54,
                               child: ElevatedButton.icon(
-                                onPressed:
-                                    _viewModel.isSaving ? null : _handleSave,
+                                onPressed: _viewModel.isSaving
+                                    ? null
+                                    : _handleSave,
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: colors.primary,
                                   foregroundColor: Colors.white,

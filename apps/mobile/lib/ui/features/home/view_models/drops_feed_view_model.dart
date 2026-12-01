@@ -57,10 +57,7 @@ class DropsFeedViewModel extends ChangeNotifier {
   DropsFeedState _state = const DropsFeedState();
   DropsFeedState get state => _state;
 
-  DropsFeedViewModel({
-    required this.dropsRepository,
-    bool autoLoad = true,
-  }) {
+  DropsFeedViewModel({required this.dropsRepository, bool autoLoad = true}) {
     if (autoLoad) {
       loadInitialDrops();
     }

@@ -9,6 +9,7 @@ import '../ui/features/markets/views/markets_screen.dart';
 import '../ui/features/profile/views/profile_screen.dart';
 import '../ui/features/seller/views/quick_publish_screen.dart';
 import '../ui/features/seller/views/seller_onboarding_screen.dart';
+import '../ui/features/seller_interactions/views/seller_interactions_screen.dart';
 
 /// الشاشة الهيكلية الرئيسية للتطبيق (Main Shell Screen)
 /// تربط شريط التنقل السفلي المطور مع التبويبات الأربعة وزر النشر العائم
@@ -42,11 +43,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
     final user = AuthSession.instance.currentUser;
     if (user != null && !user.isSeller) {
       // إذا كان مسجلاً كمشتري ويريد نشر قطفة، يوجه لإعداد مفرشه كبائع
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => const SellerOnboardingScreen(),
-        ),
-      );
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const SellerOnboardingScreen()));
       return;
     }
 
@@ -63,17 +62,17 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isSeller = AuthSession.instance.currentUser?.isSeller ?? false;
+
     return Scaffold(
       // تنسيق الشريط العائم: ملتصق بأسفل الشاشة بدون مساحة بيضاء إضافية
       extendBody: true,
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          HomeScreen(
-            onOpenMarkets: () => _onTabSelected(1),
-          ),
+          HomeScreen(onOpenMarkets: () => _onTabSelected(1)),
           const MarketsScreen(),
-          const BookingsScreen(),
+          isSeller ? const SellerInteractionsScreen() : const BookingsScreen(),
           ProfileScreen(
             onPostDropTap: _openQuickPublish,
             onNavigateBookings: () => _onTabSelected(2),
@@ -84,6 +83,13 @@ class _MainShellScreenState extends State<MainShellScreen> {
         currentIndex: _currentIndex,
         onTap: _onTabSelected,
         onPostDropTap: _openQuickPublish,
+        thirdTabLabel: isSeller ? 'التفاعلات' : 'حجوزاتي',
+        thirdTabIcon: isSeller
+            ? Icons.insights_outlined
+            : Icons.shopping_bag_outlined,
+        thirdTabActiveIcon: isSeller
+            ? Icons.insights_rounded
+            : Icons.shopping_bag_rounded,
       ),
     );
   }

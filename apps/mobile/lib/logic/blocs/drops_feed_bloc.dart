@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
+
 import '../../data/models/qatfa_models.dart';
 import '../../data/repositories/drops_repository_impl.dart';
 
@@ -99,8 +100,8 @@ class DropsFeedBloc extends Bloc<DropsFeedEvent, DropsFeedState> {
   final IDropsRepository _repository;
 
   DropsFeedBloc({IDropsRepository? repository})
-      : _repository = repository ?? DropsRepositoryImpl(),
-        super(DropsFeedInitial()) {
+    : _repository = repository ?? DropsRepositoryImpl(),
+      super(DropsFeedInitial()) {
     on<LoadDropsFeed>(_onLoadDropsFeed);
     on<FilterByQatType>(_onFilterByQatType);
     // منع تكرار طلبات التمرير اللانهائي عبر محول droppable
@@ -116,8 +117,16 @@ class DropsFeedBloc extends Bloc<DropsFeedEvent, DropsFeedState> {
     }
 
     try {
-      final city = event.city ?? (state is DropsFeedLoaded ? (state as DropsFeedLoaded).selectedCity : 'صنعاء');
-      final type = event.qatType ?? (state is DropsFeedLoaded ? (state as DropsFeedLoaded).selectedType : 'الكل');
+      final city =
+          event.city ??
+          (state is DropsFeedLoaded
+              ? (state as DropsFeedLoaded).selectedCity
+              : 'صنعاء');
+      final type =
+          event.qatType ??
+          (state is DropsFeedLoaded
+              ? (state as DropsFeedLoaded).selectedType
+              : 'الكل');
 
       final drops = await _repository.getDailyDrops(
         city: city,
@@ -125,12 +134,14 @@ class DropsFeedBloc extends Bloc<DropsFeedEvent, DropsFeedState> {
         page: 1,
       );
 
-      emit(DropsFeedLoaded(
-        drops: drops,
-        selectedCity: city,
-        selectedType: type,
-        hasReachedMax: drops.length < 20,
-      ));
+      emit(
+        DropsFeedLoaded(
+          drops: drops,
+          selectedCity: city,
+          selectedType: type,
+          hasReachedMax: drops.length < 20,
+        ),
+      );
     } catch (e) {
       emit(DropsFeedError('تعذر جلب عروض اليوم: ${e.toString()}'));
     }
@@ -140,7 +151,9 @@ class DropsFeedBloc extends Bloc<DropsFeedEvent, DropsFeedState> {
     FilterByQatType event,
     Emitter<DropsFeedState> emit,
   ) async {
-    final currentCity = state is DropsFeedLoaded ? (state as DropsFeedLoaded).selectedCity : 'صنعاء';
+    final currentCity = state is DropsFeedLoaded
+        ? (state as DropsFeedLoaded).selectedCity
+        : 'صنعاء';
     emit(DropsFeedLoading());
     try {
       final drops = await _repository.getDailyDrops(
@@ -148,12 +161,14 @@ class DropsFeedBloc extends Bloc<DropsFeedEvent, DropsFeedState> {
         qatType: event.qatType,
         page: 1,
       );
-      emit(DropsFeedLoaded(
-        drops: drops,
-        selectedCity: currentCity,
-        selectedType: event.qatType,
-        hasReachedMax: true,
-      ));
+      emit(
+        DropsFeedLoaded(
+          drops: drops,
+          selectedCity: currentCity,
+          selectedType: event.qatType,
+          hasReachedMax: true,
+        ),
+      );
     } catch (e) {
       emit(DropsFeedError(e.toString()));
     }
@@ -177,10 +192,12 @@ class DropsFeedBloc extends Bloc<DropsFeedEvent, DropsFeedState> {
       if (moreDrops.isEmpty) {
         emit(currentState.copyWith(hasReachedMax: true));
       } else {
-        emit(currentState.copyWith(
-          drops: List.of(currentState.drops)..addAll(moreDrops),
-          hasReachedMax: moreDrops.length < 20,
-        ));
+        emit(
+          currentState.copyWith(
+            drops: List.of(currentState.drops)..addAll(moreDrops),
+            hasReachedMax: moreDrops.length < 20,
+          ),
+        );
       }
     } catch (_) {
       // الحفاظ على الحالة السابقة عند الفشل

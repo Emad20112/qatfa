@@ -13,6 +13,7 @@ import '../../../../core/widgets/navigation/qatfa_bottom_nav_bar.dart';
 import '../../../../data/models/qatfa_models.dart';
 import '../../../../data/repositories/qatfa_repositories_impl.dart';
 import '../../drop_detail/views/drop_detail_screen.dart';
+import '../../notifications/views/notifications_sheet.dart';
 import '../../search/views/smart_budget_search_modal.dart';
 import '../view_models/drops_feed_view_model.dart';
 import '../widgets/hero_drop_banner.dart';
@@ -180,17 +181,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 locationText: state.selectedCity.isNotEmpty
                     ? state.selectedCity
                     : 'سوق الملح',
-                notificationCount: 3,
+                notificationCount: 0,
                 logoHeight: 64,
                 onLocationTap: _openCitySelector,
-                onNotificationTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('وصلت للتو قطفة أرحبي جديدة في سوق الملح!'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                },
+                onNotificationTap: () => NotificationsSheet.show(context),
                 bottom: QatfaSearchField(
                   controller: _searchController,
                   hintText: 'ابحث عن نوع القات (همداني، أرحبي، شامي...) أو المقاوتي...',

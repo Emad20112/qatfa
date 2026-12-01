@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
+
 import '../../data/models/qatfa_models.dart';
 import '../../data/repositories/markets_repository_impl.dart';
 
@@ -92,8 +93,8 @@ class MarketsBloc extends Bloc<MarketsEvent, MarketsState> {
   final IMarketsRepository _repository;
 
   MarketsBloc({IMarketsRepository? repository})
-      : _repository = repository ?? MarketsRepositoryImpl(),
-        super(MarketsInitial()) {
+    : _repository = repository ?? MarketsRepositoryImpl(),
+      super(MarketsInitial()) {
     on<LoadMarkets>(_onLoadMarkets);
     on<SelectMarketStalls>(_onSelectMarketStalls);
   }
@@ -109,12 +110,14 @@ class MarketsBloc extends Bloc<MarketsEvent, MarketsState> {
       final firstMarketId = markets.isNotEmpty ? markets.first.id : 'm_1';
       final stalls = await _repository.getStallsByMarket(firstMarketId);
 
-      emit(MarketsLoaded(
-        markets: markets,
-        selectedCity: city,
-        stalls: stalls,
-        selectedMarketId: firstMarketId,
-      ));
+      emit(
+        MarketsLoaded(
+          markets: markets,
+          selectedCity: city,
+          stalls: stalls,
+          selectedMarketId: firstMarketId,
+        ),
+      );
     } catch (e) {
       emit(MarketsError('تعذر جلب قائمة الأسواق: ${e.toString()}'));
     }
@@ -129,10 +132,9 @@ class MarketsBloc extends Bloc<MarketsEvent, MarketsState> {
 
     try {
       final stalls = await _repository.getStallsByMarket(event.marketId);
-      emit(currentState.copyWith(
-        selectedMarketId: event.marketId,
-        stalls: stalls,
-      ));
+      emit(
+        currentState.copyWith(selectedMarketId: event.marketId, stalls: stalls),
+      );
     } catch (_) {}
   }
 }
