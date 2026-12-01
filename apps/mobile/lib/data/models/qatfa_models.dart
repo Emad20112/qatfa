@@ -136,6 +136,7 @@ class MarketItem {
   final String? imageUrl;
   final double latitude;
   final double longitude;
+  final List<List<double>>? boundaryPolygon;
   final bool isActive;
 
   const MarketItem({
@@ -150,6 +151,7 @@ class MarketItem {
     this.imageUrl,
     required this.latitude,
     required this.longitude,
+    this.boundaryPolygon,
     this.isActive = true,
   });
 
@@ -201,6 +203,10 @@ class StallItem {
   final bool isAvailable; // متوفر الآن (أخضر) أو نفد (رمادي)
   final double latitudeOffset; // إزاحة نسبية داخل خريطة السوق
   final double longitudeOffset;
+  final double? latitude;
+  final double? longitude;
+  final String stallLandmark;
+  final bool isOpenNow;
   final String? dropImageUrl;
 
   const StallItem({
@@ -218,6 +224,10 @@ class StallItem {
     this.isAvailable = true,
     required this.latitudeOffset,
     required this.longitudeOffset,
+    this.latitude,
+    this.longitude,
+    this.stallLandmark = 'داخل نطاق السوق',
+    this.isOpenNow = true,
     this.dropImageUrl,
   });
 

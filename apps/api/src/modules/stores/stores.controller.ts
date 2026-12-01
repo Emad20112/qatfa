@@ -10,6 +10,7 @@ import {
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { StoresService } from "./stores.service";
+import { SaveStoreLocationDto } from "./dto/save-store-location.dto";
 import { Public } from "../../common/decorators/roles.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { User } from "../../database/entities/user.entity";
@@ -111,6 +112,15 @@ export class StoresController {
     @Body() body: UpdateStoreDto,
   ) {
     return this.storesService.updateMyStore(user.id, body);
+  }
+
+  @UseGuards(AuthGuard("jwt"))
+  @Post("me/location")
+  async saveMyLocation(
+    @CurrentUser() user: User,
+    @Body() dto: SaveStoreLocationDto,
+  ) {
+    return this.storesService.saveMyLocation(user.id, dto);
   }
 
   @UseGuards(AuthGuard("jwt"))

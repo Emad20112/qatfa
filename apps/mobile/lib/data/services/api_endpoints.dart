@@ -136,6 +136,12 @@ class ApiEndpoints {
   static const String markAllNotificationsRead = '/notifications/read-all';
   static const String notificationsUnreadCount = '/notifications/unread-count';
 
+  // المتجر والخرائط (Store & Maps)
+  // ملاحظة: sellerPresets وtoggleStoreStatus معرّفان أعلاه بالقيمة المطابقة
+  // للخادم الفعلي (`/stores/my-store/toggle-status`)؛ لا نكرّرهما هنا.
+  static const String saveMyLocation = '/stores/me/location';
+  static String marketMap(String marketId) => '/geo/markets/$marketId/map';
+
   // التخزين السحابي
   static const String storagePresign = '/storage/presign-upload';
 }

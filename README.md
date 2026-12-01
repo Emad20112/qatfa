@@ -11,6 +11,23 @@
 
 ---
 
+## 📱 تحميل تطبيق قطفة للأندرويد (APK)
+
+> يتم بناء وتحديث حزمة الأندرويد تلقائياً مع كل تحديث يُرفع إلى المستودع عبر GitHub Actions؛ الضغط على الزر أدناه يحمّل أحدث نسخة مباشرة:
+
+<div align="center">
+
+[![تحميل تطبيق قطفة للأندرويد APK](https://img.shields.io/badge/تحميل_تطبيق_قطفة_للأندرويد-APK_مباشر-15803D?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Emad20112/qatfa/releases/latest/download/qatfa-android-latest.apk)
+[![أحدث إصدار متاح](https://img.shields.io/github/v/release/Emad20112/qatfa?label=الإصدار_الحالي&color=E65100&style=for-the-badge)](https://github.com/Emad20112/qatfa/releases/latest)
+[![حالة بناء الحزمة](https://github.com/Emad20112/qatfa/actions/workflows/android-apk.yml/badge.svg)](https://github.com/Emad20112/qatfa/actions/workflows/android-apk.yml)
+
+**[⬇️ اضغط هنا لتحميل أحدث ملف APK مباشرة (qatfa-android-latest.apk)](https://github.com/Emad20112/qatfa/releases/latest/download/qatfa-android-latest.apk)** · [📦 صفحة الإصدارات](https://github.com/Emad20112/qatfa/releases) · [⚙️ سجل البناء التلقائي](https://github.com/Emad20112/qatfa/actions/workflows/android-apk.yml)
+
+</div>
+
+---
+
+
 ## 📌 نبذة عامة عن المشروع
 
 **قطفة (Qatfa)** هي منصة رقمية اجتماعية وتجارية صُممت خصيصاً لإعادة هيكلة ورقمنة أضخم سوق استهلاكي وتجاري يومي في اليمن: **سوق القات**.

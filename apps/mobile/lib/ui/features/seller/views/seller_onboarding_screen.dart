@@ -8,6 +8,7 @@ import '../../../../data/models/auth_models.dart';
 import '../../../../data/services/auth_session.dart';
 import '../../../../data/services/stores_service.dart';
 import 'quick_publish_screen.dart';
+import 'stall_pinning_screen.dart';
 
 /// واجهة إعداد وتوثيق مفرش المقاوتي (Seller Onboarding & Store Location Setup)
 /// تظهر للبائع فور التحقق من رمز الـ OTP لاختيار موقعه وسوقه وتوثيق مفرشه
@@ -488,6 +489,31 @@ class _SellerOnboardingScreenState extends State<SellerOnboardingScreen> {
                           ),
                           const SizedBox(height: AppSpacing.s12),
 
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final result = await Navigator.push<Map<String, dynamic>>(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => StallPinningScreen(
+                                    initialCity: _selectedGov,
+                                    initialMarketName: _selectedMarket,
+                                  ),
+                                ),
+                              );
+                              if (result != null && mounted) {
+                                setState(() {
+                                  _stallLocationController.text =
+                                      'مفرش ${result['stallNumber']} - ${result['stallLandmark']}';
+                                });
+                              }
+                            },
+                            icon: const Icon(Icons.map_rounded, color: AppColors.primaryGreen),
+                            label: const Text(
+                              'تحديد موقع المفرش على الخريطة التفاعلية 📍',
+                              style: TextStyle(color: AppColors.primaryGreen, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.s12),
                           // رقم أو موقع المفرش داخل السوق
                           _fieldLabel(
                             'رقم أو موقع المفرش داخل السوق',
