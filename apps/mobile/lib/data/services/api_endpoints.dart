@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 /// الثوابت وعناوين الـ API الخاصة بمنصة قطفة
-/// يدعم تحديد عنوان الخادم عند البناء عبر --dart-define=API_BASE_URL=https://api.qatfa.ye/api/v1
+/// يدعم تحديد عنوان الخادم عند البناء عبر --dart-define=API_BASE_URL=https://qatfa-black.vercel.app/api/v1
 class ApiEndpoints {
   ApiEndpoints._();
 
@@ -9,7 +9,8 @@ class ApiEndpoints {
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
 
   /// العنوان الإنتاجي الرسمي المؤمّن بتشفير HTTPS
-  static const String productionBaseUrl = 'https://api.qatfa.ye/api/v1';
+  static const String productionBaseUrl =
+      'https://qatfa-black.vercel.app/api/v1';
 
   /// عنوان محاكي أندرويد الافتراضي لبيئة التطوير
   static const String devAndroidBaseUrl = 'http://10.0.2.2:3000/api/v1';
