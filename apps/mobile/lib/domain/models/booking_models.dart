@@ -1,12 +1,7 @@
 import '../../core/widgets/chips/qatfa_status_badge.dart';
 
 /// تبويبات تصفية الحجوزات والمتابعات
-enum BookingFilterStatus {
-  all,
-  pending,
-  confirmed,
-  completed,
-}
+enum BookingFilterStatus { all, pending, confirmed, completed }
 
 /// نموذج عنصر الحجز أو المتابعة المتفق عليها مع المقاوتي
 class BookingItem {

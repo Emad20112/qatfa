@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:equatable/equatable.dart';
 
 /// بيانات المستخدم المصادق في منصة قطفة
@@ -37,9 +38,16 @@ class AuthUser extends Equatable {
       role: json['role']?.toString() ?? 'CUSTOMER',
       isActive: json['isActive'] ?? true,
       storeId: json['storeId']?.toString() ?? json['store']?['id']?.toString(),
-      storeName: json['storeName']?.toString() ?? json['store']?['storeName']?.toString(),
-      marketName: json['marketName']?.toString() ?? json['store']?['market']?['nameAr']?.toString(),
-      stallLocation: json['stallLocation']?.toString() ?? json['store']?['stallLandmark']?.toString() ?? json['store']?['stallNumber']?.toString(),
+      storeName:
+          json['storeName']?.toString() ??
+          json['store']?['storeName']?.toString(),
+      marketName:
+          json['marketName']?.toString() ??
+          json['store']?['market']?['nameAr']?.toString(),
+      stallLocation:
+          json['stallLocation']?.toString() ??
+          json['store']?['stallLandmark']?.toString() ??
+          json['store']?['stallNumber']?.toString(),
       governorate: json['governorate']?.toString(),
       district: json['district']?.toString(),
     );
@@ -113,18 +121,18 @@ class AuthUser extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        phoneNumber,
-        fullName,
-        role,
-        isActive,
-        storeId,
-        storeName,
-        marketName,
-        stallLocation,
-        governorate,
-        district,
-      ];
+    id,
+    phoneNumber,
+    fullName,
+    role,
+    isActive,
+    storeId,
+    storeName,
+    marketName,
+    stallLocation,
+    governorate,
+    district,
+  ];
 }
 
 /// نتيجة طلب رمز التحقق OTP
@@ -177,8 +185,9 @@ class AuthResult {
       isNewUser: json['isNewUser'] ?? false,
       refreshToken: json['refreshToken']?.toString(),
       accessTokenExpiresIn: (json['accessTokenExpiresIn'] as num?)?.toInt(),
-      sessionId:
-          session is Map<String, dynamic> ? session['id']?.toString() : null,
+      sessionId: session is Map<String, dynamic>
+          ? session['id']?.toString()
+          : null,
       tokenType: json['tokenType']?.toString() ?? 'Bearer',
     );
   }

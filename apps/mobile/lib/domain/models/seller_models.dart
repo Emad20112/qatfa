@@ -24,8 +24,9 @@ class CapturedMediaInfo {
     this.localPath,
   });
 
-  double get compressionRatio =>
-      originalSizeKb == 0 ? 0 : (1 - (compressedWebpSizeKb / originalSizeKb)) * 100;
+  double get compressionRatio => originalSizeKb == 0
+      ? 0
+      : (1 - (compressedWebpSizeKb / originalSizeKb)) * 100;
 }
 
 /// إعدادات القوائم السريعة المسبقة للمقاوتي (Seller Presets)
@@ -66,11 +67,7 @@ class SellerPresets {
 }
 
 /// فئة العنصر المخصص عند إضافته للقوائم المسبقة
-enum PresetCategory {
-  qatType,
-  qualityGrade,
-  saleUnit,
-}
+enum PresetCategory { qatType, qualityGrade, saleUnit }
 
 /// نموذج القطفة المنشورة لدى المقاوتي مع حالة التوفر الفوري
 class SellerDropItem {
@@ -100,8 +97,8 @@ class SellerDropItem {
 
   String get displayTitle =>
       isExpressAd && (customDescription?.trim().isNotEmpty ?? false)
-          ? customDescription!.trim()
-          : '$qatType $qualityGrade';
+      ? customDescription!.trim()
+      : '$qatType $qualityGrade';
 
   SellerDropItem copyWith({
     String? id,

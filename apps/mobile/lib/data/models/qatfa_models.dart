@@ -56,33 +56,69 @@ class DropItem {
 
   factory DropItem.fromJson(Map<String, dynamic> json) {
     final store = json['store'] as Map<String, dynamic>?;
-    final imagesList = (json['images'] as List?)?.map((e) => e.toString()).toList() ?? const [];
-    final primaryImg = json['primaryImage']?.toString() ??
-        (imagesList.isNotEmpty ? imagesList.first : json['imageUrl']?.toString());
+    final imagesList =
+        (json['images'] as List?)?.map((e) => e.toString()).toList() ??
+        const [];
+    final primaryImg =
+        json['primaryImage']?.toString() ??
+        (imagesList.isNotEmpty
+            ? imagesList.first
+            : json['imageUrl']?.toString());
 
     return DropItem(
       id: json['id']?.toString() ?? '',
       title: json['title']?.toString() ?? 'عرض قطفة',
       qatType: json['qatType']?.toString() ?? 'شامي',
       qualityGrade: json['qualityGrade']?.toString() ?? 'رووس',
-      sellerName: store?['storeName']?.toString() ?? json['sellerName']?.toString() ?? 'مقاوتي معتمد',
-      sellerPhone: store?['phoneCall']?.toString() ?? store?['phoneWhatsapp']?.toString() ?? json['sellerPhone']?.toString() ?? '+967770000000',
-      isVerifiedSeller: store?['isVerifiedBadge'] as bool? ?? json['isVerifiedSeller'] as bool? ?? true,
-      rating: (store?['averageRating'] as num?)?.toDouble() ?? (json['rating'] as num?)?.toDouble() ?? 5.0,
-      reviewsCount: (store?['ratingsCount'] as num?)?.toInt() ?? (json['reviewsCount'] as num?)?.toInt() ?? 10,
+      sellerName:
+          store?['storeName']?.toString() ??
+          json['sellerName']?.toString() ??
+          'مقاوتي معتمد',
+      sellerPhone:
+          store?['phoneCall']?.toString() ??
+          store?['phoneWhatsapp']?.toString() ??
+          json['sellerPhone']?.toString() ??
+          '+967770000000',
+      isVerifiedSeller:
+          store?['isVerifiedBadge'] as bool? ??
+          json['isVerifiedSeller'] as bool? ??
+          true,
+      rating:
+          (store?['averageRating'] as num?)?.toDouble() ??
+          (json['rating'] as num?)?.toDouble() ??
+          5.0,
+      reviewsCount:
+          (store?['ratingsCount'] as num?)?.toInt() ??
+          (json['reviewsCount'] as num?)?.toInt() ??
+          10,
       completedSales: (json['completedSales'] as num?)?.toInt() ?? 50,
-      marketName: store?['marketName']?.toString() ?? json['marketName']?.toString() ?? 'السوق المركزي',
-      city: json['harvestRegion']?.toString() ?? json['city']?.toString() ?? 'صنعاء',
-      stallLocation: store?['stallNumber'] != null ? 'مفرش رقم ${store!['stallNumber']}' : (json['stallLocation']?.toString() ?? 'المفرش المركزي'),
+      marketName:
+          store?['marketName']?.toString() ??
+          json['marketName']?.toString() ??
+          'السوق المركزي',
+      city:
+          json['harvestRegion']?.toString() ??
+          json['city']?.toString() ??
+          'صنعاء',
+      stallLocation: store?['stallNumber'] != null
+          ? 'مفرش رقم ${store!['stallNumber']}'
+          : (json['stallLocation']?.toString() ?? 'المفرش المركزي'),
       price: (json['price'] as num?)?.toInt() ?? 0,
       oldPrice: (json['oldPrice'] as num?)?.toInt(),
       unit: json['priceUnit']?.toString() ?? json['unit']?.toString() ?? 'حبة',
       imageUrl: primaryImg,
       galleryImages: imagesList,
       isFresh: json['isFresh'] as bool? ?? true,
-      isAvailable: json['stockStatus'] == 'AVAILABLE' || json['isAvailable'] == true,
-      updatedAtText: json['publishedTimeAgo']?.toString() ?? json['updatedAtText']?.toString() ?? 'الآن',
-      harvestTimeText: json['harvestTime']?.toString() ?? json['harvestTimeText']?.toString() ?? 'اليوم فجراً',
+      isAvailable:
+          json['stockStatus'] == 'AVAILABLE' || json['isAvailable'] == true,
+      updatedAtText:
+          json['publishedTimeAgo']?.toString() ??
+          json['updatedAtText']?.toString() ??
+          'الآن',
+      harvestTimeText:
+          json['harvestTime']?.toString() ??
+          json['harvestTimeText']?.toString() ??
+          'اليوم فجراً',
     );
   }
 }
@@ -121,15 +157,29 @@ class MarketItem {
     return MarketItem(
       id: json['id']?.toString() ?? '',
       name: json['nameAr']?.toString() ?? json['name']?.toString() ?? 'سوق قات',
-      city: json['city']?.toString() ?? json['governorate']?.toString() ?? 'صنعاء',
-      address: json['address']?.toString() ?? json['district']?.toString() ?? '',
+      city:
+          json['city']?.toString() ??
+          json['governorate']?.toString() ??
+          'صنعاء',
+      address:
+          json['address']?.toString() ?? json['district']?.toString() ?? '',
       rating: (json['rating'] as num?)?.toDouble() ?? 4.8,
       reviewsCount: (json['reviewsCount'] as num?)?.toInt() ?? 50,
-      activeSellersCount: (json['activeSellersCount'] as num?)?.toInt() ?? (json['storesCount'] as num?)?.toInt() ?? 10,
-      workingHours: json['workingHours']?.toString() ?? 'يومياً 1:00 م - 7:00 م',
+      activeSellersCount:
+          (json['activeSellersCount'] as num?)?.toInt() ??
+          (json['storesCount'] as num?)?.toInt() ??
+          10,
+      workingHours:
+          json['workingHours']?.toString() ?? 'يومياً 1:00 م - 7:00 م',
       imageUrl: json['imageUrl']?.toString(),
-      latitude: (json['centerLatitude'] as num?)?.toDouble() ?? (json['latitude'] as num?)?.toDouble() ?? 15.3694,
-      longitude: (json['centerLongitude'] as num?)?.toDouble() ?? (json['longitude'] as num?)?.toDouble() ?? 44.1910,
+      latitude:
+          (json['centerLatitude'] as num?)?.toDouble() ??
+          (json['latitude'] as num?)?.toDouble() ??
+          15.3694,
+      longitude:
+          (json['centerLongitude'] as num?)?.toDouble() ??
+          (json['longitude'] as num?)?.toDouble() ??
+          44.1910,
       isActive: json['isActive'] as bool? ?? true,
     );
   }
@@ -174,20 +224,34 @@ class StallItem {
   factory StallItem.fromJson(Map<String, dynamic> json) {
     return StallItem(
       id: json['id']?.toString() ?? '',
-      sellerName: json['storeName']?.toString() ?? json['sellerName']?.toString() ?? 'مقاوتي',
+      sellerName:
+          json['storeName']?.toString() ??
+          json['sellerName']?.toString() ??
+          'مقاوتي',
       stallNumber: json['stallNumber']?.toString() ?? 'مفرش',
       marketId: json['marketId']?.toString() ?? '',
       marketName: json['marketName']?.toString() ?? '',
       city: json['city']?.toString() ?? 'صنعاء',
-      dropTitle: json['dropTitle']?.toString() ?? json['bio']?.toString() ?? 'عروض متوفرة',
+      dropTitle:
+          json['dropTitle']?.toString() ??
+          json['bio']?.toString() ??
+          'عروض متوفرة',
       price: (json['price'] as num?)?.toInt() ?? 0,
       unit: json['unit']?.toString() ?? 'حبة',
-      phoneNumber: json['phoneCall']?.toString() ?? json['phoneNumber']?.toString() ?? '',
-      isVerified: json['isVerifiedBadge'] as bool? ?? json['isVerified'] as bool? ?? true,
-      isAvailable: json['isOpenNow'] as bool? ?? json['isAvailable'] as bool? ?? true,
+      phoneNumber:
+          json['phoneCall']?.toString() ??
+          json['phoneNumber']?.toString() ??
+          '',
+      isVerified:
+          json['isVerifiedBadge'] as bool? ??
+          json['isVerified'] as bool? ??
+          true,
+      isAvailable:
+          json['isOpenNow'] as bool? ?? json['isAvailable'] as bool? ?? true,
       latitudeOffset: (json['latitudeOffset'] as num?)?.toDouble() ?? 0.0,
       longitudeOffset: (json['longitudeOffset'] as num?)?.toDouble() ?? 0.0,
-      dropImageUrl: json['logoUrl']?.toString() ?? json['dropImageUrl']?.toString(),
+      dropImageUrl:
+          json['logoUrl']?.toString() ?? json['dropImageUrl']?.toString(),
     );
   }
 }

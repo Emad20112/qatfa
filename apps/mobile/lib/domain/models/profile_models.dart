@@ -1,8 +1,5 @@
 /// دور المستخدم الحالي في التطبيق (تبديل فوري بين المشتري والمقاوتي)
-enum AccountRole {
-  buyer,
-  seller,
-}
+enum AccountRole { buyer, seller }
 
 /// نموذج السوق أو المفرش المفضل (بديلاً عن عناوين التوصيل في نطاق MVP)
 class FavoriteMarketStall {
