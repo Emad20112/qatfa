@@ -1,11 +1,8 @@
 /**
- * نقطة تشغيل الخادم الدائم (محلي / Docker / أي منصة تشغّل عملية Node).
- *
- * على Vercel لا تُستخدم هذه النقطة إطلاقًا — تُستخدم `api/index.ts` لأن Vercel
- * لا يسمح بعملية مستمعة دائمة.
- *
- * كل إعدادات التطبيق تعيش في `app.factory.ts` حتى لا تتفرّع نسختان.
+ * نقطة تشغيل NestJS القياسية للخادم المحلي وإطار Vercel NestJS.
+ * تشارك إعدادات التطبيق مع المعالج serverless عبر app.factory.ts.
  */
+import { NestFactory } from "@nestjs/core";
 import {
   createQatfaApp,
   qatfaBootstrapLogger,
@@ -13,7 +10,9 @@ import {
 } from "./app.factory";
 
 async function bootstrap() {
-  const { app, port, host } = await createQatfaApp();
+  const { app, port, host } = await createQatfaApp({
+    nestFactory: NestFactory,
+  });
   await app.listen(port, host);
   qatfaBootstrapLogger.log(
     `🌿 منصة قطفة - لوحة التحكم والخادم يعملان على: http://${host}:${port}/`,

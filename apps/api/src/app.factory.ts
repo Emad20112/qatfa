@@ -34,7 +34,10 @@ export interface QatfaAppContext {
 }
 
 export async function createQatfaApp(
-  options: { registerStaticFiles?: boolean } = {},
+  options: {
+    registerStaticFiles?: boolean;
+    nestFactory?: typeof NestFactory;
+  } = {},
 ): Promise<QatfaAppContext> {
   const trustProxyEnv = process.env.TRUST_PROXY;
   const trustProxy =
@@ -51,7 +54,8 @@ export async function createQatfaApp(
     keepAliveTimeout: 5000,
   });
 
-  const app = await NestFactory.create<NestFastifyApplication>(
+  const nestFactory = options.nestFactory ?? NestFactory;
+  const app = await nestFactory.create<NestFastifyApplication>(
     AppModule,
     fastifyAdapter,
     // نتحكم نحن بفشل الإقلاع: بدلاً من process.exit الصامت من Nest،
