@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qatfa/data/repositories/auth_repository.dart';
@@ -60,24 +61,27 @@ void main() {
   });
 
   group('P0-06 Mobile Security Hardening Tests - AuthRepository', () {
-    test('1. فشل طلب OTP بسبب انقطاع الإنترنت يرمي NetworkException ولا ينشئ جلسة', () async {
-      mockAdapter.handler = (options) {
-        throw DioException(
-          requestOptions: options,
-          type: DioExceptionType.connectionError,
-          error: const SocketException('Failed to connect to host'),
+    test(
+      '1. فشل طلب OTP بسبب انقطاع الإنترنت يرمي NetworkException ولا ينشئ جلسة',
+      () async {
+        mockAdapter.handler = (options) {
+          throw DioException(
+            requestOptions: options,
+            type: DioExceptionType.connectionError,
+            error: const SocketException('Failed to connect to host'),
+          );
+        };
+
+        expect(
+          () => repository.requestOtp(phoneNumber: '+967771234567'),
+          throwsA(isA<NetworkException>()),
         );
-      };
 
-      expect(
-        () => repository.requestOtp(phoneNumber: '+967771234567'),
-        throwsA(isA<NetworkException>()),
-      );
-
-      expect(repository.isAuthenticated, isFalse);
-      expect(repository.token, isNull);
-      expect(AuthSession.instance.isAuthenticated, isFalse);
-    });
+        expect(repository.isAuthenticated, isFalse);
+        expect(repository.token, isNull);
+        expect(AuthSession.instance.isAuthenticated, isFalse);
+      },
+    );
 
     test('2. انتهاء مهلة الطلب (Timeout) في requestOtp يرمي RequestTimeoutException', () async {
       mockAdapter.handler = (options) {
@@ -96,26 +100,29 @@ void main() {
       expect(AuthSession.instance.isAuthenticated, isFalse);
     });
 
-    test('3. تجاوز معدل الطلبات (HTTP 429) في requestOtp يرمي RateLimitException', () async {
-      mockAdapter.handler = (options) {
-        throw DioException(
-          requestOptions: options,
-          response: Response(
+    test(
+      '3. تجاوز معدل الطلبات (HTTP 429) في requestOtp يرمي RateLimitException',
+      () async {
+        mockAdapter.handler = (options) {
+          throw DioException(
             requestOptions: options,
-            statusCode: 429,
-            data: {
-              'success': false,
-              'message': 'تم تجاوز الحد المسموح به من طلبات رمز التحقق، يرجى المحاولة بعد قليل',
-            },
-          ),
-        );
-      };
+            response: Response(
+              requestOptions: options,
+              statusCode: 429,
+              data: {
+                'success': false,
+                'message': 'تم تجاوز الحد المسموح به من طلبات رمز التحقق، يرجى المحاولة بعد قليل',
+              },
+            ),
+          );
+        };
 
-      expect(
-        () => repository.requestOtp(phoneNumber: '+967771234567'),
-        throwsA(isA<RateLimitException>()),
-      );
-    });
+        expect(
+          () => repository.requestOtp(phoneNumber: '+967771234567'),
+          throwsA(isA<RateLimitException>()),
+        );
+      },
+    );
 
     test('4. فشل التحقق بسبب انقطاع الإنترنت يرمي NetworkException ولا ينشئ مستخدماً أو توكن وهمي', () async {
       mockAdapter.handler = (options) {
@@ -127,10 +134,8 @@ void main() {
       };
 
       expect(
-        () => repository.verifyOtp(
-          phoneNumber: '+967771234567',
-          code: '123456',
-        ),
+        () =>
+            repository.verifyOtp(phoneNumber: '+967771234567', code: '123456'),
         throwsA(isA<NetworkException>()),
       );
 
@@ -159,10 +164,8 @@ void main() {
       };
 
       expect(
-        () => repository.verifyOtp(
-          phoneNumber: '+967771234567',
-          code: '999999',
-        ),
+        () =>
+            repository.verifyOtp(phoneNumber: '+967771234567', code: '999999'),
         throwsA(isA<InvalidOtpException>()),
       );
 
@@ -183,10 +186,8 @@ void main() {
       };
 
       expect(
-        () => repository.verifyOtp(
-          phoneNumber: '+967771234567',
-          code: '111111',
-        ),
+        () =>
+            repository.verifyOtp(phoneNumber: '+967771234567', code: '111111'),
         throwsA(isA<ServerException>()),
       );
 
@@ -212,10 +213,8 @@ void main() {
       };
 
       expect(
-        () => repository.verifyOtp(
-          phoneNumber: '+967771234567',
-          code: '654321',
-        ),
+        () =>
+            repository.verifyOtp(phoneNumber: '+967771234567', code: '654321'),
         throwsA(isA<MalformedApiResponseException>()),
       );
 
@@ -223,68 +222,74 @@ void main() {
       expect(AuthSession.instance.isAuthenticated, isFalse);
     });
 
-    test('8. استجابة مصادقة شرعية وصحيحة من الخادم تنشئ الجلسة الحقيقية بنجاح', () async {
-      mockAdapter.handler = (options) {
-        return ResponseBody.fromString(
-          jsonEncode({
-            'success': true,
-            'data': {
-              'token': 'genuine_signed_jwt_token_2026',
-              'user': {
-                'id': 'usr_genuine_777',
-                'phoneNumber': '+967771234567',
-                'fullName': 'أحمد علي الهمداني',
-                'role': 'CUSTOMER',
-                'isActive': true,
+    test(
+      '8. استجابة مصادقة شرعية وصحيحة من الخادم تنشئ الجلسة الحقيقية بنجاح',
+      () async {
+        mockAdapter.handler = (options) {
+          return ResponseBody.fromString(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'token': 'genuine_signed_jwt_token_2026',
+                'user': {
+                  'id': 'usr_genuine_777',
+                  'phoneNumber': '+967771234567',
+                  'fullName': 'أحمد علي الهمداني',
+                  'role': 'CUSTOMER',
+                  'isActive': true,
+                },
+                'isNewUser': false,
               },
-              'isNewUser': false,
+            }),
+            200,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
             },
-          }),
-          200,
-          headers: {
-            Headers.contentTypeHeader: [Headers.jsonContentType],
-          },
+          );
+        };
+
+        final result = await repository.verifyOtp(
+          phoneNumber: '+967771234567',
+          code: '543210',
         );
-      };
 
-      final result = await repository.verifyOtp(
-        phoneNumber: '+967771234567',
-        code: '543210',
-      );
+        expect(result.token, equals('genuine_signed_jwt_token_2026'));
+        expect(result.user.id, equals('usr_genuine_777'));
+        expect(result.user.fullName, equals('أحمد علي الهمداني'));
 
-      expect(result.token, equals('genuine_signed_jwt_token_2026'));
-      expect(result.user.id, equals('usr_genuine_777'));
-      expect(result.user.fullName, equals('أحمد علي الهمداني'));
-
-      expect(repository.isAuthenticated, isTrue);
-      expect(repository.token, equals('genuine_signed_jwt_token_2026'));
-      expect(AuthSession.instance.isAuthenticated, isTrue);
-      expect(AuthSession.instance.currentUser?.id, equals('usr_genuine_777'));
-    });
+        expect(repository.isAuthenticated, isTrue);
+        expect(repository.token, equals('genuine_signed_jwt_token_2026'));
+        expect(AuthSession.instance.isAuthenticated, isTrue);
+        expect(AuthSession.instance.currentUser?.id, equals('usr_genuine_777'));
+      },
+    );
   });
 
   group('P0-06 Mobile ViewModel Security Tests', () {
-    test('عند انقطاع الإنترنت: AuthViewModel يتحول لحالة خطأ ولا يصبح مصادقاً', () async {
-      mockAdapter.handler = (options) {
-        throw DioException(
-          requestOptions: options,
-          type: DioExceptionType.connectionError,
-          error: const SocketException('No Internet'),
-        );
-      };
+    test(
+      'عند انقطاع الإنترنت: AuthViewModel يتحول لحالة خطأ ولا يصبح مصادقاً',
+      () async {
+        mockAdapter.handler = (options) {
+          throw DioException(
+            requestOptions: options,
+            type: DioExceptionType.connectionError,
+            error: const SocketException('No Internet'),
+          );
+        };
 
-      final vm = AuthViewModel(authRepository: repository);
-      addTearDown(() => vm.dispose());
+        final vm = AuthViewModel(authRepository: repository);
+        addTearDown(() => vm.dispose());
 
-      final success = await vm.verifyOtp('123456');
+        final success = await vm.verifyOtp('123456');
 
-      expect(success, isFalse);
-      expect(vm.status, equals(AuthStatus.error));
-      expect(vm.isAuthenticated, isFalse);
-      expect(vm.user, isNull);
-      expect(vm.errorMessage, contains('تعذر الاتصال'));
-      expect(AuthSession.instance.isAuthenticated, isFalse);
-    });
+        expect(success, isFalse);
+        expect(vm.status, equals(AuthStatus.error));
+        expect(vm.isAuthenticated, isFalse);
+        expect(vm.user, isNull);
+        expect(vm.errorMessage, contains('تعذر الاتصال'));
+        expect(AuthSession.instance.isAuthenticated, isFalse);
+      },
+    );
 
     test('عند انتهاء المهلة: AuthViewModel يرفض الاعتماد ويعرض رسالة انتهاء المهلة', () async {
       mockAdapter.handler = (options) {

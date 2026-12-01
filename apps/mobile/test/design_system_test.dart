@@ -27,7 +27,9 @@ void main() {
       expect(lightColors.agate, AppColors.agateOrange);
     });
 
-    testWidgets('TextScalerBoundary clamps text scale correctly', (tester) async {
+    testWidgets('TextScalerBoundary clamps text scale correctly', (
+      tester,
+    ) async {
       double? observedScale;
 
       await tester.pumpWidget(
@@ -39,7 +41,8 @@ void main() {
               maxScale: 1.30,
               child: Builder(
                 builder: (context) {
-                  observedScale = MediaQuery.textScalerOf(context).scale(10) / 10;
+                  observedScale =
+                      MediaQuery.textScalerOf(context).scale(10) / 10;
                   return const Text('اختبار حجم الخط');
                 },
               ),
@@ -51,7 +54,9 @@ void main() {
       expect(observedScale, closeTo(1.30, 0.01));
     });
 
-    testWidgets('QatfaStatusBadge renders label with appropriate color', (tester) async {
+    testWidgets('QatfaStatusBadge renders label with appropriate color', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
@@ -97,7 +102,9 @@ void main() {
       expect(isSelected, isTrue);
     });
 
-    testWidgets('QatfaPrimaryButton triggers onPressed callback', (tester) async {
+    testWidgets('QatfaPrimaryButton triggers onPressed callback', (
+      tester,
+    ) async {
       bool tapped = false;
 
       await tester.pumpWidget(
@@ -125,8 +132,16 @@ void main() {
           home: const Scaffold(
             body: StatCounterCard(
               items: [
-                StatItem(label: 'حجز نشط', value: '3', icon: Icons.calendar_today),
-                StatItem(label: 'قطفة مفضلة', value: '12', icon: Icons.favorite),
+                StatItem(
+                  label: 'حجز نشط',
+                  value: '3',
+                  icon: Icons.calendar_today,
+                ),
+                StatItem(
+                  label: 'قطفة مفضلة',
+                  value: '12',
+                  icon: Icons.favorite,
+                ),
               ],
             ),
           ),

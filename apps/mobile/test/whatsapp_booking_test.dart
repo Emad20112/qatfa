@@ -19,31 +19,40 @@ void main() {
   });
 
   group('WhatsAppBookingHelper Unit Tests', () {
-    test('formatYemeniPhoneNumber formats local and international Yemeni numbers', () {
-      expect(
-        WhatsAppBookingHelper.formatYemeniPhoneNumber('0771234567'),
-        equals('967771234567'),
-      );
-      expect(
-        WhatsAppBookingHelper.formatYemeniPhoneNumber('771234567'),
-        equals('967771234567'),
-      );
-      expect(
-        WhatsAppBookingHelper.formatYemeniPhoneNumber('+967 771 234 567'),
-        equals('967771234567'),
-      );
-      expect(
-        WhatsAppBookingHelper.formatYemeniPhoneNumber('00967771234567'),
-        equals('967771234567'),
-      );
-    });
+    test(
+      'formatYemeniPhoneNumber formats local and international Yemeni numbers',
+      () {
+        expect(
+          WhatsAppBookingHelper.formatYemeniPhoneNumber('0771234567'),
+          equals('967771234567'),
+        );
+        expect(
+          WhatsAppBookingHelper.formatYemeniPhoneNumber('771234567'),
+          equals('967771234567'),
+        );
+        expect(
+          WhatsAppBookingHelper.formatYemeniPhoneNumber('+967 771 234 567'),
+          equals('967771234567'),
+        );
+        expect(
+          WhatsAppBookingHelper.formatYemeniPhoneNumber('00967771234567'),
+          equals('967771234567'),
+        );
+      },
+    );
 
     test('generateBookingCode creates consistent structured codes with current year', () {
       final now = DateTime(2026, 4, 15);
-      final code1 = WhatsAppBookingHelper.generateBookingCode('D101', date: now);
+      final code1 = WhatsAppBookingHelper.generateBookingCode(
+        'D101',
+        date: now,
+      );
       expect(code1, equals('QTF-2026-D101'));
 
-      final code2 = WhatsAppBookingHelper.generateBookingCode('drop#abc-88', date: now);
+      final code2 = WhatsAppBookingHelper.generateBookingCode(
+        'drop#abc-88',
+        date: now,
+      );
       expect(code2, equals('QTF-2026-DROPABC88'));
     });
 
@@ -67,12 +76,20 @@ void main() {
       expect(msg, contains('🌱 القطفة: همداني غيلي فاخر'));
       expect(msg, contains('🌿 النوع والجودة: همداني (رووس)'));
       expect(msg, contains('💰 السعر المعروض: 15,000 ريال يمني / حبة'));
-      expect(msg, contains('📍 مفرش المقاوتي: أبو صالح الهمداني - سوق مذبح المركزي'));
+      expect(
+        msg,
+        contains('📍 مفرش المقاوتي: أبو صالح الهمداني - سوق مذبح المركزي'),
+      );
       expect(msg, contains('🏷️ موقع المفرش: مفرش 14'));
       expect(msg, contains('⏰ وقت القطف: اليوم الساعة 5:00 فجراً'));
       expect(msg, contains('👤 اسم المشتري: عماد محمد'));
       expect(msg, contains('📱 هاتف المشتري: 777000111'));
-      expect(msg, contains('هل القطفة لا زالت متوفرة وجاهزة للاستلام المباشر كاش من المفرش؟'));
+      expect(
+        msg,
+        contains(
+          'هل القطفة لا زالت متوفرة وجاهزة للاستلام المباشر كاش من المفرش؟',
+        ),
+      );
     });
 
     test('buildBookingFollowupMessage generates structured follow-up text for existing bookings', () {
@@ -96,7 +113,10 @@ void main() {
       expect(msg, contains('📍 المفرش: مقاوتي الأمانة (سوق نقم - مفرش 7)'));
       expect(msg, contains('⏰ موعد الاستلام المتوقع: اليوم خلال ساعة'));
       expect(msg, contains('👤 اسم المشتري: صقر صنعاء'));
-      expect(msg, contains('أنا في طريقي إليكم للاستلام، هل القطفة جاهزة بالمفرش؟'));
+      expect(
+        msg,
+        contains('أنا في طريقي إليكم للاستلام، هل القطفة جاهزة بالمفرش؟'),
+      );
     });
 
     test('launchWhatsApp returns true safely under test environment without crashing', () async {
@@ -109,28 +129,38 @@ void main() {
   });
 
   group('QatfaWhatsAppButton Widget Tests', () {
-    testWidgets('Renders WhatsApp button with correct label and WhatsApp brand color', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          home: const Scaffold(
-            body: QatfaWhatsAppButton(
-              phoneNumber: '771234567',
-              dropTitle: 'همداني',
-              label: 'محادثة وحجز واتساب',
+    testWidgets(
+      'Renders WhatsApp button with correct label and WhatsApp brand color',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: const Scaffold(
+              body: QatfaWhatsAppButton(
+                phoneNumber: '771234567',
+                dropTitle: 'همداني',
+                label: 'محادثة وحجز واتساب',
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.text('محادثة وحجز واتساب'), findsOneWidget);
-      expect(find.byIcon(Icons.chat_bubble_outline_rounded), findsOneWidget);
+        expect(find.text('محادثة وحجز واتساب'), findsOneWidget);
+        expect(find.byIcon(Icons.chat_bubble_outline_rounded), findsOneWidget);
 
-      final button = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
-      expect(button.style?.backgroundColor?.resolve({}), equals(const Color(0xFF25D366)));
-    });
+        final button = tester.widget<ElevatedButton>(
+          find.byType(ElevatedButton),
+        );
+        expect(
+          button.style?.backgroundColor?.resolve({}),
+          equals(const Color(0xFF25D366)),
+        );
+      },
+    );
 
-    testWidgets('Tapping custom onPressed callback invokes handler', (tester) async {
+    testWidgets('Tapping custom onPressed callback invokes handler', (
+      tester,
+    ) async {
       bool tapped = false;
       await tester.pumpWidget(
         MaterialApp(
@@ -169,64 +199,73 @@ void main() {
       updatedAtText: 'منذ 5 دقائق',
     );
 
-    testWidgets('Guest user tapping WhatsApp button is prompted with AuthRequiredBottomSheet', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'Guest user tapping WhatsApp button is prompted with AuthRequiredBottomSheet',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          home: const DropDetailScreen(drop: testDrop),
-        ),
-      );
-      await tester.pump();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: const DropDetailScreen(drop: testDrop),
+          ),
+        );
+        await tester.pump();
 
-      // Find WhatsApp booking button in sticky bottom bar
-      final whatsappBtn = find.text('محادثة وحجز واتساب');
-      expect(whatsappBtn, findsOneWidget);
+        // Find WhatsApp booking button in sticky bottom bar
+        final whatsappBtn = find.text('محادثة وحجز واتساب');
+        expect(whatsappBtn, findsOneWidget);
 
-      await tester.tap(whatsappBtn);
-      await tester.pumpAndSettle();
+        await tester.tap(whatsappBtn);
+        await tester.pumpAndSettle();
 
-      // Verifies auth bottom sheet is shown
-      expect(find.byType(AuthRequiredBottomSheet), findsOneWidget);
-      expect(find.text('تسجيل الدخول مطلوب'), findsOneWidget);
-      expect(find.textContaining('مراسلة وحجز القطفة عبر واتساب'), findsOneWidget);
-    });
+        // Verifies auth bottom sheet is shown
+        expect(find.byType(AuthRequiredBottomSheet), findsOneWidget);
+        expect(find.text('تسجيل الدخول مطلوب'), findsOneWidget);
+        expect(
+          find.textContaining('مراسلة وحجز القطفة عبر واتساب'),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('Authenticated user tapping WhatsApp launches without auth blocker', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'Authenticated user tapping WhatsApp launches without auth blocker',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      AuthSession.instance.setAuthenticated(
-        const AuthUser(
-          id: 'u-1',
-          phoneNumber: '777112233',
-          fullName: 'محمد الصنعاني',
-        ),
-        'valid-token',
-      );
+        AuthSession.instance.setAuthenticated(
+          const AuthUser(
+            id: 'u-1',
+            phoneNumber: '777112233',
+            fullName: 'محمد الصنعاني',
+          ),
+          'valid-token',
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          home: const DropDetailScreen(drop: testDrop),
-        ),
-      );
-      await tester.pump();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: const DropDetailScreen(drop: testDrop),
+          ),
+        );
+        await tester.pump();
 
-      final whatsappBtn = find.text('محادثة وحجز واتساب');
-      expect(whatsappBtn, findsOneWidget);
+        final whatsappBtn = find.text('محادثة وحجز واتساب');
+        expect(whatsappBtn, findsOneWidget);
 
-      await tester.tap(whatsappBtn);
-      await tester.pumpAndSettle();
+        await tester.tap(whatsappBtn);
+        await tester.pumpAndSettle();
 
-      // No auth required sheet should appear
-      expect(find.byType(AuthRequiredBottomSheet), findsNothing);
-    });
+        // No auth required sheet should appear
+        expect(find.byType(AuthRequiredBottomSheet), findsNothing);
+      },
+    );
   });
 }

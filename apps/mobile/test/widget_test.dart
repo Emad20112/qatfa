@@ -4,7 +4,9 @@ import 'package:qatfa/main.dart';
 import 'package:qatfa/core/widgets/navigation/qatfa_bottom_nav_bar.dart';
 
 void main() {
-  testWidgets('QatfaApp loads MainShellScreen smoke test', (WidgetTester tester) async {
+  testWidgets('QatfaApp loads MainShellScreen smoke test', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const QatfaApp());
     await tester.pump();
     await tester.pump(const Duration(seconds: 15));

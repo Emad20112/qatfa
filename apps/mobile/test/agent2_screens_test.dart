@@ -48,10 +48,7 @@ class FakeDropsRepository implements IDropsRepository {
 
 class FakeMarketsRepository implements IMarketsRepository {
   @override
-  Future<List<MarketItem>> getMarkets({
-    String? city,
-    String? query,
-  }) async {
+  Future<List<MarketItem>> getMarkets({String? city, String? query}) async {
     return MockQatfaData.initialMarkets;
   }
 
