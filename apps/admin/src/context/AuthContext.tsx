@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import {
   adminApi,
   AdminUserSession,
@@ -33,7 +33,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
   const [isLoadingStatus, setIsLoadingStatus] = useState(true);
   const [phase, setPhase] = useState<AuthPhase>("initializing");
-  const bootstrapped = useRef(false);
 
   const refreshStatus = async () => {
     setIsLoadingStatus(true);
@@ -66,11 +65,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => setSessionExpiredHandler(null);
   }, []);
 
-  // استعادة الجلسة عند الإقلاع/تحديث الصفحة عبر HttpOnly Cookie (مرة واحدة)
+  // استعادة الجلسة عند الإقلاع/تحديث الصفحة عبر HttpOnly Cookie
   useEffect(() => {
-    if (bootstrapped.current) return;
-    bootstrapped.current = true;
-
     let cancelled = false;
     const bootstrap = async () => {
       const refreshed = await refreshAdminSession();
@@ -78,7 +74,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       if (refreshed) {
         try {
           // يتخزّن الـ Access Token الجديد داخل apiFetch/refreshAdminSession
-          await refreshAdminSession();
           const me = await adminApi.getAdminMe();
           if (cancelled) return;
           setUser(me.user);
