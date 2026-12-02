@@ -21,7 +21,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createHmac } from "node:crypto";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -34,6 +34,19 @@ const PORT = Number(process.env.E2E_PORT || 3210);
 const BASE = `http://127.0.0.1:${PORT}/api/v1`;
 const ADMIN_USERNAME = process.env.E2E_ADMIN_USERNAME || "test-admin";
 const ADMIN_PASSCODE = process.env.ADMIN_PASSCODE || "123456";
+
+test("Vercel forwards nested API paths without changing the request path", () => {
+  const config = JSON.parse(readFileSync(path.join(apiRoot, "vercel.json"), "utf8"));
+  const route = config.routes.find((item) => item.dest === "/api/index");
+  assert.ok(route);
+  const pattern = new RegExp(route.src);
+  const transform = route.transforms.find((item) => item.type === "request.path");
+  assert.equal(transform.op, "set");
+  for (const pathname of ["/api/v1/admin/auth/status", "/api/v1/auth/request-otp"]) {
+    assert.match(pathname, pattern);
+    assert.equal(pathname.replace(pattern, transform.args), pathname);
+  }
+});
 
 let child;
 let serverReady = false;
@@ -142,6 +155,20 @@ test.after(async () => {
 function requireServer() {
   assert.ok(serverReady, "الخادم التجريبي لم يبدأ خلال المهلة");
 }
+
+test("API startup serves mobile and admin routes and retains genuine 404s", async () => {
+  requireServer();
+
+  const adminStatus = await call("/admin/auth/status");
+  assert.equal(adminStatus.status, 200);
+
+  const otp = await call("/auth/request-otp", { method: "POST", body: {} });
+  assert.equal(otp.status, 400, "invalid OTP requests must reach validation");
+
+  const missing = await call("/route-that-does-not-exist");
+  assert.equal(missing.status, 404);
+  assert.equal(missing.json.success, false);
+});
 
 test("E2E-01 تسجيل دخول الإدارة بالاسم وكلمة المرور يصدر AccessToken قصير العمر + كوكي HttpOnly", async () => {
   requireServer();

@@ -142,23 +142,6 @@ export async function createQatfaApp(
   app.useGlobalFilters(new AllExceptionsFilter());
   app.useGlobalGuards(new VersionCheckGuard(configService));
 
-  // تشخيص المسارات المفقودة: بدون هذا السجل يبقى سبب 404 غامضاً (هل وصل الطلب
-  // إلى Nest ولم يطابق أي مسار، أم أن 404 صادر من طبقة الاستضافة).
-  fastifyInstance.setNotFoundHandler((req: any, reply: any) => {
-    qatfaBootstrapLogger.warn(
-      `404 No route matched: ${req.method} ${String(req.url).split("?")[0]}`,
-    );
-    return reply.status(404).send({
-      success: false,
-      statusCode: 404,
-      message: "المسار المطلوب غير موجود",
-      data: null,
-      meta: null,
-      pagination: null,
-      error: "NOT_FOUND",
-    });
-  });
-
   const isProduction = configService.get<string>("NODE_ENV") === "production";
   const publicApiUrl = configService.get<string>(
     "PUBLIC_API_URL",
