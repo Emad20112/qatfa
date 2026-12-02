@@ -313,6 +313,63 @@ export interface DashboardResponse {
   recentReports: AdminReportItem[];
 }
 
+export interface AdminOfferRow {
+  id: string;
+  targetType: "EXISTING_PRODUCT" | "NEW_PRODUCT";
+  productId: string | null;
+  createdProductId: string | null;
+  offerType: "VIP" | "STANDARD";
+  offerText: string;
+  originalPrice: number;
+  offerPrice: number;
+  currency: string;
+  priceUnit: string;
+  images: string[];
+  status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED" | "EXPIRED";
+  adminNotes: string | null;
+  startsAt: string | null;
+  expiresAt: string | null;
+  submittedAt: string;
+  newProduct: Record<string, any> | null;
+  productTitle: string | null;
+  product: Record<string, any> | null;
+  storeName: string | null;
+  storeSlug: string | null;
+  marketName: string | null;
+  stallNumber: string | null;
+  storeIsOpenNow: boolean | null;
+  sellerName: string | null;
+  sellerPhone: string | null;
+}
+
+export interface AdminOffersResponse {
+  data: AdminOfferRow[];
+  summary: Record<string, number>;
+}
+
+export interface AdminProductRow {
+  id: string;
+  title: string;
+  qatType: string;
+  qualityGrade: string;
+  price: number;
+  currency: string;
+  priceUnit: string;
+  stockStatus: StockStatus;
+  isActive: boolean;
+  images: string[];
+  storeId: string;
+  storeName: string | null;
+  marketName: string | null;
+  createdAt: string;
+  offerState: {
+    id: string;
+    status: AdminOfferRow["status"];
+    offerType: AdminOfferRow["offerType"];
+    expiresAt: string | null;
+  } | null;
+}
+
 export const adminApi = {
   getAuthStatus: () => apiFetch<AuthStatusResponse>("/admin/auth/status"),
   /** جلسة الإدارة الحالية من الخادم (تتضمن Access Token جديداً عند التجديد) */
@@ -413,6 +470,28 @@ export const adminApi = {
       Object.entries(params).filter(([, v]) => Boolean(v)) as Array<[string, string]>,
     ).toString();
     return apiFetch<any[]>(`/admin/bookings?${qs}`);
+  },
+  getOffers: (params: { status?: string } = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => Boolean(v)) as Array<[string, string]>,
+    ).toString();
+    return apiFetch<AdminOffersResponse>(`/admin/offers${qs ? `?${qs}` : ""}`);
+  },
+  approveOffer: (id: string, notes?: string) =>
+    apiFetch<AdminOfferRow>(`/admin/offers/${id}/approve`, {
+      method: "POST",
+      body: JSON.stringify({ notes }),
+    }),
+  rejectOffer: (id: string, notes: string) =>
+    apiFetch<AdminOfferRow>(`/admin/offers/${id}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ notes }),
+    }),
+  getAdminProducts: (params: { search?: string } = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => Boolean(v)) as Array<[string, string]>,
+    ).toString();
+    return apiFetch<AdminProductRow[]>(`/products/admin/list${qs ? `?${qs}` : ""}`);
   },
   updateBooking: (
     id: string,

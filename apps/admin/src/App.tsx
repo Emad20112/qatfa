@@ -10,6 +10,7 @@ import { UsersPage } from "./features/users/UsersPage";
 import { SellersPage } from "./features/sellers/SellersPage";
 import { MarketsPage } from "./features/markets/MarketsPage";
 import { BookingsPage } from "./features/bookings/BookingsPage";
+import { OffersPage } from "./features/offers/OffersPage";
 import { ReportsPage } from "./features/reports/ReportsPage";
 import { AnalyticsPage } from "./features/analytics/AnalyticsPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
@@ -59,6 +60,7 @@ const AdminRouterShell: React.FC = () => {
         <Route path="/verifications" element={<VerificationsPage />} />
         <Route path="/markets" element={<MarketsPage />} />
         <Route path="/bookings" element={<BookingsPage />} />
+        <Route path="/offers" element={<OffersPage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/analytics" element={<AnalyticsPage />} />
         <Route path="/settings" element={<SettingsPage />} />

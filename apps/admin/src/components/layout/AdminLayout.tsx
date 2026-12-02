@@ -20,6 +20,7 @@ import {
   Settings,
   ShieldCheck,
   Store,
+  Tag,
   Users,
   X,
 } from "lucide-react";
@@ -60,6 +61,12 @@ const NAV_ITEMS: NavItem[] = [
     path: "/bookings",
     label: "إدارة الحجوزات",
     icon: <CalendarCheck className="w-4 h-4" />,
+  },
+  {
+    path: "/offers",
+    label: "مراجعة العروض",
+    icon: <Tag className="w-4 h-4" />,
+    hasBadge: true,
   },
   {
     path: "/otp-monitor",
