@@ -156,6 +156,21 @@ function requireServer() {
   assert.ok(serverReady, "الخادم التجريبي لم يبدأ خلال المهلة");
 }
 
+test("favicon is served when the admin build is absent", async () => {
+  requireServer();
+
+  const response = await fetch(`http://127.0.0.1:${PORT}/favicon.ico`);
+  assert.equal(response.status, 200);
+  assert.match(
+    response.headers.get("content-type"),
+    /image\/(x-icon|vnd\.microsoft\.icon)/,
+  );
+  assert.deepEqual(
+    Buffer.from(await response.arrayBuffer()),
+    readFileSync(path.join(apiRoot, "public", "favicon.ico")),
+  );
+});
+
 test("API startup serves mobile and admin routes and retains genuine 404s", async () => {
   requireServer();
 

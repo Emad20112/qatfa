@@ -19,6 +19,7 @@ import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import helmet from "@fastify/helmet";
 import compress from "@fastify/compress";
 import fastifyStatic from "@fastify/static";
+import * as path from "path";
 import { AppModule } from "./app.module";
 import { TransformInterceptor } from "./common/interceptors/transform.interceptor";
 import { AllExceptionsFilter } from "./common/filters/http-exception.filter";
@@ -96,15 +97,14 @@ export async function createQatfaApp(
 
   // ملفات لوحة التحكم الثابتة غير متاحة داخل دالة serverless.
   if (options.registerStaticFiles !== false) {
-    const adminDistPath = resolveAdminDistPath();
-    if (adminDistPath) {
-      await app.register(fastifyStatic, {
-        root: adminDistPath,
-        prefix: "/",
-        wildcard: false,
-        index: false,
-      });
-    }
+    const staticPath =
+      resolveAdminDistPath() ?? path.resolve(__dirname, "../public");
+    await app.register(fastifyStatic, {
+      root: staticPath,
+      prefix: "/",
+      wildcard: false,
+      index: false,
+    });
   }
 
   app.enableCors({
