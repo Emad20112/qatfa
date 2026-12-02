@@ -37,6 +37,70 @@ export enum StockStatus {
   SOLD_OUT = "SOLD_OUT",
 }
 
+export type OfferTargetType = "EXISTING_PRODUCT" | "NEW_PRODUCT";
+export type OfferType = "VIP" | "STANDARD";
+export type OfferStatus =
+  | "PENDING"
+  | "APPROVED"
+  | "REJECTED"
+  | "CANCELLED"
+  | "EXPIRED";
+
+export interface OfferProductSummary {
+  id?: string | null;
+  title: string;
+  qatType: string;
+  qualityGrade?: QualityGrade | string;
+  images?: string[];
+  /** السعر الأساسي للمنتج قبل العرض — يُعرض مشطوباً بجانب سعر العرض */
+  basePrice?: number;
+  harvestRegion?: string | null;
+  harvestTime?: string | null;
+  stockStatus?: StockStatus | string;
+}
+
+export interface PublicOffer {
+  id: string;
+  productId?: string | null;
+  offerType: OfferType;
+  offerText: string;
+  originalPrice: number;
+  offerPrice: number;
+  currency: Currency | string;
+  priceUnit: PriceUnit | string;
+  images: string[];
+  status?: OfferStatus;
+  startsAt: string;
+  expiresAt: string | null;
+  createdAt?: string;
+  product: OfferProductSummary | null;
+  store: {
+    id: string;
+    storeName: string;
+    slug?: string;
+    stallNumber?: string | null;
+    stallLandmark?: string | null;
+    marketName?: string | null;
+    isVerifiedBadge?: boolean;
+    isOpenNow?: boolean | null;
+    averageRating?: number | null;
+  } | null;
+}
+
+export interface SellerOffer extends Omit<PublicOffer, "product" | "store"> {
+  targetType: OfferTargetType;
+  productId: string | null;
+  createdProductId: string | null;
+  newProduct?: Record<string, unknown> | null;
+  status: OfferStatus;
+  adminNotes?: string | null;
+  submittedAt: string;
+  product?: OfferProductSummary | null;
+  storeName?: string | null;
+  sellerName?: string | null;
+  sellerPhone?: string | null;
+}
+
 // طبيعة التحديث لنظام الموبايل (ميثاق docs/24 و docs/27)
 export enum AppUpdateType {
   OPTIONAL = "OPTIONAL", // تحديث مرن
@@ -97,6 +161,12 @@ export interface ProductCardSlim {
   qatType: string;
   qualityGrade: QualityGrade;
   price: number;
+  /** السعر الأصلي قبل العرض عند وجود عرض معتمد وساري */
+  originalPrice?: number;
+  /** معرف العرض المعتمد المرتبط بالمنتج */
+  offerId?: string;
+  /** نوع العرض المعتمد */
+  offerType?: "VIP" | "STANDARD";
   currency: Currency;
   priceUnit: PriceUnit;
   stockStatus: StockStatus;

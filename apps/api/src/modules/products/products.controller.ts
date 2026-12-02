@@ -10,7 +10,10 @@ import {
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { ProductsService } from "./products.service";
-import { Public } from "../../common/decorators/roles.decorator";
+import { OffersService } from "../offers/offers.service";
+import { Public, Roles } from "../../common/decorators/roles.decorator";
+import { RolesGuard } from "../../common/guards/roles.guard";
+import { UserRole } from "@qatfa/shared-types";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { User } from "../../database/entities/user.entity";
 import { SearchProductsDto } from "./dto/search-products.dto";
@@ -31,7 +34,10 @@ import {
 @ApiTags("Products (القطفات والمنتجات)")
 @Controller("products")
 export class ProductsController {
-  constructor(private readonly productsService: ProductsService) {}
+  constructor(
+    private readonly productsService: ProductsService,
+    private readonly offersService: OffersService,
+  ) {}
 
   /**
    * استعراض موجز قطفات اليوم النشطة بالترقيم المؤشري (Keyset Cursor)
@@ -118,6 +124,19 @@ export class ProductsController {
     @Body() body: CreateProductDto,
   ) {
     return this.productsService.createProduct(user.id, body);
+  }
+
+  /**
+   * الجدول الإداري للمنتجات المصنفة حسب حالة العرض (نشط/قيد المراجعة/بلا عرض).
+   * محمي بأدوار الإدارة، ويُستخدم في صفحة إدارة العروض للاختيار من المنتجات.
+   */
+  @UseGuards(AuthGuard("jwt"), RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MODERATOR)
+  @Get("admin/list")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "قائمة المنتجات الإدارية مع حالة العرض" })
+  async listAdminProducts(@Query("search") search?: string) {
+    return this.productsService.listForAdmin(search, this.offersService);
   }
 
   /**

@@ -14,7 +14,9 @@ export type NotificationType =
   | "REQUEST_SEEN"
   | "NEW_FOLLOWER"
   | "NEW_REVIEW"
-  | "SELLER_OFFER";
+  | "SELLER_OFFER"
+  | "OFFER_APPROVED"
+  | "OFFER_REJECTED";
 
 /**
  * إشعار داخل التطبيق. يُنشأ في الخادم فقط، وداخل نفس معاملة العملية المُنشئة
