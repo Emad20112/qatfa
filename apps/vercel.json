@@ -1,16 +1,18 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm install",
-  "buildCommand": "npm run build --workspace=packages/shared-types",
   "services": {
     "admin": {
       "root": "apps/admin",
-      "framework": "vite"
+      "framework": "vite",
+      "installCommand": "npm install",
+      "buildCommand": "npm run build --workspace=packages/shared-types"
     },
     "api": {
       "root": "apps/api",
       "framework": "nestjs",
-      "entrypoint": "api/index.ts"
+      "entrypoint": "api/index.ts",
+      "installCommand": "npm install",
+      "buildCommand": "npm run build --workspace=packages/shared-types"
     }
   },
   "rewrites": [
