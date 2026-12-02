@@ -10,6 +10,7 @@ import '../../../../core/widgets/navigation/qatfa_app_bar_header.dart';
 import '../../../../core/widgets/navigation/qatfa_bottom_nav_bar.dart';
 import '../../../../domain/models/profile_models.dart';
 import '../../bookings/views/bookings_screen.dart';
+import '../../offers/views/seller_offers_screen.dart';
 import '../../seller/views/quick_publish_screen.dart';
 import '../../seller/views/seller_presets_screen.dart';
 import '../view_models/profile_view_model.dart';
@@ -489,6 +490,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         .push(MaterialPageRoute(builder: (_) => const SellerPresetsScreen()));
   }
 
+  void _openSellerOffers() {
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const SellerOffersScreen()));
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -541,6 +547,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             if (profile.activeRole == AccountRole.seller) ...[
                               _buildSellerQuickToolsBanner(colors, profile),
                               const SizedBox(height: AppSpacing.s12),
+                              Padding(
+                                padding: AppSpacing.ph16,
+                                child: _ProfileActionTile(
+                                  title: 'عروضي',
+                                  subtitle:
+                                      'إضافة عرض جديد ومتابعة حالاته وملاحظات الإدارة',
+                                  icon: Icons.local_offer_outlined,
+                                  iconColor: colors.agate,
+                                  iconBg: colors.agateContainer,
+                                  onTap: _openSellerOffers,
+                                ),
+                              ),
                             ],
 
                             // شريط الإحصائيات الثلاثي
@@ -1200,6 +1218,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.s8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _openSellerOffers,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.5)),
+                minimumSize: const Size.fromHeight(42),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: AppSpacing.radiusFull,
+                ),
+              ),
+              icon: const Icon(Icons.local_offer_outlined, size: 17),
+              label: const Text(
+                'إدارة عروضي',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+              ),
+            ),
           ),
         ],
       ),
