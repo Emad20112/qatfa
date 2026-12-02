@@ -26,7 +26,7 @@ import {
   readAdminRefreshCookie,
   setAdminRefreshCookie,
 } from "../auth/admin-refresh-cookie";
-import { AdminPasswordDto } from "./dto/admin-auth.dto";
+import { AdminLoginDto } from "./dto/admin-auth.dto";
 import {
   AuditLogsQueryDto,
   BookingsQueryDto,
@@ -70,42 +70,25 @@ export class AdminController {
 
   @Public()
   @Get("auth/status")
-  @ApiOperation({ summary: "التحقق من حالة حساب الإدارة الأولي وكلمة المرور" })
-  @ApiResponse({ status: 200, description: "حالة التفعيل والملف الإداري" })
+  @ApiOperation({ summary: "التحقق من وضع مصادقة لوحة الإدارة" })
+  @ApiResponse({ status: 200, description: "وضع المصادقة المعتمد" })
   getAuthStatus() {
     return this.adminService.getAuthStatus();
   }
 
   @Public()
-  @Post("auth/claim")
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: "تفعيل حساب الإدارة الأولي لأول مرة بكلمة مرور قوية" })
-  @ApiResponse({ status: 200, description: "تم تفعيل الحساب وتثبيت الكوكي الآمن" })
-  async claimAdmin(
-    @Body() dto: AdminPasswordDto,
-    @Req() req: FastifyRequest,
-    @Res({ passthrough: true }) reply: FastifyReply,
-  ) {
-    const result = await this.adminService.claimAdminAccount(dto.password);
-    setAdminRefreshCookie(reply, result.refreshToken, req);
-    return {
-      message: "تم تفعيل حساب الإدارة",
-      data: this.publicAdminSession(result),
-    };
-  }
-
-  @Public()
   @Post("auth/login")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: "تسجيل الدخول للوحة التحكم الإدارية عبر كلمة المرور" })
+  @ApiOperation({ summary: "تسجيل الدخول للوحة التحكم الإدارية باسم المستخدم وكلمة المرور" })
   @ApiResponse({ status: 200, description: "تم تسجيل الدخول بنجاح" })
   async loginAdmin(
-    @Body() dto: AdminPasswordDto,
+    @Body() dto: AdminLoginDto,
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
-    const result = await this.adminService.loginAdmin(dto.password);
+    const result = await this.adminService.loginAdmin(dto.username, dto.password);
     setAdminRefreshCookie(reply, result.refreshToken, req);
+    reply.header("Cache-Control", "no-store");
     return {
       message: "تم تسجيل الدخول بنجاح",
       data: this.publicAdminSession(result),
@@ -113,19 +96,20 @@ export class AdminController {
   }
 
   /**
-   * استعادة الجلسة بعد تحديث الصفحة: يقرأ Refresh Token من HttpOnly Cookie
-   * ويعيد Access Token جديداً (في الذاكرة) مع تدوير الكوكي.
+   * استعادة الجلسة بعد إغلاق/تحديث الصفحة: يقرأ Refresh Token من HttpOnly Cookie
+   * ويتحقق من المستخدم وصلاحياته في قاعدة البيانات ويعيد Access Token جديداً مع تدوير الكوكي.
    */
   @Public()
   @Post("auth/refresh")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: "تجديد جلسة الإدارة وتدوير HttpOnly Refresh Cookie" })
+  @ApiOperation({ summary: "تجديد جلسة الإدارة والتحقق من المستخدم والصلاحيات" })
   @ApiResponse({ status: 200, description: "تم تجديد جلسة الإدارة" })
   async refreshAdminSession(
     @Body() _emptyBody: Record<string, unknown> | undefined,
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
+    reply.header("Cache-Control", "no-store");
     const refreshToken = readAdminRefreshCookie(req);
     if (!refreshToken) {
       clearAdminRefreshCookie(reply, req);
@@ -141,7 +125,7 @@ export class AdminController {
         userAgent: req.headers["user-agent"] as string | undefined,
       });
 
-      // منع استخدام جلسة مستخدم عادي على لوحة الإدارة (Scope isolation)
+      // منع استخدام جلسة مستخدم عادي أو حساب موقوف على لوحة الإدارة (Scope & Role isolation)
       const admin = await this.adminService.getAdminById(result.user.id);
       if (!admin || result.session.platform !== "admin") {
         throw new Error("NOT_ADMIN_SCOPE");
@@ -163,7 +147,7 @@ export class AdminController {
       throw new UnauthorizedException({
         statusCode: 401,
         code: "SESSION_REVOKED",
-        message: "انتهت جلسة الإدارة، يرجى تسجيل الدخول مجددًا",
+        message: "انتهت جلسة الإدارة أو تغيرت صلاحياتك، يرجى تسجيل الدخول مجددًا",
       });
     }
   }
@@ -182,23 +166,28 @@ export class AdminController {
     const refreshToken = readAdminRefreshCookie(req);
     const result = await this.authService.logout(refreshToken);
     clearAdminRefreshCookie(reply, req);
+    reply.header("Cache-Control", "no-store");
     return {
       message: "تم تسجيل الخروج",
       data: { revoked: result.revoked },
     };
   }
 
-  /** جلسة الإدارة الحالية (للاستعادة بعد التحديث إن وُجد Access في الذاكرة) */
+  /** التحقق الفوري من المستخدم الحالي وصلاحياته في قاعدة البيانات */
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @Get("auth/me")
   @ApiBearerAuth()
-  @ApiOperation({ summary: "جلب بيانات جلسة المشرف الحالية" })
+  @ApiOperation({ summary: "التحقق من جلسة المشرف الحالية وصلاحياته" })
   @ApiResponse({ status: 200, description: "جلسة الإدارة الحالية" })
-  async getAdminMe(@CurrentUser() user: User) {
+  async getAdminMe(
+    @CurrentUser() user: User,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    reply.header("Cache-Control", "no-store");
     const admin = await this.adminService.getAdminById(user.id);
     if (!admin) {
-      throw new UnauthorizedException("الحساب الإداري غير مصرح له");
+      throw new UnauthorizedException("الحساب الإداري غير مصرح له أو تم إيقافه");
     }
     return {
       message: "جلسة الإدارة الحالية",

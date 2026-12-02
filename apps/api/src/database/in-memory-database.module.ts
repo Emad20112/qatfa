@@ -1,7 +1,7 @@
 import { DynamicModule, Global, Logger, Module, Provider } from "@nestjs/common";
 import { getRepositoryToken } from "@nestjs/typeorm";
 import { DataSource } from "typeorm";
-import { randomUUID } from "crypto";
+import { randomBytes, randomUUID, scryptSync } from "crypto";
 import {
   AppUpdateType,
   Currency,
@@ -162,7 +162,38 @@ class InMemoryStore {
 
     const seller1Id = "11111111-1111-4111-8111-111111111111";
     const seller2Id = "22222222-2222-4222-8222-222222222222";
+    const testAdminId = "00000000-0000-4000-8000-000000000001";
+    const testAdminUsername = (
+      process.env.E2E_ADMIN_USERNAME || "test-admin"
+    )
+      .trim()
+      .toLowerCase();
+    const testAdminPassword = process.env.ADMIN_PASSCODE || "123456";
+    const testAdminSalt = randomBytes(16).toString("hex");
+    const testAdminHash = `${testAdminSalt}:${scryptSync(
+      testAdminPassword,
+      testAdminSalt,
+      64,
+    ).toString("hex")}`;
+
     const users: Partial<User>[] = [
+      ...(process.env.NODE_ENV === "test"
+        ? [
+            {
+              id: testAdminId,
+              phoneNumber: "+967770000001",
+              fullName: "Test Admin",
+              username: testAdminUsername,
+              passwordHash: testAdminHash,
+              role: UserRole.ADMIN,
+              governorateId: 1,
+              isActive: true,
+              tokenVersion: 0,
+              createdAt: now,
+              updatedAt: now,
+            },
+          ]
+        : []),
       {
         id: seller1Id,
         phoneNumber: "+967777111222",
@@ -450,6 +481,20 @@ class InMemoryQueryBuilder<T extends Record<string, any>> {
       this.predicates.push((item) => {
         const val = String(this.resolvePath(item, fieldPath) ?? "").toLowerCase();
         return val.includes(pattern);
+      });
+      return this;
+    }
+
+    // Handle LOWER(field) = :param (e.g. LOWER(user.username) = :username)
+    const lowerEqMatch = trimmed.match(
+      /^LOWER\(([a-zA-Z0-9_.]+)\)\s*=\s*:([a-zA-Z0-9_]+)$/i,
+    );
+    if (lowerEqMatch) {
+      const [, fieldPath, paramKey] = lowerEqMatch;
+      const expected = String(params[paramKey] ?? "").toLowerCase();
+      this.predicates.push((item) => {
+        const val = this.resolvePath(item, fieldPath);
+        return typeof val === "string" && val.toLowerCase() === expected;
       });
       return this;
     }
