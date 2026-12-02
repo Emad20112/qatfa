@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import {
   classifyStatus,
   createSingleFlight,
+  hasAdminPermission,
   isAuthEndpoint,
+  isAuthorizedAdminSession,
   resolvePhase,
   shouldRefreshProactively,
 } from "../.test-build/services/session-policy.js";
@@ -77,4 +79,51 @@ test("A-07 Single-Flight يسمح بمحاولة جديدة بعد اكتمال 
   assert.equal(await flight(), 1);
   assert.equal(await flight(), 2);
   assert.equal(runs, 2);
+});
+
+test("A-08 التحقق من هوية المستخدم الإداري ونشاطه وصلاحياته", () => {
+  assert.equal(isAuthorizedAdminSession(null), false);
+  assert.equal(
+    isAuthorizedAdminSession({
+      id: "1",
+      role: "CUSTOMER",
+      isActive: true,
+      permissions: ["dashboard:view"],
+    }),
+    false,
+  );
+  assert.equal(
+    isAuthorizedAdminSession({
+      id: "1",
+      role: "ADMIN",
+      isActive: false,
+      permissions: ["dashboard:view"],
+    }),
+    false,
+  );
+  assert.equal(
+    isAuthorizedAdminSession({
+      id: "1",
+      role: "ADMIN",
+      isActive: true,
+      permissions: [],
+    }),
+    false,
+  );
+  const adminUser = {
+    id: "1",
+    role: "ADMIN",
+    isActive: true,
+    permissions: ["dashboard:view", "settings:manage"],
+  };
+  const moderatorUser = {
+    id: "2",
+    role: "MODERATOR",
+    isActive: true,
+    permissions: ["dashboard:view"],
+  };
+  assert.equal(isAuthorizedAdminSession(adminUser), true);
+  assert.equal(hasAdminPermission(adminUser, "settings:manage"), true);
+  assert.equal(hasAdminPermission(moderatorUser, "dashboard:view"), true);
+  assert.equal(hasAdminPermission(moderatorUser, "settings:manage"), false);
 });

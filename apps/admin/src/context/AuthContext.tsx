@@ -1,26 +1,35 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   adminApi,
   AdminUserSession,
-  AuthStatusResponse,
+  getApiToken,
   logoutAdminSession,
   refreshAdminSession,
   setApiToken,
   setSessionExpiredHandler,
 } from "../services/api";
+import {
+  hasAdminPermission,
+  isAuthorizedAdminSession,
+} from "../services/session-policy";
 
 export type AuthPhase = "initializing" | "authenticated" | "unauthenticated";
 
 interface AuthContextValue {
   user: AdminUserSession | null;
   token: string | null;
-  authStatus: AuthStatusResponse | null;
-  isLoadingStatus: boolean;
   phase: AuthPhase;
-  login: (password: string) => Promise<void>;
-  claim: (password: string) => Promise<void>;
+  login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
-  refreshStatus: () => Promise<void>;
+  verifySession: () => Promise<boolean>;
+  hasPermission: (permission?: string) => boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -30,117 +39,106 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [user, setUser] = useState<AdminUserSession | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
-  const [isLoadingStatus, setIsLoadingStatus] = useState(true);
   const [phase, setPhase] = useState<AuthPhase>("initializing");
   const bootstrapped = useRef(false);
 
-  const refreshStatus = async () => {
-    setIsLoadingStatus(true);
-    try {
-      const status = await adminApi.getAuthStatus();
-      setAuthStatus(status);
-    } catch {
-      setAuthStatus({
-        isClaimed: false,
-        hasEnvPasscode: false,
-        adminProfile: {
-          fullName: "أحمد محمد",
-          roleLabel: "مدير النظام",
-          avatarUrl: "/images/avatar-ahmed.jpg",
-        },
-      });
-    } finally {
-      setIsLoadingStatus(false);
-    }
-  };
-
-  // إسقاط الجلسة عند أي 401 غير قابل للإصلاح (Refresh فشل)
-  useEffect(() => {
-    setSessionExpiredHandler(() => {
-      setApiToken(null);
-      setToken(null);
-      setUser(null);
-      setPhase("unauthenticated");
-    });
-    return () => setSessionExpiredHandler(null);
-  }, []);
-
-  // استعادة الجلسة عند الإقلاع/تحديث الصفحة عبر HttpOnly Cookie (مرة واحدة)
-  useEffect(() => {
-    if (bootstrapped.current) return;
-    bootstrapped.current = true;
-
-    let cancelled = false;
-    const bootstrap = async () => {
-      const refreshed = await refreshAdminSession();
-      if (cancelled) return;
-      if (refreshed) {
-        try {
-          // يتخزّن الـ Access Token الجديد داخل apiFetch/refreshAdminSession
-          await refreshAdminSession();
-          const me = await adminApi.getAdminMe();
-          if (cancelled) return;
-          setUser(me.user);
-          setToken(null);
-          setPhase("authenticated");
-        } catch {
-          if (cancelled) return;
-          setApiToken(null);
-          setPhase("unauthenticated");
-        }
-      } else {
-        setPhase("unauthenticated");
-      }
-      void refreshStatus();
-    };
-    void bootstrap();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const login = async (password: string) => {
-    const res = await adminApi.loginAdmin(password);
-    const accessToken = res.accessToken ?? res.token;
-    setApiToken(accessToken);
-    setToken(accessToken);
-    setUser(res.user);
-    setPhase("authenticated");
-  };
-
-  const claim = async (password: string) => {
-    const res = await adminApi.claimAdmin(password);
-    const accessToken = res.accessToken ?? res.token;
-    setApiToken(accessToken);
-    setToken(accessToken);
-    setUser(res.user);
-    setPhase("authenticated");
-    await refreshStatus();
-  };
-
-  const logout = async () => {
-    // إبطال الجلسة على الخادم + إسقاط الحالة في الذاكرة
-    await logoutAdminSession();
+  const clearClientSession = useCallback(() => {
     setApiToken(null);
     setToken(null);
     setUser(null);
     setPhase("unauthenticated");
+  }, []);
+
+  // إسقاط الجلسة عند أي 401 غير قابل للإصلاح أو فقدان الصلاحيات
+  useEffect(() => {
+    setSessionExpiredHandler(clearClientSession);
+    return () => setSessionExpiredHandler(null);
+  }, [clearClientSession]);
+
+  /**
+   * التحقق الفعلي من المستخدم وصلاحياته عبر الخادم:
+   * - يُستدعى عند كل فتح/إعادة فتح للوحة التحكم (أو استعادة من bfcache).
+   * - يجدد رمز الوصول عبر HttpOnly Cookie ثم يطلب /admin/auth/me للتحقق
+   *   من وجود المستخدم، نشاط حسابه، وصلاحياته الفعلية في قاعدة البيانات.
+   */
+  const verifySession = useCallback(async (): Promise<boolean> => {
+    const refreshed = await refreshAdminSession();
+    if (!refreshed) {
+      clearClientSession();
+      return false;
+    }
+
+    try {
+      const me = await adminApi.getAdminMe();
+      if (!isAuthorizedAdminSession(me.user)) {
+        await logoutAdminSession();
+        clearClientSession();
+        return false;
+      }
+      setUser(me.user);
+      setToken(getApiToken());
+      setPhase("authenticated");
+      return true;
+    } catch {
+      clearClientSession();
+      return false;
+    }
+  }, [clearClientSession]);
+
+  // التحقق عند إقلاع/فتح اللوحة (مرة واحدة بدون وميض) + عند الاستعادة من bfcache
+  useEffect(() => {
+    if (!bootstrapped.current) {
+      bootstrapped.current = true;
+      void verifySession();
+    }
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setPhase("initializing");
+        void verifySession();
+      }
+    };
+
+    window.addEventListener("pageshow", handlePageShow);
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+    };
+  }, [verifySession]);
+
+  const login = async (username: string, password: string) => {
+    const res = await adminApi.loginAdmin(username.trim(), password);
+    if (!isAuthorizedAdminSession(res.user)) {
+      await logoutAdminSession();
+      clearClientSession();
+      throw new Error("هذا الحساب لا يملك صلاحية الوصول إلى لوحة التحكم");
+    }
+    const accessToken = res.accessToken ?? res.token;
+    setApiToken(accessToken);
+    setToken(accessToken);
+    setUser(res.user);
+    setPhase("authenticated");
   };
+
+  const logout = async () => {
+    await logoutAdminSession();
+    clearClientSession();
+  };
+
+  const hasPermission = useCallback(
+    (permission?: string) => hasAdminPermission(user, permission),
+    [user],
+  );
 
   return (
     <AuthContext.Provider
       value={{
         user,
         token,
-        authStatus,
-        isLoadingStatus,
         phase,
         login,
-        claim,
         logout,
-        refreshStatus,
+        verifySession,
+        hasPermission,
       }}
     >
       {children}

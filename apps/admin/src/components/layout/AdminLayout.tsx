@@ -32,78 +32,91 @@ interface NavItem {
   label: string;
   icon: React.ReactNode;
   hasBadge?: boolean;
+  permission?: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { path: "/", label: "الرئيسية", icon: <Home className="w-4 h-4" /> },
+  { path: "/", label: "الرئيسية", icon: <Home className="w-4 h-4" />, permission: "dashboard:view" },
   {
     path: "/users",
     label: "إدارة المستخدمين",
     icon: <Users className="w-4 h-4" />,
+    permission: "users:read",
   },
   {
     path: "/sellers",
     label: "إدارة البائعين",
     icon: <Store className="w-4 h-4" />,
+    permission: "sellers:manage",
   },
   {
     path: "/verifications",
     label: "طلبات التوثيق",
     icon: <ShieldCheck className="w-4 h-4" />,
     hasBadge: true,
+    permission: "verifications:manage",
   },
   {
     path: "/markets",
     label: "إدارة الأسواق",
     icon: <MapPin className="w-4 h-4" />,
+    permission: "markets:read",
   },
   {
     path: "/bookings",
     label: "إدارة الحجوزات",
     icon: <CalendarCheck className="w-4 h-4" />,
+    permission: "bookings:manage",
   },
   {
     path: "/offers",
     label: "مراجعة العروض",
     icon: <Tag className="w-4 h-4" />,
     hasBadge: true,
+    permission: "offers:manage",
   },
   {
     path: "/otp-monitor",
     label: "رموز التحقق (OTP)",
     icon: <KeyRound className="w-4 h-4 text-emerald-300" />,
+    permission: "otp-logs:view",
   },
   {
     path: "/reports",
     label: "الشكاوى والبلاغات",
     icon: <Bell className="w-4 h-4" />,
+    permission: "reports:manage",
   },
   {
     path: "/analytics",
     label: "التقارير والإحصائيات",
     icon: <BarChart3 className="w-4 h-4" />,
+    permission: "analytics:view",
   },
   {
     path: "/settings",
     label: "إعدادات النظام",
     icon: <Settings className="w-4 h-4" />,
+    permission: "settings:manage",
   },
   {
     path: "/audit-logs",
     label: "سجل العمليات",
     icon: <History className="w-4 h-4" />,
+    permission: "audit-logs:view",
   },
   {
     path: "/support",
     label: "الدعم الفني",
     icon: <Headphones className="w-4 h-4" />,
+    permission: "support:manage",
   },
 ];
 
 export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, hasPermission } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -168,7 +181,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({
 
         {/* Navigation Links */}
         <nav className="px-3 space-y-1 mt-1">
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.filter((item) => hasPermission(item.permission)).map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
@@ -365,21 +378,21 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({
               >
                 <img
                   src={user?.avatarUrl || "/images/avatar-ahmed.jpg"}
-                  alt={user?.fullName || "أحمد محمد"}
+                  alt={user?.fullName || user?.username || "مشرف النظام"}
                   referrerPolicy="no-referrer"
                   className="w-10 h-10 rounded-full object-cover border border-emerald-100"
                 />
                 <div className="hidden md:block text-right">
                   <div className="flex items-center gap-1.5">
                     <span className="text-[13.5px] font-extrabold text-[#111827] whitespace-nowrap">
-                      {user?.fullName || "أحمد محمد"}
+                      {user?.fullName || user?.username || "مشرف النظام"}
                     </span>
                     <span className="w-5 h-5 rounded-md bg-[#E6F6EC] text-[#15803D] flex items-center justify-center">
                       <ShieldCheck className="w-3.5 h-3.5" />
                     </span>
                   </div>
                   <div className="text-[11.5px] text-slate-500 font-medium">
-                    {user?.roleLabel || "مدير النظام"}
+                    {user?.roleLabel || "مشرف النظام"}
                   </div>
                 </div>
                 <ChevronDown className="w-4 h-4 text-slate-400 hidden md:block" />

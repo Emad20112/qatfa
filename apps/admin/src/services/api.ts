@@ -75,7 +75,7 @@ export function getApiBaseUrl(): string {
   return "/api/v1";
 }
 
-const AUTH_PATHS_FALLBACK = ["/admin/auth/login", "/admin/auth/claim", "/admin/auth/refresh", "/admin/auth/logout"];
+const AUTH_PATHS_FALLBACK = ["/admin/auth/login", "/admin/auth/refresh", "/admin/auth/logout"];
 
 function isAuthPath(path: string): boolean {
   return isAuthEndpoint(path) || AUTH_PATHS_FALLBACK.some((p) => path.startsWith(p));
@@ -99,15 +99,18 @@ export function refreshAdminSession(): Promise<boolean> {
       const response = await fetch(`${getApiBaseUrl()}/admin/auth/refresh`, {
         method: "POST",
         credentials: "include",
+        cache: "no-store",
       });
       const payload = await readPayload(response);
       if (!response.ok || payload?.success === false) {
         inMemoryToken = null;
+        inMemoryTokenExpiresAt = null;
         return false;
       }
       const data = payload?.data ?? payload;
       if (!data?.accessToken) {
         inMemoryToken = null;
+        inMemoryTokenExpiresAt = null;
         return false;
       }
       rememberToken(payload);
@@ -163,6 +166,7 @@ export async function apiFetch<T>(
     ...options,
     headers,
     credentials: "include",
+    cache: "no-store",
   });
 
   const payload = await readPayload(response);
@@ -194,20 +198,18 @@ export async function apiFetch<T>(
 }
 
 export interface AuthStatusResponse {
-  isClaimed: boolean;
-  hasEnvPasscode: boolean;
-  adminProfile: {
-    fullName: string;
-    roleLabel: string;
-    avatarUrl: string;
-  };
+  mode: "credentials";
+  requiresCredentials: boolean;
 }
 
 export interface AdminUserSession {
   id: string;
+  username: string;
   fullName: string;
   role: UserRole;
   roleLabel: string;
+  isActive: boolean;
+  permissions: string[];
   avatarUrl: string;
 }
 
@@ -372,20 +374,15 @@ export interface AdminProductRow {
 
 export const adminApi = {
   getAuthStatus: () => apiFetch<AuthStatusResponse>("/admin/auth/status"),
-  /** جلسة الإدارة الحالية من الخادم (تتضمن Access Token جديداً عند التجديد) */
+  /** جلسة الإدارة الحالية من الخادم مع الصلاحيات الفعلية */
   getAdminMe: () =>
     apiFetch<{ user: AdminUserSession; accessToken?: string }>("/admin/auth/me"),
   /** تسجيل الخروج على الخادم + مسح الكوكي (Idempotent) */
   logoutAdmin: () => logoutAdminSession(),
-  claimAdmin: (password: string) =>
-    apiFetch<AdminLoginResponse>("/admin/auth/claim", {
-      method: "POST",
-      body: JSON.stringify({ password }),
-    }),
-  loginAdmin: (password: string) =>
+  loginAdmin: (username: string, password: string) =>
     apiFetch<AdminLoginResponse>("/admin/auth/login", {
       method: "POST",
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ username, password }),
     }),
   getDashboard: (range = "week") =>
     apiFetch<DashboardResponse>(`/admin/dashboard?range=${encodeURIComponent(range)}`),
