@@ -224,3 +224,37 @@ test("CFG-18 DB_LOGGING لا يفعّل تسجيل الاستعلامات (لا 
   assert.ok(Array.isArray(options.logging));
   assert.ok(!options.logging.includes("query"), "تسجيل الاستعلامات محظور");
 });
+
+test("CFG-19 Supabase pooler URL uses encrypted TLS without certificate verification by default", async () => {
+  const { loadDatabaseConfig } = await loadConfigModule();
+  const config = loadDatabaseConfig({
+    NODE_ENV: "production",
+    DATABASE_URL:
+      "postgresql://user:pass@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres",
+  });
+  assert.deepEqual(config.ssl, { rejectUnauthorized: false });
+});
+
+test("CFG-20 Supabase pooler host supports split database settings", async () => {
+  const { loadDatabaseConfig } = await loadConfigModule();
+  const config = loadDatabaseConfig({
+    ...PROD_BASE,
+    DB_HOST: "aws-1-ap-southeast-1.pooler.supabase.com",
+  });
+  assert.deepEqual(config.ssl, { rejectUnauthorized: false });
+});
+
+test("CFG-21 non-Supabase hosts keep certificate verification enabled", async () => {
+  const { loadDatabaseConfig } = await loadConfigModule();
+  const config = loadDatabaseConfig(PROD_BASE);
+  assert.deepEqual(config.ssl, { rejectUnauthorized: true });
+});
+
+test("CFG-22 near-match hostnames do not receive the Supabase TLS exception", async () => {
+  const { loadDatabaseConfig } = await loadConfigModule();
+  const config = loadDatabaseConfig({
+    ...PROD_BASE,
+    DB_HOST: "aws-1.pooler.supabase.com.attacker.example",
+  });
+  assert.deepEqual(config.ssl, { rejectUnauthorized: true });
+});
