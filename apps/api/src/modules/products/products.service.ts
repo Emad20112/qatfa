@@ -5,9 +5,11 @@ import {
   Logger,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { In, IsNull, MoreThan, Repository } from "typeorm";
 import { Product } from "../../database/entities/product.entity";
 import { Store } from "../../database/entities/store.entity";
+import { Offer } from "../../database/entities/offer.entity";
+import { OffersService } from "../offers/offers.service";
 import {
   StockStatus,
   ProductCardSlim,
@@ -32,8 +34,41 @@ export class ProductsService {
     private readonly productRepository: Repository<Product>,
     @InjectRepository(Store)
     private readonly storeRepository: Repository<Store>,
+    @InjectRepository(Offer)
+    private readonly offerRepository: Repository<Offer>,
     private readonly redisService: RedisService,
   ) {}
+
+  /**
+   * السعر الفعلي المعتمد: سعر العرض المعتمد الساري إن وجد، وإلا سعر المنتج.
+   * المصدر الوحيد للحقيقة هو الخادم؛ لا يُقبل سعر من العميل في أي مكان.
+   */
+  private async findActiveOffersByProduct(
+    productIds: string[],
+  ): Promise<Map<string, Offer>> {
+    if (productIds.length === 0) return new Map();
+    const now = new Date();
+    const offers = await this.offerRepository.find({
+      where: [
+        {
+          productId: In(productIds),
+          status: "APPROVED",
+          expiresAt: MoreThan(now),
+        },
+        { productId: In(productIds), status: "APPROVED", expiresAt: IsNull() },
+      ],
+    });
+    const byProduct = new Map<string, Offer>();
+    for (const offer of offers) {
+      if (!offer.productId || !offer.startsAt || offer.startsAt > now) continue;
+      const existing = byProduct.get(offer.productId);
+      // الأحدث بدءاً يفوز إن وُجدت سجلات تاريخية (القيد يمنع التداخل أصلاً).
+      if (!existing || (existing.startsAt ?? 0) < (offer.startsAt ?? 0)) {
+        byProduct.set(offer.productId, offer);
+      }
+    }
+    return byProduct;
+  }
 
   /**
    * جلب موجز عروض اليوم النشطة بالترقيم المؤشري عالي الأداء O(1)
@@ -124,7 +159,12 @@ export class ProductsService {
     }
 
     // تحويل البيانات لهيكل بطاقة العرض الرشيقة لفلاتر
-    const slimCards: ProductCardSlim[] = items.map((p) => this.mapToSlimCard(p));
+    const activeOffers = await this.findActiveOffersByProduct(
+      items.map((p) => p.id),
+    );
+    const slimCards: ProductCardSlim[] = items.map((p) =>
+      this.mapToSlimCard(p, undefined, activeOffers.get(p.id)),
+    );
 
     const response = {
       data: slimCards,
@@ -289,8 +329,11 @@ export class ProductsService {
       nextCursor = encodeCursor(sortValue, lastItem.id);
     }
 
+    const activeOffers = await this.findActiveOffersByProduct(
+      items.map((p) => p.id),
+    );
     const slimCards: ProductCardSlim[] = items.map((p) =>
-      this.mapToSlimCard(p, targetBudget),
+      this.mapToSlimCard(p, targetBudget, activeOffers.get(p.id)),
     );
 
     const response = {
@@ -328,6 +371,25 @@ export class ProductsService {
 
     if (!product) {
       throw new NotFoundException("القطفة غير موجودة");
+    }
+
+    // السعر الفعلي: سعر العرض المعتمد الساري إن وجد (نفس مصدر بطاقة القائمة).
+    const activeOffers = await this.findActiveOffersByProduct([product.id]);
+    const activeOffer = activeOffers.get(product.id);
+    if (activeOffer) {
+      const enriched = product as Product & {
+        originalPrice?: number;
+        offerId?: string;
+        offerType?: string;
+        offerText?: string;
+        offerExpiresAt?: Date | null;
+      };
+      enriched.originalPrice = Number(product.price);
+      enriched.offerId = activeOffer.id;
+      enriched.offerType = activeOffer.offerType;
+      enriched.offerText = activeOffer.offerText;
+      enriched.offerExpiresAt = activeOffer.expiresAt;
+      product.price = activeOffer.offerPrice;
     }
 
     await this.redisService.set(cacheKey, product, 120);
@@ -375,6 +437,45 @@ export class ProductsService {
   }
 
   /**
+   * قائمة إدارية للمنتجات مع حالة العرض المرتبط بها، لدعم صفحة إدارة العروض.
+   * لا تُكشف عبر مسار عام، ولا تحمل بيانات تواصل.
+   */
+  async listForAdmin(search: string | undefined, offersService: OffersService) {
+    const products = await this.productRepository.find({
+      relations: ["store", "store.market"],
+      order: { createdAt: "DESC" },
+    });
+    const normalized = (search ?? "").trim().toLowerCase();
+    const filtered = normalized
+      ? products.filter(
+          (p) =>
+            p.title.toLowerCase().includes(normalized) ||
+            (p.store?.storeName ?? "").toLowerCase().includes(normalized),
+        )
+      : products;
+    const offerStates = await offersService.mapOfferStatesByProduct(
+      filtered.map((p) => p.id),
+    );
+    return filtered.map((p) => ({
+      id: p.id,
+      title: p.title,
+      qatType: p.qatType,
+      qualityGrade: p.qualityGrade,
+      price: Number(p.price),
+      currency: p.currency,
+      priceUnit: p.priceUnit,
+      stockStatus: p.stockStatus,
+      isActive: p.isActive,
+      images: p.images ?? [],
+      storeId: p.storeId,
+      storeName: p.store?.storeName ?? null,
+      marketName: p.store?.market?.nameAr ?? null,
+      createdAt: p.createdAt,
+      offerState: offerStates.get(p.id) ?? null,
+    }));
+  }
+
+  /**
    * تحديث حالة المخزون مع إخفاء المنتج آلياً عند النفاذ وإبطال الكاش
    */
   async updateStock(
@@ -414,8 +515,10 @@ export class ProductsService {
   private mapToSlimCard(
     p: Product,
     targetBudget?: number,
+    activeOffer?: Offer,
   ): ProductCardSlim {
-    const price = Number(p.price);
+    const basePrice = Number(p.price);
+    const price = activeOffer ? Number(activeOffer.offerPrice) : basePrice;
     const images = Array.isArray(p.images) ? p.images : [];
     const primaryImage = images.length > 0 ? images[0] : undefined;
 
@@ -456,6 +559,9 @@ export class ProductsService {
       qatType: p.qatType,
       qualityGrade: p.qualityGrade,
       price,
+      originalPrice: activeOffer ? basePrice : undefined,
+      offerId: activeOffer?.id,
+      offerType: activeOffer?.offerType,
       currency: p.currency,
       priceUnit: p.priceUnit,
       stockStatus: p.stockStatus,

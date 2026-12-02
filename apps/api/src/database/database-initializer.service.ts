@@ -42,9 +42,20 @@ export class DatabaseInitializerService implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    // في وضع الاختبارات المعزولة (in-memory) لا يوجد DataSource حقيقي.
-    if (!this.dataSource) return;
+    // في وضع الاختبارات المعزولة (in-memory) لا يوجد DataSource حقيقي للتحقق منه.
+    if (this.isInMemoryMode()) return;
     await this.initialize();
+  }
+
+  /**
+   * الوضع الوحيد المسموح به بلا PostgreSQL: NODE_ENV=test + DB_ALLOW_IN_MEMORY=true.
+   * يطابق قرار DatabaseModule نفسه، ولا يُفعَّل أبداً في الإنتاج.
+   */
+  private isInMemoryMode(): boolean {
+    return (
+      String(this.configService.get<string>("DB_ALLOW_IN_MEMORY") ?? process.env.DB_ALLOW_IN_MEMORY ?? "").toLowerCase() === "true" &&
+      String(this.configService.get<string>("NODE_ENV") ?? process.env.NODE_ENV ?? "").toLowerCase() === "test"
+    );
   }
 
   async initialize(): Promise<DatabaseStartupStatus> {

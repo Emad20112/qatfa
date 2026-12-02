@@ -6,15 +6,25 @@ on:
       - main
       - YUNIS-WORK-MAP-V2
       - yunis-work-maps-v2
-
   workflow_dispatch:
+    inputs:
+      build_aab:
+        description: "بناء AAB أيضاً (Release Bundle)"
+        type: boolean
+        default: false
 
+# أقل صلاحيات ممكنة: القراءة فقط، والكتابة تُمنح للـ job كامل لأن إنشاء
+# Release يحتاجها. خطوة النشر محصورة على push فقط.
 permissions:
   contents: write
 
 concurrency:
   group: android-apk-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  # إصدار Flutter مثبّت لمطابقة pubspec.lock (Dart 3.14 → Flutter 3.50.1)
+  FLUTTER_VERSION: "3.50.1"
 
 jobs:
   build-android-apk:
@@ -39,10 +49,11 @@ jobs:
           java -version
           javac -version
 
-      # 4. إعداد Flutter
-      - name: Set up Flutter
+      # 4. إعداد Flutter (إصدار مثبّت لضمان قابلية إعادة البناء)
+      - name: Set up Flutter ${{ env.FLUTTER_VERSION }}
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 
@@ -51,14 +62,25 @@ jobs:
         working-directory: apps/mobile
         run: flutter pub get
 
-      # 6. تحليل الكود وتشغيل الاختبارات
+      # 6. توليد local.properties (غير ملتزم في Git عمداً لأنه يحتوي مسارات محلية)
+      #    settings.gradle.kts يقرأ flutter.sdk منه إجبارياً، وبدونه يفشل البناء.
+      - name: Generate local.properties
+        working-directory: apps/mobile
+        run: |
+          FLUTTER_ROOT="$(dirname "$(dirname "$(readlink -f "$(which flutter)")")")"
+          printf 'flutter.sdk=%s\n' "$FLUTTER_ROOT" > android/local.properties
+          printf 'sdk.dir=%s\n' "$ANDROID_SDK_ROOT" >> android/local.properties
+          echo "--- android/local.properties ---"
+          cat android/local.properties
+
+      # 7. تحليل الكود وتشغيل الاختبارات (يفشل البناء عند أي خطأ أو تحذير)
       - name: Analyze and Test
         working-directory: apps/mobile
         run: |
-          flutter analyze --no-fatal-infos
+          flutter analyze
           flutter test
 
-      # 7. بناء APK بنمط Release
+      # 8. بناء APK بنمط Release
       - name: Build Android APK
         working-directory: apps/mobile
         env:
@@ -68,22 +90,55 @@ jobs:
             --build-number=${{ github.run_number }} \
             --dart-define="GEOAPIFY_API_KEY=$GEOAPIFY_API_KEY"
 
-      # 8. تجهيز ملف APK النهائي
-      - name: Prepare APK
+      # 9. بناء AAB اختياري (عند طلبه يدوياً)
+      - name: Build Android App Bundle (AAB)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_aab }}
+        working-directory: apps/mobile
+        env:
+          GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
         run: |
-          cp apps/mobile/build/app/outputs/flutter-apk/app-release.apk qatfa-android-latest.apk
-          ls -lh qatfa-android-latest.apk
+          flutter build appbundle --release \
+            --build-number=${{ github.run_number }} \
+            --dart-define="GEOAPIFY_API_KEY=$GEOAPIFY_API_KEY"
 
-      # 9. رفع APK كملف Artifact
+      # 10. تجهيز المخرجات بأسماء واضحة (المنصة + النوع + رقم البناء + SHA)
+      - name: Prepare Artifacts
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          APK_NAME="qatfa-android-apk-release-b${{ github.run_number }}-${SHORT_SHA}.apk"
+          cp apps/mobile/build/app/outputs/flutter-apk/app-release.apk "$APK_NAME"
+          ls -lh "$APK_NAME"
+          echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
+
+      - name: Prepare AAB Artifact
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_aab }}
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          AAB_NAME="qatfa-android-aab-release-b${{ github.run_number }}-${SHORT_SHA}.aab"
+          cp apps/mobile/build/app/outputs/bundle/release/app-release.aab "$AAB_NAME"
+          ls -lh "$AAB_NAME"
+          echo "AAB_NAME=$AAB_NAME" >> "$GITHUB_ENV"
+
+      # 11. رفع APK كملف Artifact
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: qatfa-android-apk
-          path: qatfa-android-latest.apk
+          name: qatfa-android-apk-b${{ github.run_number }}
+          path: ${{ env.APK_NAME }}
           retention-days: 30
 
-      # 10. نشر APK في GitHub Releases
+      # 12. رفع AAB كملف Artifact (عند تفعيله)
+      - name: Upload AAB Artifact
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_aab }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: qatfa-android-aab-b${{ github.run_number }}
+          path: ${{ env.AAB_NAME }}
+          retention-days: 30
+
+      # 13. نشر APK في GitHub Releases (كتابة محصورة بهذه الخطوة)
       - name: Publish GitHub Release
+        if: ${{ github.event_name == 'push' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -91,9 +146,9 @@ jobs:
           NOTES="تحديث تلقائي لحزمة الأندرويد من الفرع ${GITHUB_REF_NAME} (Commit ${GITHUB_SHA})."
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" qatfa-android-latest.apk --clobber
+            gh release upload "$TAG" "$APK_NAME" --clobber
           else
-            gh release create "$TAG" qatfa-android-latest.apk \
+            gh release create "$TAG" "$APK_NAME" \
               --target "$GITHUB_SHA" \
               --title "تطبيق قطفة للأندرويد ($TAG)" \
               --notes "$NOTES" \

@@ -79,6 +79,9 @@ export class BookingRequest {
   @JoinColumn({ name: "product_id" })
   product: Product | null;
 
+  @Column({ name: "offer_id", type: "uuid", nullable: true })
+  offerId: string | null;
+
   // ── لقطة المنتج وقت الطلب ──
   @Column({ name: "product_title", type: "varchar", length: 150 })
   productTitle: string;

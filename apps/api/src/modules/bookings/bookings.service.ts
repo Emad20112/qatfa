@@ -9,7 +9,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, EntityManager, In, LessThanOrEqual, MoreThanOrEqual, Repository } from "typeorm";
+import { DataSource, EntityManager, In, LessThanOrEqual, MoreThan, MoreThanOrEqual, Repository } from "typeorm";
 import { Inject, Optional } from "@nestjs/common";
 import {
   BOOKING_REQUEST_STATUSES,
@@ -20,6 +20,7 @@ import { Product } from "../../database/entities/product.entity";
 import { Store } from "../../database/entities/store.entity";
 import { User } from "../../database/entities/user.entity";
 import { Notification } from "../../database/entities/notification.entity";
+import { OffersService } from "../offers/offers.service";
 import { RedisService } from "../../common/redis/redis.service";
 import { decodeCursor, encodeCursor } from "../../common/utils/cursor.util";
 import { maskPhoneNumber } from "../../common/utils/redaction.util";
@@ -51,6 +52,7 @@ export class BookingsService {
     private readonly storeRepository: Repository<Store>,
     @InjectRepository(Notification)
     private readonly notificationRepository: Repository<Notification>,
+    private readonly offersService: OffersService,
     /**
      * DataSource مطلوب للمعاملات في وضع PostgreSQL. غير متاح في وضع الاختبار
      * المعزول (In-Memory)، لذا نتحوّل تلقائياً إلى التنفيذ المباشر هناك.
@@ -136,7 +138,14 @@ export class BookingsService {
       throw new ConflictException("المفرش مغلق حالياً");
     }
 
+    // السعر الفعلي يُحسب من قاعدة موحدة واحدة (OffersService) لتطابق البطاقة
+    // والتفاصيل والحجز، ولإعادة التحقق من الأهلية داخل نفس العملية.
+    const activeOffer = await this.offersService.activeOfferForProduct(product.id);
+
     const note = dto.note?.trim() || null;
+
+    // ضابط عمل: لا يوجد أكثر من عرض معتمد ساري لنفس المنتج في الوقت نفسه
+    // (منعاً لتضارب السعر بين السطح والحجز).
 
     // 2b. حزام أول: فحص طلب مفتوح مطابق لنفس المشتري/المنتج في نفس اليوم.
     //     (uq_br_recent في DB يبقى الحزام النهائي ضد التسابق بين الطلبات).
@@ -169,11 +178,12 @@ export class BookingsService {
           buyerId: buyer.id,
           storeId: store.id,
           productId: product.id,
+          offerId: activeOffer?.id ?? null,
           productTitle: product.title,
           qatType: product.qatType,
           qualityGrade: product.qualityGrade,
           priceUnit: product.priceUnit,
-          agreedPrice: product.price,
+          agreedPrice: activeOffer ? Number(activeOffer.offerPrice) : Number(product.price),
           currency: product.currency ?? null,
           note,
           contactPref: dto.contactPref,

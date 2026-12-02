@@ -11,11 +11,17 @@ import '../../../../core/widgets/inputs/qatfa_search_field.dart';
 import '../../../../core/widgets/navigation/qatfa_app_bar_header.dart';
 import '../../../../core/widgets/navigation/qatfa_bottom_nav_bar.dart';
 import '../../../../data/models/qatfa_models.dart';
+import '../../../../data/repositories/offers_repository.dart';
 import '../../../../data/repositories/qatfa_repositories_impl.dart';
+import '../../../../domain/models/offer_models.dart';
 import '../../drop_detail/views/drop_detail_screen.dart';
 import '../../notifications/views/notifications_sheet.dart';
+import '../../offers/views/offer_detail_screen.dart';
+import '../../offers/views/offers_screen.dart';
+import '../../offers/widgets/vip_offer_surfaces.dart';
 import '../../search/views/smart_budget_search_modal.dart';
 import '../view_models/drops_feed_view_model.dart';
+import '../view_models/vip_offers_view_model.dart';
 import '../widgets/hero_drop_banner.dart';
 
 /// الشاشة الرئيسية وموجز قطفات اليوم المتجددة (HomeScreen / DropsFeedView)
@@ -24,12 +30,14 @@ class HomeScreen extends StatefulWidget {
   final ValueChanged<DropItem>? onDropSelected;
   final VoidCallback? onOpenMarkets;
   final DropsFeedViewModel? viewModel;
+  final VipOffersViewModel? vipOffersViewModel;
 
   const HomeScreen({
     super.key,
     this.onDropSelected,
     this.onOpenMarkets,
     this.viewModel,
+    this.vipOffersViewModel,
   });
 
   @override
@@ -46,6 +54,9 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   late final DropsFeedViewModel _viewModel;
+  /// أسطح VIP تُدار في [VipOffersViewModel] ولا تُخزَّن داخل الشاشة.
+  late final VipOffersViewModel _vipViewModel;
+  final OffersRepository _offersRepository = OffersRepository();
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
@@ -59,6 +70,27 @@ class _HomeScreenState extends State<HomeScreen> {
         widget.viewModel ??
         DropsFeedViewModel(dropsRepository: DropsRepositoryImpl());
     _scrollController.addListener(_onScroll);
+    _vipViewModel =
+        widget.vipOffersViewModel ??
+        (VipOffersViewModel(repository: _offersRepository)..load());
+  }
+
+  void _openVipOffer(PublicOffer offer) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => OfferDetailScreen(
+          offerId: offer.id,
+          initialOffer: offer,
+          repository: _offersRepository,
+        ),
+      ),
+    );
+  }
+
+  void _openAllOffers() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const OffersScreen()),
+    );
   }
 
   @override
@@ -68,6 +100,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _scrollController.dispose();
     if (widget.viewModel == null) {
       _viewModel.dispose();
+    }
+    if (widget.vipOffersViewModel == null) {
+      _vipViewModel.dispose();
     }
     super.dispose();
   }
@@ -197,7 +232,12 @@ class _HomeScreenState extends State<HomeScreen> {
               // المحتوى القابل للتمرير والسحب للتحديث
               Expanded(
                 child: RefreshIndicator(
-                  onRefresh: _viewModel.loadInitialDrops,
+                  onRefresh: () async {
+                    await Future.wait([
+                      _viewModel.loadInitialDrops(),
+                      _vipViewModel.load(),
+                    ]);
+                  },
                   color: colors.primary,
                   child: CustomScrollView(
                     controller: _scrollController,
@@ -242,7 +282,37 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
 
-                      // 2) بانر العرض المميز البطل (Hero Drop Banner) مباشرة أسفل الرقاقات
+                      // 2) بانر VIP الشريطي (يظهر فقط عند وجود عرض VIP نشط)
+                      SliverToBoxAdapter(
+                        child: ListenableBuilder(
+                          listenable: _vipViewModel,
+                          builder: (context, _) =>
+                              _vipViewModel.state.hasOffers
+                              ? VipOfferBanner(
+                                  offers: _vipViewModel.state.offers,
+                                  onOfferTap: _openVipOffer,
+                                  onSeeAllTap: _openAllOffers,
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ),
+
+                      // 3) شريط اقتراحات VIP الأفقي (VIP فقط)
+                      SliverToBoxAdapter(
+                        child: ListenableBuilder(
+                          listenable: _vipViewModel,
+                          builder: (context, _) =>
+                              _vipViewModel.state.hasOffers
+                              ? VipOffersStrip(
+                                  offers: _vipViewModel.state.offers,
+                                  onOfferTap: _openVipOffer,
+                                  onSeeAllTap: _openAllOffers,
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ),
+
+                      // 4) بانر العرض المميز البطل (Hero Drop Banner) للقطفات اليومية
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(

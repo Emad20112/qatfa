@@ -24,6 +24,10 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>يحتاج تطبيق قطفة إلى الكاميرا لالتقاط صورة حية للقطفة عند عرضها للبيع في السوق.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>يحتاج تطبيق قطفة إلى الوصول إلى صورك لاختيار صورة القطفة عند النشر.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>يحتاج تطبيق قطفة إلى إذن الموقع لمرة واحدة فقط لتحديد موقعك داخل السوق أو تثبيت موقع مفرشك بدقة.</string>
 	<key>LSRequiresIPhoneOS</key>

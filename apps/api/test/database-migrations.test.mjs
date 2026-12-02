@@ -39,6 +39,7 @@ const EXPECTED_TABLES = [
   "markets",
   "migrations",
   "notifications",
+  "offers",
   "product_view_daily",
   "product_views",
   "products",
@@ -458,6 +459,7 @@ test("MIG-07 ملفات Migration الجديدة مسجلة ومرتبة زمن�
   const expected = [
     "1733300000000-AddInteractionTables.ts",
     "1733400000000-AddBookingRequests.ts",
+    "1733600000000-AddOffers.ts",
   ];
   for (const name of expected) {
     assert.ok(srcFiles.includes(name), `ملف المهاجرة ${name} غير موجود في src`);

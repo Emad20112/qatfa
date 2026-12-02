@@ -8,6 +8,7 @@ import 'package:qatfa/core/widgets/cards/drop_grid_card.dart';
 import 'package:qatfa/core/widgets/navigation/qatfa_app_bar_header.dart';
 import 'package:qatfa/ui/features/drop_detail/views/drop_detail_screen.dart';
 import 'package:qatfa/ui/features/home/view_models/drops_feed_view_model.dart';
+import 'package:qatfa/ui/features/home/view_models/vip_offers_view_model.dart';
 import 'package:qatfa/ui/features/home/views/home_screen.dart';
 import 'package:qatfa/ui/features/markets/view_models/markets_view_model.dart';
 import 'package:qatfa/ui/features/markets/views/market_map_view.dart';
@@ -72,11 +73,13 @@ void main() {
 
       final repo = FakeDropsRepository();
       final vm = DropsFeedViewModel(dropsRepository: repo, autoLoad: false);
+      // حقن ViewModel بلا جلب شبكي: اختبار الواجهة لا يعتمد على الشبكة.
+      final vipVm = VipOffersViewModel();
 
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
-          home: HomeScreen(viewModel: vm),
+          home: HomeScreen(viewModel: vm, vipOffersViewModel: vipVm),
         ),
       );
       await tester.pump();

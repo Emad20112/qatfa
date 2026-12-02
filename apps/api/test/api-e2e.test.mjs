@@ -32,6 +32,7 @@ const apiRoot = path.resolve(here, "..");
 const entry = path.join(apiRoot, "dist-smoke", "main.js");
 const PORT = Number(process.env.E2E_PORT || 3210);
 const BASE = `http://127.0.0.1:${PORT}/api/v1`;
+const ADMIN_USERNAME = process.env.E2E_ADMIN_USERNAME || "test-admin";
 const ADMIN_PASSCODE = process.env.ADMIN_PASSCODE || "123456";
 
 let child;
@@ -142,16 +143,24 @@ function requireServer() {
   assert.ok(serverReady, "الخادم التجريبي لم يبدأ خلال المهلة");
 }
 
-test("E2E-01 تسجيل دخول الإدارة يصدر AccessToken قصير العمر + كوكي HttpOnly", async () => {
+test("E2E-01 تسجيل دخول الإدارة بالاسم وكلمة المرور يصدر AccessToken قصير العمر + كوكي HttpOnly", async () => {
   requireServer();
+  const bad = await call("/admin/auth/login", {
+    method: "POST",
+    body: { username: ADMIN_USERNAME, password: "wrong-password" },
+  });
+  assert.equal(bad.status, 401);
+
   const res = await call("/admin/auth/login", {
     method: "POST",
-    body: { password: ADMIN_PASSCODE },
+    body: { username: ADMIN_USERNAME, password: ADMIN_PASSCODE },
   });
   assert.equal(res.status, 200);
   const data = res.json.data;
   assert.ok(data.accessToken && data.accessToken.length > 20);
   assert.equal(data.accessTokenExpiresIn, 900);
+  assert.equal(data.user.username, ADMIN_USERNAME);
+  assert.ok(Array.isArray(data.user.permissions) && data.user.permissions.length > 0);
   assert.equal(
     data.refreshToken,
     undefined,
@@ -168,7 +177,7 @@ test("E2E-02 تجديد جلسة الإدارة يدوّر الكوكي ويصد
   requireServer();
   const login = await call("/admin/auth/login", {
     method: "POST",
-    body: { password: ADMIN_PASSCODE },
+    body: { username: ADMIN_USERNAME, password: ADMIN_PASSCODE },
   });
   const cookie1 = `qatfa_admin_rt=${extractCookieValue(login.setCookie, "qatfa_admin_rt")}`;
 
@@ -193,12 +202,13 @@ test("E2E-03 Access Token الإدارة يفتح مساراً محمياً، و
   requireServer();
   const login = await call("/admin/auth/login", {
     method: "POST",
-    body: { password: ADMIN_PASSCODE },
+    body: { username: ADMIN_USERNAME, password: ADMIN_PASSCODE },
   });
   const token = login.json.data.accessToken;
   const ok = await call("/admin/auth/me", { token });
   assert.equal(ok.status, 200);
   assert.equal(ok.json.data.user.role, "ADMIN");
+  assert.ok(Array.isArray(ok.json.data.user.permissions));
 
   const forged = await call("/admin/auth/me", {
     token: `${token.slice(0, -3)}abc`,
@@ -244,7 +254,7 @@ test("E2E-05 logout يمسح الكوكي ويُبطل الجلسة على ال�
   requireServer();
   const login = await call("/admin/auth/login", {
     method: "POST",
-    body: { password: ADMIN_PASSCODE },
+    body: { username: ADMIN_USERNAME, password: ADMIN_PASSCODE },
   });
   const value = extractCookieValue(login.setCookie, "qatfa_admin_rt");
   const cookie = `qatfa_admin_rt=${value}`;

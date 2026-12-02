@@ -1,7 +1,7 @@
 import {
   Injectable,
   UnauthorizedException,
-  ConflictException,
+  ForbiddenException,
   NotFoundException,
   BadRequestException,
 } from "@nestjs/common";
@@ -131,8 +131,42 @@ export interface BroadcastRecord {
 
 @Injectable()
 export class AdminService {
-  private adminPasscodeHash: string | null = null;
-  private adminUserId: string | null = null;
+  // تجزئة ثابتة زمنياً تُستخدم عند عدم وجود المستخدم لتوحيد زمن الاستجابة
+  private static readonly DUMMY_SCRYPT_HASH =
+    "00000000000000000000000000000000:" + "0".repeat(128);
+
+  private static readonly ADMIN_PERMISSIONS: string[] = [
+    "dashboard:view",
+    "users:read",
+    "users:write",
+    "sellers:manage",
+    "verifications:manage",
+    "markets:read",
+    "markets:write",
+    "bookings:manage",
+    "offers:manage",
+    "reports:manage",
+    "analytics:view",
+    "settings:manage",
+    "notifications:broadcast",
+    "audit-logs:view",
+    "otp-logs:view",
+    "support:manage",
+  ];
+
+  private static readonly MODERATOR_PERMISSIONS: string[] = [
+    "dashboard:view",
+    "users:read",
+    "sellers:manage",
+    "verifications:manage",
+    "markets:read",
+    "bookings:manage",
+    "offers:manage",
+    "reports:manage",
+    "analytics:view",
+    "audit-logs:view",
+    "support:manage",
+  ];
 
   private readonly verifications: VerificationRequestRecord[] = [
     {
@@ -490,136 +524,81 @@ export class AdminService {
     return this.authService.getOtpLogs();
   }
 
-  private hashPassword(password: string): string {
-    const salt = randomBytes(16).toString("hex");
-    const derived = scryptSync(password, salt, 64).toString("hex");
-    return `${salt}:${derived}`;
-  }
-
   private verifyPassword(password: string, stored: string): boolean {
     const [salt, hash] = stored.split(":");
     if (!salt || !hash) return false;
-    const derived = scryptSync(password, salt, 64);
-    const hashBuf = Buffer.from(hash, "hex");
-    if (derived.length !== hashBuf.length) return false;
-    return timingSafeEqual(derived, hashBuf);
-  }
-
-  private safeTimingEqualString(a: string, b: string): boolean {
-    const bufA = Buffer.from(a, "utf8");
-    const bufB = Buffer.from(b, "utf8");
-    if (bufA.length !== bufB.length) return false;
-    return timingSafeEqual(bufA, bufB);
-  }
-
-  private async ensureAdminUser(): Promise<User> {
-    if (this.adminUserId) {
-      const existing = await this.userRepository.findOne({
-        where: { id: this.adminUserId },
-      });
-      if (existing) return existing;
+    try {
+      const derived = scryptSync(password, salt, 64);
+      const hashBuf = Buffer.from(hash, "hex");
+      if (derived.length !== hashBuf.length) return false;
+      return timingSafeEqual(derived, hashBuf);
+    } catch {
+      return false;
     }
-
-    let admin = await this.userRepository.findOne({
-      where: { phoneNumber: "+967770000001" },
-    });
-
-    if (!admin) {
-      admin = await this.userRepository.save(
-        this.userRepository.create({
-          phoneNumber: "+967770000001",
-          fullName: "أحمد محمد",
-          role: UserRole.ADMIN,
-          governorateId: 1,
-          isActive: true,
-        }),
-      );
-    }
-
-    this.adminUserId = admin.id;
-    return admin;
   }
 
   getAuthStatus() {
-    const hasEnvPasscode = Boolean(
-      process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim().length > 0,
-    );
     return {
-      isClaimed: Boolean(this.adminPasscodeHash) || hasEnvPasscode,
-      hasEnvPasscode,
-      adminProfile: {
-        fullName: "أحمد محمد",
-        roleLabel: "مدير النظام",
-        avatarUrl: "/images/avatar-ahmed.jpg",
-      },
+      mode: "credentials" as const,
+      requiresCredentials: true,
     };
   }
 
-  async claimAdminAccount(password: string) {
-    const envPasscode = process.env.ADMIN_PASSCODE?.trim();
-    if (envPasscode || this.adminPasscodeHash) {
-      throw new ConflictException(
-        "تم إعداد كلمة مرور مدير النظام مسبقاً، يرجى تسجيل الدخول مباشرة",
+  async loginAdmin(username: string, password: string) {
+    const cleanUsername = (username || "").trim().toLowerCase();
+    const rawPassword = password ?? "";
+    if (!cleanUsername || !rawPassword) {
+      throw new UnauthorizedException("اسم المستخدم وكلمة المرور مطلوبان");
+    }
+
+    const candidate = await this.userRepository
+      .createQueryBuilder("user")
+      .addSelect("user.passwordHash")
+      .where("LOWER(user.username) = :username", { username: cleanUsername })
+      .getOne();
+
+    const hashToCheck =
+      candidate?.passwordHash || AdminService.DUMMY_SCRYPT_HASH;
+    const isPasswordValid = this.verifyPassword(rawPassword, hashToCheck);
+
+    if (!candidate || !candidate.passwordHash || !isPasswordValid) {
+      throw new UnauthorizedException("اسم المستخدم أو كلمة المرور غير صحيحة");
+    }
+
+    if (!candidate.isActive) {
+      throw new UnauthorizedException(
+        "تم إيقاف هذا الحساب، يرجى التواصل مع الإدارة",
       );
     }
 
-    if (!password || password.trim().length < 6) {
-      throw new BadRequestException(
-        "يجب أن تتكون كلمة المرور من 6 أحرف على الأقل",
+    if (
+      candidate.role !== UserRole.ADMIN &&
+      candidate.role !== UserRole.MODERATOR
+    ) {
+      throw new ForbiddenException(
+        "هذا الحساب لا يملك صلاحية الوصول إلى لوحة التحكم",
       );
     }
-
-    this.adminPasscodeHash = this.hashPassword(password.trim());
-    const admin = await this.ensureAdminUser();
 
     this.recordAudit(
-      admin.fullName,
-      "تفعيل وتأمين حساب مدير النظام",
+      candidate.fullName,
+      "تسجيل دخول إداري بالاسم وكلمة المرور",
       "SECURITY",
-      admin.phoneNumber,
-      "تم إعداد كلمة مرور الإدارة الأولية بنجاح",
+      candidate.username ?? candidate.phoneNumber,
+      `الدور: ${candidate.role}`,
     );
 
-    const issued = await this.issueAdminSession(admin);
+    const issued = await this.issueAdminSession(candidate);
 
     return {
       ...issued,
-      user: this.mapAdminUser(admin),
-    };
-  }
-
-  async loginAdmin(password: string) {
-    const envPasscode = process.env.ADMIN_PASSCODE?.trim();
-    if (!envPasscode && !this.adminPasscodeHash) {
-      throw new UnauthorizedException(
-        "لم يتم تعيين كلمة مرور الإدارة بعد، يرجى إكمال الإعداد الأولي",
-      );
-    }
-
-    const input = (password || "").trim();
-    const matchesEnv = envPasscode
-      ? this.safeTimingEqualString(input, envPasscode)
-      : false;
-    const matchesHash = this.adminPasscodeHash
-      ? this.verifyPassword(input, this.adminPasscodeHash)
-      : false;
-
-    if (!matchesEnv && !matchesHash) {
-      throw new UnauthorizedException("كلمة مرور الإدارة غير صحيحة");
-    }
-
-    const admin = await this.ensureAdminUser();
-    const issued = await this.issueAdminSession(admin);
-
-    return {
-      ...issued,
-      user: this.mapAdminUser(admin),
+      user: this.mapAdminUser(candidate),
     };
   }
 
   /**
    * إصدار جلسة إدارة كاملة: Access قصير العمر + Refresh/HttpOnly Cookie.
-   * تُستدعى بعد التحقق من كلمة مرور الإدارة فقط.
+   * تُستدعى بعد التحقق من اسم المستخدم وكلمة المرور والصلاحيات فقط.
    */
   private async issueAdminSession(admin: User) {
     return this.authService.issueSessionForUser(admin, "qatfa-admin", {
@@ -629,18 +608,32 @@ export class AdminService {
     });
   }
 
+  permissionsForRole(role: UserRole | string): string[] {
+    if (role === UserRole.ADMIN) {
+      return [...AdminService.ADMIN_PERMISSIONS];
+    }
+    if (role === UserRole.MODERATOR) {
+      return [...AdminService.MODERATOR_PERMISSIONS];
+    }
+    return [];
+  }
+
   /** بيانات المستخدم الإدارية القابلة للإرجاع للعميل */
   mapAdminUser(admin: User) {
     return {
       id: admin.id,
+      username: admin.username ?? admin.phoneNumber,
       fullName: admin.fullName,
       role: admin.role,
-      roleLabel: "مدير النظام",
-      avatarUrl: "/images/avatar-ahmed.jpg",
+      roleLabel:
+        admin.role === UserRole.ADMIN ? "مدير النظام" : "مشرف النظام",
+      isActive: admin.isActive,
+      permissions: this.permissionsForRole(admin.role),
+      avatarUrl: admin.avatarUrl || "/images/avatar-ahmed.jpg",
     };
   }
 
-  /** تحقق من صلاحية أن الحساب إداري فعلاً قبل إصدار أي جلسة إدارة */
+  /** تحقق من صلاحية أن الحساب إداري فعلاً ونشط قبل إصدار أو استعادة أي جلسة إدارة */
   async getAdminById(userId: string): Promise<User | null> {
     const user = await this.userRepository.findOne({ where: { id: userId } });
     if (!user || !user.isActive) return null;
@@ -924,7 +917,8 @@ export class AdminService {
       users = users.filter(
         (u) =>
           u.fullName.toLowerCase().includes(q) ||
-          u.phoneNumber.toLowerCase().includes(q),
+          u.phoneNumber.toLowerCase().includes(q) ||
+          (u.username || "").toLowerCase().includes(q),
       );
     }
 
@@ -938,7 +932,7 @@ export class AdminService {
       users = users.filter((u) => !u.isActive);
     }
 
-    return users;
+    return users.map(({ passwordHash: _ph, ...safeUser }) => safeUser);
   }
 
   async updateUser(
@@ -951,7 +945,16 @@ export class AdminService {
       throw new NotFoundException("المستخدم غير موجود");
     }
 
-    await this.userRepository.update(id, payload);
+    const shouldBumpTokenVersion =
+      (payload.isActive !== undefined && payload.isActive !== user.isActive) ||
+      (payload.role !== undefined && payload.role !== user.role);
+
+    await this.userRepository.update(id, {
+      ...payload,
+      ...(shouldBumpTokenVersion
+        ? { tokenVersion: (user.tokenVersion ?? 0) + 1 }
+        : {}),
+    });
     const updated = await this.userRepository.findOne({
       where: { id },
       relations: ["store"],

@@ -1,6 +1,7 @@
 import { DynamicModule, Global, Logger, Module, Provider } from "@nestjs/common";
 import { getRepositoryToken } from "@nestjs/typeorm";
-import { randomUUID } from "crypto";
+import { DataSource } from "typeorm";
+import { randomBytes, randomUUID, scryptSync } from "crypto";
 import {
   AppUpdateType,
   Currency,
@@ -27,6 +28,7 @@ import { BookingRequest } from "./entities/booking-request.entity";
 import { ProductView } from "./entities/product-view.entity";
 import { ProductViewDaily } from "./entities/product-view-daily.entity";
 import { Notification } from "./entities/notification.entity";
+import { Offer } from "./entities/offer.entity";
 
 // MOCKED — in-memory TypeORM repository store (no PostgreSQL required; data resets on restart)
 class InMemoryStore {
@@ -160,7 +162,38 @@ class InMemoryStore {
 
     const seller1Id = "11111111-1111-4111-8111-111111111111";
     const seller2Id = "22222222-2222-4222-8222-222222222222";
+    const testAdminId = "00000000-0000-4000-8000-000000000001";
+    const testAdminUsername = (
+      process.env.E2E_ADMIN_USERNAME || "test-admin"
+    )
+      .trim()
+      .toLowerCase();
+    const testAdminPassword = process.env.ADMIN_PASSCODE || "123456";
+    const testAdminSalt = randomBytes(16).toString("hex");
+    const testAdminHash = `${testAdminSalt}:${scryptSync(
+      testAdminPassword,
+      testAdminSalt,
+      64,
+    ).toString("hex")}`;
+
     const users: Partial<User>[] = [
+      ...(process.env.NODE_ENV === "test"
+        ? [
+            {
+              id: testAdminId,
+              phoneNumber: "+967770000001",
+              fullName: "Test Admin",
+              username: testAdminUsername,
+              passwordHash: testAdminHash,
+              role: UserRole.ADMIN,
+              governorateId: 1,
+              isActive: true,
+              tokenVersion: 0,
+              createdAt: now,
+              updatedAt: now,
+            },
+          ]
+        : []),
       {
         id: seller1Id,
         phoneNumber: "+967777111222",
@@ -192,6 +225,8 @@ class InMemoryStore {
         userId: seller1Id,
         storeName: "مفرش الأمانة للقات الهمداني",
         slug: "al-amana-hamdani-1001",
+        phoneCall: "+967777111222",
+        phoneWhatsapp: "+967777111222",
         bio: "أجود أنواع القات الهمداني والشامي يومياً من المزرعة إلى السوق",
         marketId: 1,
         stallNumber: "A-14",
@@ -212,6 +247,8 @@ class InMemoryStore {
         userId: seller2Id,
         storeName: "ركن يافع والضالع المركزي",
         slug: "yafea-dhalea-central-1002",
+        phoneCall: "+967733444555",
+        phoneWhatsapp: "+967733444555",
         bio: "قطفة طازجة يومياً من مزارع يافع والضالع - توصيل سريع داخل عدن",
         marketId: 3,
         stallNumber: "C-07",
@@ -298,7 +335,19 @@ class InMemoryStore {
     this.tables.set(ProductView, []);
     this.tables.set(ProductViewDaily, []);
     this.tables.set(Notification, []);
+    this.tables.set(Offer, []);
   }
+}
+
+/** يربط علاقة منتج من عمود معرّف (product/createdProduct) داخل وضع الذاكرة. */
+function hydrateProductRelation(
+  copy: any,
+  products: Array<{ id?: string }>,
+  relation: string,
+  idField: string,
+): void {
+  const found = products.find((p) => p.id === copy[idField]) || null;
+  copy[relation] = found ? { ...found } : null;
 }
 
 class InMemoryQueryBuilder<T extends Record<string, any>> {
@@ -436,6 +485,20 @@ class InMemoryQueryBuilder<T extends Record<string, any>> {
       return this;
     }
 
+    // Handle LOWER(field) = :param (e.g. LOWER(user.username) = :username)
+    const lowerEqMatch = trimmed.match(
+      /^LOWER\(([a-zA-Z0-9_.]+)\)\s*=\s*:([a-zA-Z0-9_]+)$/i,
+    );
+    if (lowerEqMatch) {
+      const [, fieldPath, paramKey] = lowerEqMatch;
+      const expected = String(params[paramKey] ?? "").toLowerCase();
+      this.predicates.push((item) => {
+        const val = this.resolvePath(item, fieldPath);
+        return typeof val === "string" && val.toLowerCase() === expected;
+      });
+      return this;
+    }
+
     // Handle equality: "store.marketId = :marketId"
     const eqMatch = trimmed.match(/^([a-zA-Z0-9_.]+)\s*=\s*:([a-zA-Z0-9_]+)$/);
     if (eqMatch) {
@@ -471,6 +534,14 @@ class InMemoryQueryBuilder<T extends Record<string, any>> {
 
   skip(offset: number): this {
     this.skipOffset = offset;
+    return this;
+  }
+
+  /**
+   * قفل الصفوف (pessimistic_write) غير ذي معنى في وضع الذاكرة أحادي العملية،
+   * لكنه يجب أن يبقى قابلاً للاستدعاء حتى تعمل الخدمات نفسها في الاختبار.
+   */
+  setLock(_lockMode?: string, _lockVersion?: unknown): this {
     return this;
   }
 
@@ -561,6 +632,7 @@ export class InMemoryRepository<T extends Record<string, any>> {
     BookingRequest,
     ProductView,
     Notification,
+    Offer,
   ]);
 
   /**
@@ -734,6 +806,11 @@ export class InMemoryRepository<T extends Record<string, any>> {
 
     if (!record.createdAt) record.createdAt = now;
     if (!record.updatedAt) record.updatedAt = now;
+    // CreateDateColumn مخصص (مثل submitted_at) — نستخدم نفس قاعدة تسمية TypeORM
+    const submittedField = "submitted" + this.entity.name.replace(/^./, (c) => c.toUpperCase()) + "At";
+    if (submittedField in record && !record.submittedAt) {
+      record.submittedAt = now;
+    }
     table.push(record);
     this.applyInsertTriggers(record);
     return { ...record };
@@ -976,6 +1053,32 @@ export class InMemoryRepository<T extends Record<string, any>> {
       }
     }
 
+    if (this.entity === Offer) {
+      if (need("store")) {
+        const stores = this.store.getTable<Store>(Store);
+        copy.store = stores.find((s) => s.id === copy.storeId) ?? null;
+      }
+      if (need("submitter")) {
+        const users = this.store.getTable<User>(User);
+        const found = users.find((u) => u.id === copy.submittedBy) ?? null;
+        copy.submitter = found
+          ? { id: found.id, fullName: found.fullName }
+          : null;
+      }
+      hydrateProductRelation(
+        copy,
+        this.store.getTable<Product>(Product),
+        "product",
+        "productId",
+      );
+      hydrateProductRelation(
+        copy,
+        this.store.getTable<Product>(Product),
+        "createdProduct",
+        "createdProductId",
+      );
+    }
+
     if (this.entity === Governorate && need("districts")) {
       const districts = this.store.getTable<District>(District);
       const markets = this.store.getTable<Market>(Market);
@@ -1030,10 +1133,25 @@ export class InMemoryDatabaseModule {
       useValue: new InMemoryRepository(entity, sharedStore),
     }));
 
+    // مزوّد DataSource للتوافق مع الخدمات التي تفتح معاملات: في وضع الذاكرة
+    // تُنفَّذ العملية مباشرة بلا معاملة حقيقية، لكنها تحصل على EntityManager
+    // يعيد نفس مستودعات الذاكرة.
+    const dataSourceProvider: Provider = {
+      provide: DataSource,
+      useValue: {
+        transaction: async <R>(work: (manager: any) => Promise<R>): Promise<R> =>
+          work({
+            getRepository: (entity: Function) =>
+              new InMemoryRepository(entity, sharedStore),
+          }),
+        isInitialized: true,
+      },
+    };
+
     return {
       module: InMemoryDatabaseModule,
-      providers,
-      exports: providers,
+      providers: [...providers, dataSourceProvider],
+      exports: [...providers, dataSourceProvider],
     };
   }
 

@@ -1,0 +1,306 @@
+name: Build iOS (Unsigned & Signed)
+
+# ---------------------------------------------------------------------------
+# مساران منفصلان تماماً:
+#   A) build-ios-unsigned : يبني التطبيق بـ --no-codesign وينتج Runner.app
+#      غير موقّع. الغرض التحقق من جاهزية البناء فقط — وليس حزمة قابلة للتثبيت.
+#   B) build-ios-signed   : يُنشئ IPA موقّعاً للتوزيع، ولا يعمل إلا إذا كانت
+#      أسرار Apple Developer مضبوطة. بدونها يُتخطّى بأمان ولا يُفشل الـ Workflow.
+# ---------------------------------------------------------------------------
+
+on:
+  push:
+    branches:
+      - main
+      - YUNIS-WORK-MAP-V2
+      - yunis-work-maps-v2
+  workflow_dispatch:
+    inputs:
+      build_signed:
+        description: "محاولة بناء IPA موقّع (يتطلب أسرار Apple)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # إصدار Flutter مثبّت لمطابقة pubspec.lock (Dart 3.14 → Flutter 3.50.1)
+  FLUTTER_VERSION: "3.50.1"
+  APP_WORKDIR: apps/mobile
+
+jobs:
+  # ------------------------------------------------------------------------
+  # المسار A — بناء غير موقّع (تحقق من الجاهزية)
+  # ------------------------------------------------------------------------
+  build-ios-unsigned:
+    name: iOS — بناء غير موقّع (تحقق)
+    runs-on: macos-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode Version
+        run: xcodebuild -version
+
+      - name: Set up Flutter ${{ env.FLUTTER_VERSION }}
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Install Flutter Dependencies
+        working-directory: ${{ env.APP_WORKDIR }}
+        run: flutter pub get
+
+      # بوابة جودة قبل أي بناء iOS: نفس ما يمنع Android من المرور بخطأ.
+      - name: Analyze
+        working-directory: ${{ env.APP_WORKDIR }}
+        run: flutter analyze
+
+      - name: Test
+        working-directory: ${{ env.APP_WORKDIR }}
+        run: flutter test
+
+      # CocoaPods cache: يُسرّع pod install دون تعارض لأنه مفتاحه مرتبط بـ Podfile.lock.
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: ${{ runner.os }}-pods-${{ hashFiles('apps/mobile/ios/Podfile.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pods-
+
+      - name: Pod install
+        working-directory: ${{ env.APP_WORKDIR }}/ios
+        run: pod install --repo-update
+
+      - name: Build iOS (release, no codesign)
+        working-directory: ${{ env.APP_WORKDIR }}
+        env:
+          GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
+        run: |
+          flutter build ios --release --no-codesign \
+            --build-number=${{ github.run_number }} \
+            --dart-define="GEOAPIFY_API_KEY=$GEOAPIFY_API_KEY"
+
+      # التحقق الفعلي من وجود مخرجات التطبيق قبل الادّعاء بالنجاح.
+      - name: Verify build output
+        working-directory: ${{ env.APP_WORKDIR }}
+        run: |
+          APP="build/ios/iphoneos/Runner.app"
+          if [ ! -d "$APP" ]; then
+            echo "::error::لم يُنتج البناء مجلد Runner.app — المخرجات مفقودة."
+            exit 1
+          fi
+          du -sh "$APP"
+          test -f "$APP/Runner"
+
+      # ملاحظة صريحة: هذا أرشيف Runner.app غير موقّع وليس IPA جاهزاً للتثبيت.
+      - name: Package unsigned app
+        working-directory: ${{ env.APP_WORKDIR }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ios-unsigned"
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/ios/iphoneos/Runner.app \
+            "$RUNNER_TEMP/ios-unsigned/qatfa-ios-unsigned-app.zip"
+          ls -lh "$RUNNER_TEMP/ios-unsigned"
+
+      - name: Upload unsigned app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qatfa-ios-unsigned-b${{ github.run_number }}-${{ github.sha }}
+          path: ${{ runner.temp }}/ios-unsigned/qatfa-ios-unsigned-app.zip
+          retention-days: 14
+          if-no-files-found: error
+
+  # ------------------------------------------------------------------------
+  # المسار B — IPA موقّع (توزيع). مشروط بوجود أسرار Apple كاملة.
+  # ------------------------------------------------------------------------
+  build-ios-signed:
+    name: iOS — IPA موقّع (توزيع)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    needs: build-ios-unsigned
+    # لا يعمل تلقائياً: يتطلب طلباً يدوياً صريحاً + توفر كل الأسرار.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_signed }}
+
+    steps:
+      - name: Verify signing secrets are present
+        env:
+          CERT_B64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 }}
+          CERT_PASS: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+          PROFILE_B64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          missing=0
+          for v in CERT_B64 CERT_PASS PROFILE_B64 TEAM_ID; do
+            if [ -z "${!v}" ]; then
+              echo "::error::السر المطلوب غير مضبوط: $v"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::مسار التوقيع معطّل. راجع docs/CI_CD_SETUP.md لإعداد أسرار Apple."
+            exit 1
+          fi
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter ${{ env.FLUTTER_VERSION }}
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Install Flutter Dependencies
+        working-directory: ${{ env.APP_WORKDIR }}
+        run: flutter pub get
+
+      # تنزيل الشهادة إلى keychain مؤقت داخل الـ runner (لا يُرفع كـ Artifact).
+      - name: Install Apple Distribution certificate
+        env:
+          CERT_B64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 }}
+          CERT_PASS: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASS: ${{ secrets.IOS_KEYCHAIN_PASSWORD }}
+        run: |
+          KEYCHAIN=$RUNNER_TEMP/build.keychain-db
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
+
+          CERT_PATH=$RUNNER_TEMP/distribution.p12
+          echo -n "$CERT_B64" | base64 --decode -o "$CERT_PATH"
+          security import "$CERT_PATH" -k "$KEYCHAIN" -P "$CERT_PASS" \
+            -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: \
+            -s -k "$KEYCHAIN_PASS" "$KEYCHAIN"
+          security list-keychain -d user -s "$KEYCHAIN"
+
+          rm -f "$CERT_PATH"
+          echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+
+      - name: Install provisioning profile
+        env:
+          PROFILE_B64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          PROFILE_UUID: ${{ secrets.IOS_PROVISIONING_PROFILE_UUID }}
+        run: |
+          set -euo pipefail
+          PROFILES_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$PROFILES_DIR"
+          PROFILE_PATH="$RUNNER_TEMP/build.mobileprovision"
+          printf '%s' "$PROFILE_B64" | base64 --decode > "$PROFILE_PATH"
+          # استخراج UUID من ملف التزويد نفسه، ثم تسمية الملف به (CocoaPods/Xcode
+          # يبحث عنه بالـ UUID لا بالاسم).
+          security cms -D -i "$PROFILE_PATH" > "$RUNNER_TEMP/profile.plist"
+          ACTUAL_UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$RUNNER_TEMP/profile.plist")
+          echo "Provisioning profile UUID: $ACTUAL_UUID"
+          if [ -n "${PROFILE_UUID:-}" ] && [ "$ACTUAL_UUID" != "$PROFILE_UUID" ]; then
+            echo "::error::UUID ملف التزويد لا يطابق IOS_PROVISIONING_PROFILE_UUID."
+            exit 1
+          fi
+          cp "$PROFILE_PATH" "$PROFILES_DIR/$ACTUAL_UUID.mobileprovision"
+          echo "PROFILE_UUID_INSTALLED=$ACTUAL_UUID" >> "$GITHUB_ENV"
+          echo "PROFILE_PATH_INSTALLED=$PROFILES_DIR/$ACTUAL_UUID.mobileprovision" >> "$GITHUB_ENV"
+
+      - name: Pod install
+        working-directory: ${{ env.APP_WORKDIR }}/ios
+        run: pod install --repo-update
+
+      - name: Generate ExportOptions.plist
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          IOS_BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID }}
+          PROFILE_UUID_INSTALLED: ${{ env.PROFILE_UUID_INSTALLED }}
+        run: |
+          set -euo pipefail
+          : "${TEAM_ID:?APPLE_TEAM_ID secret is required}"
+          : "${IOS_BUNDLE_ID:?IOS_BUNDLE_ID secret is required}"
+          : "${PROFILE_UUID_INSTALLED:?provisioning profile was not installed}"
+          OUT="$RUNNER_TEMP/ExportOptions.plist"
+          cat > "$OUT" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>teamID</key>
+            <string>${TEAM_ID}</string>
+            <key>uploadSymbols</key>
+            <true/>
+            <key>stripSwiftSymbols</key>
+            <true/>
+            <key>compileBitcode</key>
+            <false/>
+            <key>destination</key>
+            <string>export</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${IOS_BUNDLE_ID}</key>
+              <string>${PROFILE_UUID_INSTALLED}</string>
+            </dict>
+          </dict>
+          </plist>
+          EOF
+          echo "Generated ExportOptions.plist (teamID=$TEAM_ID)"
+          plutil -lint "$OUT"
+          echo "EXPORT_OPTIONS=$OUT" >> "$GITHUB_ENV"
+
+      - name: Build iOS (release, signed)
+        working-directory: ${{ env.APP_WORKDIR }}
+        env:
+          GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
+        run: |
+          set -euo pipefail
+          # --export-method لم يعد خياراً مقبولاً في Flutter الحديث؛ نستخدم
+          # ExportOptions.plist المُولّد في وقت التشغيل (لا أسرار في Git).
+          flutter build ipa --release \
+            --build-number=${{ github.run_number }} \
+            --export-options-plist="${EXPORT_OPTIONS:?ExportOptions.plist missing}" \
+            --dart-define="GEOAPIFY_API_KEY=${GEOAPIFY_API_KEY:-}"
+
+      - name: Verify IPA output
+        working-directory: ${{ env.APP_WORKDIR }}
+        run: |
+          set -euo pipefail
+          IPA_DIR="build/ios/ipa"
+          IPA_FILE=$(find "$IPA_DIR" -name '*.ipa' -print -quit)
+          if [ -z "$IPA_FILE" ]; then
+            echo "::error::لم يُنتج أي ملف IPA — فشل التوقع بالتوقيع."
+            exit 1
+          fi
+          ls -lh "$IPA_FILE"
+          # نسخة ثابتة الاسم داخل dist/ حتى يكون مسار الـ Artifact ثابتاً ومعروفاً
+          mkdir -p dist
+          cp "$IPA_FILE" "dist/qatfa-ios-signed-release.ipa"
+          ls -lh dist
+
+      - name: Upload signed IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qatfa-ios-signed-ipa-b${{ github.run_number }}-${{ github.sha }}
+          path: dist/qatfa-ios-signed-release.ipa
+          retention-days: 14
+          if-no-files-found: error
+
+      # تنظيف دائم لـ keychain والشهادة حتى لو فشلت خطوة سابقة.
+      - name: Clean up keychain and profile
+        if: always()
+        run: |
+          if [ -n "$KEYCHAIN" ]; then
+            security delete-keychain "$KEYCHAIN" || true
+          fi
+          rm -f ~/Library/MobileDevice/Provisioning\ Profiles/build.mobileprovision || true

@@ -526,6 +526,111 @@ test("INT-11 مركز التفاعلات يُرفض للمشتري (403) ولح�
   assert.equal(notFound.status, 404);
 });
 
+test("OFF-01 دورة عرض المنتج القائم: مصادقة وملكية وموافقة وظهور آمن", async () => {
+  requireServer();
+  const anonymous = await call("/seller/offers", { method: "POST", body: {} });
+  assert.equal(anonymous.status, 401, JSON.stringify(anonymous.json));
+
+  const sellerToken = await loginWithOtp(SELLER_1_PHONE, "أبو هيثم الهمداني", "SELLER");
+  const submitted = await call("/seller/offers", {
+    method: "POST",
+    token: sellerToken,
+    body: {
+      targetType: "EXISTING_PRODUCT",
+      productId: PRODUCT_1,
+      offerType: "VIP",
+      offerText: "خصم اليوم",
+      offerPrice: 100,
+    },
+  });
+  assert.equal(submitted.status, 201, JSON.stringify(submitted.json));
+  assert.equal(submitted.json.data.status, "PENDING");
+  assert.equal(submitted.json.data.originalPrice, 5000);
+
+  const pendingPublic = await call("/offers");
+  assert.equal(pendingPublic.status, 200);
+  assert.ok(!pendingPublic.json.data.some((offer) => offer.id === submitted.json.data.id));
+
+  const otherSeller = await loginWithOtp("+967777000999", "بائع آخر", "SELLER");
+  const foreign = await call("/seller/offers", { token: otherSeller });
+  assert.equal(foreign.status, 200);
+  assert.ok(!foreign.json.data.some((offer) => offer.id === submitted.json.data.id));
+
+  const admin = await call("/admin/auth/login", {
+    method: "POST",
+    body: { password: process.env.ADMIN_PASSCODE || "123456" },
+  });
+  assert.equal(admin.status, 200);
+  const adminToken = admin.json.data.accessToken;
+  const queue = await call("/admin/offers?status=PENDING", { token: adminToken });
+  assert.equal(queue.status, 200);
+  const queued = queue.json.data.find((offer) => offer.id === submitted.json.data.id);
+  assert.ok(queued);
+  assert.equal(queued.storeName, "مفرش الأمانة للقات الهمداني");
+  assert.equal(queued.sellerPhone, SELLER_1_PHONE);
+
+  const approved = await call(`/admin/offers/${submitted.json.data.id}/approve`, {
+    method: "POST",
+    token: adminToken,
+    body: {},
+  });
+  assert.equal(approved.status, 201, JSON.stringify(approved.json));
+  const expiresAt = new Date(approved.json.data.expiresAt).getTime();
+  assert.ok(expiresAt - Date.now() > 47 * 60 * 60 * 1000);
+  assert.ok(expiresAt - Date.now() <= 48 * 60 * 60 * 1000);
+
+  const visible = await call("/offers/vip");
+  assert.equal(visible.status, 200);
+  const publicOffer = visible.json.data.find((offer) => offer.id === submitted.json.data.id);
+  assert.ok(publicOffer);
+  assert.equal(publicOffer.offerPrice, 100);
+  assert.equal(publicOffer.sellerPhone, undefined);
+  assert.equal(publicOffer.adminNotes, undefined);
+});
+
+test("OFF-02 العرض العادي ورفض الطلب لا يكشفان الطلبات غير المعتمدة", async () => {
+  requireServer();
+  const sellerToken = await loginWithOtp(SELLER_1_PHONE, "أبو هيثم الهمداني", "SELLER");
+  // منتج آخر لنفس المتجر: OFF-01 ترك عرضاً سارياً على PRODUCT_1 (قاعدة منع التداخل).
+  const PRODUCT_2 = "10000000-0000-4000-8000-000000000002";
+  const badPrice = await call("/seller/offers", {
+    method: "POST",
+    token: sellerToken,
+    body: {
+      targetType: "EXISTING_PRODUCT", productId: PRODUCT_2, offerType: "STANDARD",
+      offerText: "خصم", offerPrice: 8500,
+    },
+  });
+  assert.equal(badPrice.status, 400);
+
+  const submitted = await call("/seller/offers", {
+    method: "POST",
+    token: sellerToken,
+    body: {
+      targetType: "EXISTING_PRODUCT", productId: PRODUCT_2, offerType: "STANDARD",
+      offerText: "عرض عادي", offerPrice: 4500,
+    },
+  });
+  assert.equal(submitted.status, 201, JSON.stringify(submitted.json));
+
+  const admin = await call("/admin/auth/login", {
+    method: "POST",
+    body: { password: process.env.ADMIN_PASSCODE || "123456" },
+  });
+  const rejected = await call(`/admin/offers/${submitted.json.data.id}/reject`, {
+    method: "POST",
+    token: admin.json.data.accessToken,
+    body: { notes: "الصورة غير واضحة" },
+  });
+  assert.equal(rejected.status, 201, JSON.stringify(rejected.json));
+  assert.equal(rejected.json.data.status, "REJECTED");
+  assert.equal(rejected.json.data.adminNotes, "الصورة غير واضحة");
+
+  const publicOffers = await call("/offers?type=STANDARD");
+  assert.equal(publicOffers.status, 200);
+  assert.ok(!publicOffers.json.data.some((offer) => offer.id === submitted.json.data.id));
+});
+
 test("INT-12 الإشعارات: تُنشأ من الخادم، تُقرأ بالترقيم، وتُعلَّم كمقروءة", async () => {
   requireServer();
   const sellerToken = await loginWithOtp(SELLER_1_PHONE, "أبو هيثم الهمداني", "SELLER");

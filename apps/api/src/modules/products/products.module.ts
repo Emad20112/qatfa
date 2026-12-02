@@ -8,10 +8,13 @@ import { LeadClick } from "../../database/entities/lead-click.entity";
 import { DatabaseModule } from "../../database/database.module";
 import { ProductEventsController } from "./product-events.controller";
 import { ProductEventsService } from "./product-events.service";
+import { Offer } from "../../database/entities/offer.entity";
+import { OffersModule } from "../offers/offers.module";
 
 @Module({
   imports: [
-    DatabaseModule.forFeature([Product, Store, ProductView, LeadClick]),
+    DatabaseModule.forFeature([Product, Store, ProductView, LeadClick, Offer]),
+    OffersModule,
   ],
   controllers: [ProductsController, ProductEventsController],
   providers: [ProductsService, ProductEventsService],

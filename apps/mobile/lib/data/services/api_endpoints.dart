@@ -136,6 +136,14 @@ class ApiEndpoints {
   static const String saveMyLocation = '/stores/me/location';
   static String marketMap(String marketId) => '/geo/markets/$marketId/map';
 
+  // العروض (Offers) — عام وبائع
+  static const String publicOffers = '/offers';
+  static const String publicVipOffers = '/offers/vip';
+  static String publicOfferDetail(String id) => '/offers/$id';
+  static const String sellerOffers = '/seller/offers';
+  static const String sellerOfferProducts = '/seller/offers/products';
+  static String cancelSellerOffer(String id) => '/seller/offers/$id';
+
   // التخزين السحابي
   static const String storagePresign = '/storage/presign-upload';
 }

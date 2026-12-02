@@ -2,11 +2,12 @@
  * سياسة جلسة الإدارة في الواجهة — وحدة نقية بلا اعتماديات ليمكن اختبارها
  * مباشرةً عبر `node --test` (Node 22 + type stripping).
  *
- * تعكس القواعد المطبَّقة في `services/api.ts`:
+ * تعكس القواعد المطبَّقة في `services/api.ts` و`context/AuthContext.tsx`:
  * - Access Token في الذاكرة فقط (لا localStorage/sessionStorage).
  * - تجديد استباقي قبل 30 ثانية من الانتهاء.
  * - 401 فقط يستدعي التجديد، و403 لا.
  * - تجديد واحد فقط متزامن (Single-Flight).
+ * - التحقق الصارم من هوية المستخدم الإداري ونشاطه وصلاحياته عند كل فتح/استعادة.
  */
 
 export const PROACTIVE_REFRESH_SKEW_MS = 30_000;
@@ -43,13 +44,38 @@ export function classifyStatus(status: number): AuthFailureKind {
 
 export const AUTH_ENDPOINTS = [
   "/admin/auth/login",
-  "/admin/auth/claim",
   "/admin/auth/refresh",
   "/admin/auth/logout",
 ];
 
 export function isAuthEndpoint(path: string): boolean {
   return AUTH_ENDPOINTS.some((p) => path.startsWith(p));
+}
+
+export interface AdminPrincipalLike {
+  id?: string | null;
+  role?: string | null;
+  isActive?: boolean | null;
+  permissions?: string[] | null;
+}
+
+export function isAuthorizedAdminSession(
+  user: AdminPrincipalLike | null | undefined,
+): boolean {
+  if (!user || !user.id) return false;
+  if (user.isActive === false) return false;
+  if (user.role !== "ADMIN" && user.role !== "MODERATOR") return false;
+  return Array.isArray(user.permissions) && user.permissions.length > 0;
+}
+
+export function hasAdminPermission(
+  user: AdminPrincipalLike | null | undefined,
+  permission?: string,
+): boolean {
+  if (!isAuthorizedAdminSession(user)) return false;
+  if (!permission) return true;
+  if (user!.role === "ADMIN") return true;
+  return Boolean(user!.permissions?.includes(permission));
 }
 
 /**
