@@ -9,10 +9,8 @@
     },
     "api": {
       "root": "apps/api",
-      "framework": "nestjs",
-      "entrypoint": "api/index.ts",
       "installCommand": "npm install",
-      "buildCommand": "npm run build --workspace=packages/shared-types"
+      "buildCommand": "npm run build --workspace=packages/shared-types && npm run build:vercel --workspace=apps/api"
     }
   },
   "rewrites": [
