@@ -184,9 +184,8 @@
 | `TRUST_PROXY` | عناوين الوكيل الموثوقة لاستخراج IP الحقيقي | `loopback` أو `127.0.0.1` |
 | `ADMIN_PASSCODE` | رمز دخول لوحة الإدارة (يجب تغييره) | `يجب تغييره من القيمة الافتراضية` |
 | `JWT_SECRET` | مفتاح توقيع JWT (32+ حرف) | `يجب توليده عشوائياً` |
-| `REDIS_HOST` | عنوان خادم Redis | `localhost` |
-| `REDIS_PORT` | منفذ Redis | `6379` |
-| `REDIS_PASSWORD` | كلمة مرور Redis (اختياري) | — |
+| `UPSTASH_REDIS_REST_URL` | رابط REST لقاعدة Upstash Redis | `https://<db>.upstash.io` |
+| `UPSTASH_REDIS_REST_TOKEN` | توكن REST لـ Upstash (سر) | `يُنسخ من وحدة تحكم Upstash` |
 
 ---
 
@@ -195,11 +194,11 @@
 > [!IMPORTANT]
 > يجب تنفيذ الخطوات التالية قبل نشر هذه التغييرات في بيئة الإنتاج:
 
-1. **Redis:** يجب أن يكون خادم Redis متاحاً ومتصلاً — Rate Limiting والـ OTP Sessions تعتمد عليه
+1. **Upstash Redis:** يجب ضبط `UPSTASH_REDIS_REST_URL` و `UPSTASH_REDIS_REST_TOKEN` — Rate Limiting وجلسات OTP تعتمد عليهما (Upstash REST بلا اتصال دائم، مناسب لـ Vercel Serverless)
 2. **OTP_HMAC_SECRET:** يجب توليد مفتاح HMAC عشوائي قوي (32 حرف على الأقل) وإضافته لمتغيرات البيئة
 3. **ADMIN_PASSCODE:** يجب تغييره من القيمة الافتراضية
 4. **TRUST_PROXY:** يجب ضبطه وفقاً لبنية الوكيل (Reverse Proxy) المستخدمة
-5. **مراقبة Redis:** إضافة مراقبة لاتصال Redis — عند تعطله تُرفض طلبات OTP (Fail-Closed)
+5. **مراقبة Redis:** فحص `/system/readiness` يُظهر حالة `redis` (UP/DOWN/DISABLED) — عند تعطله تُرفض طلبات OTP (Fail-Closed)
 6. **مقدم خدمة SMS:** يجب ربط مقدم خدمة SMS فعلي لإرسال رموز OTP (حالياً لا يتم إرسال فعلي)
 
 ---

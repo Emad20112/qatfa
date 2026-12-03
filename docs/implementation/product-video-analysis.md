@@ -17,7 +17,7 @@
 - **الاتصال والمصادقة**: `DioClient` مع `SessionInterceptor` و`TokenRefreshCoordinator` (JWT Access + Refresh Token عبر `flutter_secure_storage`).
 
 ### الخادم الخلفي NestJS (`apps/api`)
-- **الإطار**: NestJS 11 + Fastify 5 + TypeORM `0.3.21` + PostgreSQL + Redis (`ioredis`).
+- **الإطار**: NestJS 11 + Fastify 5 + TypeORM `0.3.21` + PostgreSQL + Upstash Redis (REST via `@upstash/redis`).
 - **الاستضافة**: Vercel Serverless (`apps/api/api/index.ts`, `apps/vercel.json`, `apps/api/vercel.json`).
 - **التخزين السحابي (`StorageModule`)**:
   - موجود مسبقاً في `apps/api/src/modules/storage/storage.service.ts` باستخدام `@aws-sdk/client-s3` (`^3.1178.0`) و`@aws-sdk/s3-request-presigner` (`^3.1178.0`).
