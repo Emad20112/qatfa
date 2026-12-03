@@ -3,6 +3,7 @@ import type { FastifyReply } from "fastify";
 import { SystemService } from "./system.service";
 import { Public } from "../../common/decorators/roles.decorator";
 import { DatabaseHealthService } from "../../database/database-health.service";
+import { RedisService } from "../../common/redis/redis.service";
 import { AppVersionQueryDto } from "./dto/app-version-query.dto";
 import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
@@ -16,6 +17,7 @@ export class SystemController {
   constructor(
     private readonly systemService: SystemService,
     private readonly databaseHealth: DatabaseHealthService,
+    private readonly redisService: RedisService,
   ) {}
 
   @Public()
@@ -69,6 +71,9 @@ export class SystemController {
     if (!result.ready) {
       reply.code(503);
     }
+    // Redis كاش وRate Limiting: فشله لا يمنع تقديم الخدمة (Fallback+TTL)،
+    // لذا لا نُسقط الجاهزية بسببه — نُبلّغ عن حالته بوضوح فقط.
+    const redis = await this.redisService.checkHealth();
     return {
       status: result.ready ? "READY" : "NOT_READY",
       timestamp: new Date().toISOString(),
@@ -80,6 +85,13 @@ export class SystemController {
         migrations: {
           status: result.migrations === "complete" ? "UP" : "DOWN",
           pending: result.pendingMigrations.length,
+        },
+        redis: {
+          status: redis.status,
+          latencyMs: redis.latencyMs,
+          ...(redis.status === "DOWN" && redis.error
+            ? { error: redis.error }
+            : {}),
         },
       },
     };
