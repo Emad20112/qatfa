@@ -29,9 +29,11 @@ class RequestTimeoutException extends AuthException {
 }
 
 class RateLimitException extends AuthException {
+  final int? retryAfterSeconds;
   const RateLimitException([
     String message =
         'تم تجاوز الحد المسموح به من المحاولات، يرجى المحاولة لاحقاً',
+    this.retryAfterSeconds,
   ]) : super(message, 429);
 }
 
@@ -112,6 +114,17 @@ class AuthRepository implements IAuthRepository {
       } else if (rawMsg != null) {
         serverMessage = rawMsg.toString();
       }
+      if ((serverMessage == null || serverMessage.trim().isEmpty) &&
+          responseData['error'] is Map<String, dynamic>) {
+        final errorMap = responseData['error'] as Map<String, dynamic>;
+        final errorMsg = errorMap['message'];
+        if (errorMsg is String && errorMsg.trim().isNotEmpty) {
+          serverMessage = errorMsg;
+        }
+      }
+    }
+    if (serverMessage != null && serverMessage.trim().isEmpty) {
+      serverMessage = null;
     }
 
     if (statusCode == 429) {

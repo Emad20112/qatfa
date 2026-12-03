@@ -415,3 +415,70 @@ test("P0-05.4 السلوك الذري للـ Rate Limiting يتعامل مع ا�
   const res3 = await redisService.rateLimit("test:key", 2, 1);
   assert.equal(res3.allowed, false);
 });
+// ============================================================================
+// انحدار: الجلسة كانت تعلق إلى الأبد بعد استنفاد الحدّ
+// ============================================================================
+
+test("REG-01 انتظار قصير بعد استنفاد الحدّ يجب أن يتصفّر تلقائياً (لا حظر دائم)", async () => {
+  const redisService = new RedisService(new FakeConfigService());
+  // نافذة قصيرة (1 ثانية) تحاكي النافذة الكبيرة بلا انتظار فعلي
+  const key = "regression:window";
+
+  for (let i = 1; i <= 2; i++) {
+    const res = await redisService.rateLimit(key, 2, 1);
+    assert.equal(res.allowed, true, `الطلب ${i} يجب أن يكون مسموحاً`);
+  }
+  const blocked = await redisService.rateLimit(key, 2, 1);
+  assert.equal(blocked.allowed, false, "الطلب الزائد يجب أن يُرفض");
+
+  // تكرار المحاولات المحظورة لا يجب أن يُمدّد النافذة
+  for (let i = 0; i < 5; i++) {
+    await redisService.rateLimit(key, 2, 1);
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  const recovered = await redisService.rateLimit(key, 2, 1);
+  assert.equal(
+    recovered.allowed,
+    true,
+    "بعد انتهاء النافذة يجب أن يُسمح بالمرور — الحظر المؤبد هو الخلل الأصلي",
+  );
+});
+
+test("REG-02 تعذر الوصول لـ Redis لا يحظر كل المستخدمين افتراضياً (Fail-Open)", async () => {
+  // REDIS_HOST مضبوط لكن لا اتصال فعلي في بيئة الاختبار
+  const redisService = new RedisService(
+    new FakeConfigService({ REDIS_HOST: "127.0.0.1" }),
+  );
+  const res = await redisService.rateLimit("regression:availability", 3, 600);
+  assert.equal(
+    res.allowed,
+    true,
+    "سياسة Fail-Closed الافتراضية كانت تحوّل عطل Redis إلى حظر شامل",
+  );
+});
+
+test("REG-03 رسالة تجاوز الحدّ تُبيّن مدة الانتظار الفعلية", async () => {
+  const { authService, redisService } = createTestAuthService();
+  const phone = "771234567";
+  const cleanPhone = "+967771234567";
+
+  for (let i = 0; i < 3; i++) {
+    await authService.requestOtp(phone);
+    await redisService.del(`cooldown:otp:${cleanPhone}`);
+  }
+
+  await assert.rejects(
+    async () => {
+      await authService.requestOtp(phone);
+    },
+    (err) => {
+      assert.equal(err.status, 429);
+      const payload = err.getResponse();
+      assert.equal(typeof payload.retryAfterSeconds, "number");
+      assert.ok(payload.retryAfterSeconds > 0);
+      assert.ok(payload.message.includes("يرجى المحاولة بعد"));
+      return true;
+    },
+  );
+});

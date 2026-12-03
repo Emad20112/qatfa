@@ -122,6 +122,18 @@ export class AuthService {
   }
 
   /**
+   * صياغة مدة الانتظار بصيغة مفهومة للمستخدم (ثوانٍ أو دقائق)
+   */
+  formatWaitSeconds(seconds: number): string {
+    const safe = Math.max(1, Math.ceil(seconds));
+    if (safe < 60) {
+      return `${safe} ثانية`;
+    }
+    const minutes = Math.ceil(safe / 60);
+    return `${minutes} دقيقة`;
+  }
+
+  /**
    * طلب رمز تحقق OTP وإرساله مع قيود أمان صارمة وموزعة عبر Redis
    */
   async requestOtp(
@@ -136,7 +148,10 @@ export class AuthService {
     const cooldownActive = await this.redisService.get(cooldownKey);
     if (cooldownActive) {
       throw new HttpException(
-        "يرجى الانتظار دقيقة واحدة قبل طلب إعادة إرسال رمز التحقق",
+        {
+          message: "يرجى الانتظار دقيقة واحدة قبل طلب إعادة إرسال رمز التحقق",
+          retryAfterSeconds: 60,
+        },
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
@@ -150,10 +165,13 @@ export class AuthService {
     );
     if (!phoneLimit.allowed) {
       this.logger.warn(
-        `تجاوز حد طلبات OTP لرقم الهاتف ${maskPhoneNumber(cleanPhone)}`,
+        `تجاوز حد طلبات OTP لرقم الهاتف ${maskPhoneNumber(cleanPhone)} — المتبقي ${phoneLimit.resetAfter}ث`,
       );
       throw new HttpException(
-        "تم تجاوز الحد المسموح به من طلبات رمز التحقق، يرجى المحاولة بعد قليل",
+        {
+          message: `تم تجاوز الحد المسموح به من طلبات رمز التحقق (3 طلبات كل 10 دقائق)، يرجى المحاولة بعد ${this.formatWaitSeconds(phoneLimit.resetAfter)}`,
+          retryAfterSeconds: phoneLimit.resetAfter,
+        },
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
@@ -164,12 +182,17 @@ export class AuthService {
         `ratelimit:otp:ip:${clientIp}`,
         10,
         3600,
-        false,
+        true,
       );
       if (!ipLimit.allowed) {
-        this.logger.warn(`تجاوز حد طلبات OTP لعنوان الـ IP [${clientIp}]`);
+        this.logger.warn(
+          `تجاوز حد طلبات OTP لعنوان الـ IP [${clientIp}] — المتبقي ${ipLimit.resetAfter}ث`,
+        );
         throw new HttpException(
-          "تم تجاوز الحد المسموح به من الطلبات، يرجى المحاولة لاحقاً",
+          {
+            message: `تم تجاوز الحد المسموح به من طلبات رمز التحقق على هذه الشبكة (10 طلبات في الساعة)، يرجى المحاولة بعد ${this.formatWaitSeconds(ipLimit.resetAfter)}`,
+            retryAfterSeconds: ipLimit.resetAfter,
+          },
           HttpStatus.TOO_MANY_REQUESTS,
         );
       }

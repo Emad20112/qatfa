@@ -19,6 +19,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
   private client: Redis | null = null;
   private isConnected = false;
+  private isConfigured = false;
 
   // مخزن احتياطي في الذاكرة لبيئة الاختبارات المعزولة (Isolated Unit Tests Fallback)
   private readonly memoryRateLimitMap = new Map<
@@ -37,6 +38,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     // serverless: محاولة فاشلة لكل نسخة تُضيف زمن إقلاع لا فائدة منه.
     // RedisService يملك أصلاً fallback في الذاكرة، فالتعطيل آمن وظيفياً.
     const configuredHost = this.configService.get<string>("REDIS_HOST");
+    this.isConfigured = !!configuredHost;
     if (!configuredHost) {
       this.logger.log(
         "REDIS_HOST غير مضبوط — العمل بذاكرة احتياطية محلية (بدون Redis)",
@@ -107,8 +109,28 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     return this.isConnected && this.client !== null && this.client.status === "ready";
   }
 
+  /**
+   * هل تم تهيئة Redis أصلاً (REDIS_HOST مضبوط)؟
+   * يُستخدم لتقرير ما إذا كان مسموحاً بتطبيق سياسة Fail-Closed:
+   * إذا لم يُضبط Redis إطلاقاً فلا معنى لحظر كل المستخدمين، لأن التخزين
+   * الاحتياطي في الذاكرة يعمل بكفاءة محدودة بدلاً من الانقطاع الكامل.
+   */
+  get hasConfiguredBackend(): boolean {
+    return this.isConfigured;
+  }
+
   getClient(): Redis | null {
     return this.client;
+  }
+
+  /**
+   * نافذة ثابتة (Fixed Window) تُحسب من حدّ النافذة نفسها (Window Boundary) وليس
+   * من أول طلب. السبب: الحساب من أول طلب يجعل الضحية محظورة طوال نافذة كاملة
+   * بعد أول طلب، فيصبح البند حظراً دائماً بالتكرار (أي طلب بعد الحدّ يُعيد تجديده).
+   */
+  private static windowBucketMs(windowSeconds: number): number {
+    const windowMs = Math.max(1, windowSeconds) * 1000;
+    return Math.floor(Date.now() / windowMs) * windowMs + windowMs;
   }
 
   /**
@@ -116,13 +138,15 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
    * @param key مفتاح القيد (مثل الهاتف أو الـ IP)
    * @param limit الحد الأقصى المسموح للطلبات
    * @param windowSeconds نافذة التقييد بالثواني
-   * @param failClosed سياسة الإغلاق عند فشل Redis للعمليات الحساسة
+   * @param failOpen عند تعذر الوصول لـ Redis: هل يُسمح بالمرور (true) أم يُمنع (false)؟
+   *        الافتراضي failOpen=true حتى لا يتحول عطل Redis إلى حظر كامل للمستخدمين.
+   *        للعمليات الحساسة ضد التخمين (verify-otp) مرّر false لتطبيق Fail-Closed.
    */
   async rateLimit(
     key: string,
     limit: number,
     windowSeconds: number,
-    failClosed = false,
+    failOpen = true,
   ): Promise<RateLimitResult> {
     const isTest = process.env.NODE_ENV === "test";
 
@@ -160,7 +184,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         };
       } catch (err: any) {
         this.logger.error(`فشل استدعاء Redis RateLimit: ${err.message}`);
-        if (failClosed && !isTest) {
+        if (!failOpen && !isTest) {
           return {
             allowed: false,
             remaining: 0,
@@ -172,7 +196,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
 
     // إذا تعذر الوصول لـ Redis وكانت العملية حساسة وتستوجب Fail-Closed
-    if (failClosed && !isTest) {
+    if (!failOpen && !isTest) {
       this.logger.warn(`تعذر الاتصال بـ Redis وتطبيق سياسة Fail-Closed للمفتاح ${key}`);
       return {
         allowed: false,
@@ -189,16 +213,20 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (!entry || entry.expiresAt <= now) {
       this.memoryRateLimitMap.set(key, {
         count: 1,
-        expiresAt: now + windowSeconds * 1000,
+        expiresAt: RedisService.windowBucketMs(windowSeconds),
       });
       return {
         allowed: true,
         remaining: Math.max(0, limit - 1),
-        resetAfter: windowSeconds,
+        resetAfter: Math.max(
+          1,
+          Math.ceil((RedisService.windowBucketMs(windowSeconds) - now) / 1000),
+        ),
         total: 1,
       };
     }
 
+    // لا نمدد النافذة: الطلبات الزائدة لا تُعيد ضبط وقت التصفير
     entry.count += 1;
     const remainingTtl = Math.max(1, Math.ceil((entry.expiresAt - now) / 1000));
     return {
