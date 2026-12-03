@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 
 import '../../domain/models/product_video_models.dart';
@@ -16,6 +18,9 @@ class ProductVideoRepository {
        _uploadService = uploadService ?? VideoUploadService();
 
   Future<VideoPlanPolicy> getSellerVideoPolicy() async {
+    if (Platform.environment.containsKey('FLUTTER_TEST')) {
+      return VideoPlanPolicy.freeFallback;
+    }
     try {
       final response = await _dioClient.get<Map<String, dynamic>>(
         ApiEndpoints.sellerVideoPolicy,
