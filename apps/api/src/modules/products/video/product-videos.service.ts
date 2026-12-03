@@ -15,7 +15,7 @@ import { ProductMedia } from "../../../database/entities/product-media.entity";
 import { Store } from "../../../database/entities/store.entity";
 import { RedisService } from "../../../common/redis/redis.service";
 import { StorageService } from "../../storage/storage.service";
-import { VideoPolicyLimits, VideoPolicyService } from "./video-policy.service";
+import { VideoPlanLimits, VideoPolicyService } from "./video-policy.service";
 import {
   CompleteVideoUploadDto,
   CreateVideoUploadSessionDto,
@@ -59,7 +59,7 @@ export class ProductVideosService {
     private readonly redisService: RedisService,
   ) {}
 
-  async getSellerVideoPolicy(userId: string): Promise<VideoPolicyLimits> {
+  async getSellerVideoPolicy(userId: string): Promise<VideoPlanLimits> {
     const store = await this.storeRepository.findOne({ where: { userId } });
     if (!store) {
       throw new UnauthorizedException("يجب امتلاك متجر للوصول إلى سياسة الفيديو");

@@ -10,9 +10,11 @@ import { Product } from "../../database/entities/product.entity";
 import { Store } from "../../database/entities/store.entity";
 import { Offer } from "../../database/entities/offer.entity";
 import { OffersService } from "../offers/offers.service";
+import { ProductVideosService } from "./video/product-videos.service";
 import {
   StockStatus,
   ProductCardSlim,
+  ProductVideoSummary,
   BudgetMatchType,
   PriceUnit,
 } from "@qatfa/shared-types";
@@ -37,6 +39,7 @@ export class ProductsService {
     @InjectRepository(Offer)
     private readonly offerRepository: Repository<Offer>,
     private readonly redisService: RedisService,
+    private readonly productVideosService: ProductVideosService,
   ) {}
 
   /**
@@ -159,11 +162,13 @@ export class ProductsService {
     }
 
     // تحويل البيانات لهيكل بطاقة العرض الرشيقة لفلاتر
-    const activeOffers = await this.findActiveOffersByProduct(
-      items.map((p) => p.id),
-    );
+    const productIds = items.map((p) => p.id);
+    const [activeOffers, readyVideos] = await Promise.all([
+      this.findActiveOffersByProduct(productIds),
+      this.productVideosService.findReadyVideosByProductIds(productIds),
+    ]);
     const slimCards: ProductCardSlim[] = items.map((p) =>
-      this.mapToSlimCard(p, undefined, activeOffers.get(p.id)),
+      this.mapToSlimCard(p, undefined, activeOffers.get(p.id), readyVideos.get(p.id)),
     );
 
     const response = {
@@ -329,11 +334,13 @@ export class ProductsService {
       nextCursor = encodeCursor(sortValue, lastItem.id);
     }
 
-    const activeOffers = await this.findActiveOffersByProduct(
-      items.map((p) => p.id),
-    );
+    const productIds = items.map((p) => p.id);
+    const [activeOffers, readyVideos] = await Promise.all([
+      this.findActiveOffersByProduct(productIds),
+      this.productVideosService.findReadyVideosByProductIds(productIds),
+    ]);
     const slimCards: ProductCardSlim[] = items.map((p) =>
-      this.mapToSlimCard(p, targetBudget, activeOffers.get(p.id)),
+      this.mapToSlimCard(p, targetBudget, activeOffers.get(p.id), readyVideos.get(p.id)),
     );
 
     const response = {
@@ -374,16 +381,22 @@ export class ProductsService {
     }
 
     // السعر الفعلي: سعر العرض المعتمد الساري إن وجد (نفس مصدر بطاقة القائمة).
-    const activeOffers = await this.findActiveOffersByProduct([product.id]);
+    const [activeOffers, readyVideos] = await Promise.all([
+      this.findActiveOffersByProduct([product.id]),
+      this.productVideosService.findReadyVideosByProductIds([product.id]),
+    ]);
     const activeOffer = activeOffers.get(product.id);
+    const readyVideo = readyVideos.get(product.id) ?? null;
+    const enriched = product as Product & {
+      originalPrice?: number;
+      offerId?: string;
+      offerType?: string;
+      offerText?: string;
+      offerExpiresAt?: Date | null;
+      video?: ProductVideoSummary | null;
+    };
+    enriched.video = readyVideo;
     if (activeOffer) {
-      const enriched = product as Product & {
-        originalPrice?: number;
-        offerId?: string;
-        offerType?: string;
-        offerText?: string;
-        offerExpiresAt?: Date | null;
-      };
       enriched.originalPrice = Number(product.price);
       enriched.offerId = activeOffer.id;
       enriched.offerType = activeOffer.offerType;
@@ -516,6 +529,7 @@ export class ProductsService {
     p: Product,
     targetBudget?: number,
     activeOffer?: Offer,
+    video?: ProductVideoSummary | null,
   ): ProductCardSlim {
     const basePrice = Number(p.price);
     const price = activeOffer ? Number(activeOffer.offerPrice) : basePrice;
@@ -571,6 +585,7 @@ export class ProductsService {
       primaryImage,
       images,
       blurHash: p.blurHash,
+      video: video ?? null,
       dropDate: p.dropDate || new Date().toISOString().split("T")[0],
       createdAt: p.createdAt.toISOString(),
       publishedTimeAgo: formatArabicTimeAgo(p.createdAt),
