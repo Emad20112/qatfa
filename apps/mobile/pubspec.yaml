@@ -59,6 +59,7 @@ dependencies:
   ffmpeg_kit_flutter_new_min_gpl: ^3.0.0
   video_player: ^2.14.1
   path_provider: ^2.1.6
+  connectivity_plus: ^7.3.1
 
 dev_dependencies:
   flutter_test:
