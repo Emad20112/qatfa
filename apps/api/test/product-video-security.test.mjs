@@ -307,3 +307,66 @@ test("ProductVideosService enforces ownership, plan limits, validation, replacem
   assert.equal(delRes.deleted, true);
   assert.equal(h.r2Objects.has(replaceSession.videoKey), false);
 });
+
+test("ProductVideosService.cleanupExpiredOrphanUploads cleans expired orphans and preserves active/ready media", async () => {
+  const { VideoPolicyService, ProductVideosService } = await loadModules();
+  const h = createHarness();
+  const policyService = new VideoPolicyService({ get: () => undefined });
+  const service = new ProductVideosService(
+    h.mediaRepository,
+    h.productRepository,
+    h.storeRepository,
+    h.dataSource,
+    h.storageService,
+    policyService,
+    h.redisService,
+  );
+
+  const past = new Date(Date.now() - 60_000);
+  const future = new Date(Date.now() + 300_000);
+
+  h.mediaMap.set("expired-pending", {
+    id: "expired-pending",
+    productId: "prod-1",
+    storeId: "store-free",
+    mediaType: "VIDEO",
+    storageKey: "products/prod-1/videos/expired-pending.mp4",
+    thumbnailKey: "products/prod-1/videos/expired-pending.jpg",
+    status: "PENDING_UPLOAD",
+    expiresAt: past,
+  });
+  h.r2Objects.set("products/prod-1/videos/expired-pending.mp4", Buffer.from("orphan"));
+  h.r2Objects.set("products/prod-1/videos/expired-pending.jpg", Buffer.from("orphan-thumb"));
+
+  h.mediaMap.set("active-pending", {
+    id: "active-pending",
+    productId: "prod-1",
+    storeId: "store-free",
+    mediaType: "VIDEO",
+    storageKey: "products/prod-1/videos/active-pending.mp4",
+    thumbnailKey: null,
+    status: "PENDING_UPLOAD",
+    expiresAt: future,
+  });
+  h.r2Objects.set("products/prod-1/videos/active-pending.mp4", Buffer.from("active"));
+
+  h.mediaMap.set("ready-old", {
+    id: "ready-old",
+    productId: "prod-2",
+    storeId: "store-paid",
+    mediaType: "VIDEO",
+    storageKey: "products/prod-2/videos/ready-old.mp4",
+    thumbnailKey: null,
+    status: "READY",
+    expiresAt: past,
+  });
+  h.r2Objects.set("products/prod-2/videos/ready-old.mp4", Buffer.from("ready"));
+
+  const res = await service.cleanupExpiredOrphanUploads(100);
+  assert.equal(res.cleanedCount, 1);
+  assert.equal(h.mediaMap.has("expired-pending"), false);
+  assert.equal(h.r2Objects.has("products/prod-1/videos/expired-pending.mp4"), false);
+  assert.equal(h.r2Objects.has("products/prod-1/videos/expired-pending.jpg"), false);
+  assert.equal(h.mediaMap.has("active-pending"), true);
+  assert.equal(h.mediaMap.has("ready-old"), true);
+});
