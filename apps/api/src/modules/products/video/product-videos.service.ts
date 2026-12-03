@@ -15,6 +15,7 @@ import { ProductMedia } from "../../../database/entities/product-media.entity";
 import { Store } from "../../../database/entities/store.entity";
 import { RedisService } from "../../../common/redis/redis.service";
 import { StorageService } from "../../storage/storage.service";
+import { inspectMp4Buffer } from "./mp4-inspector.util";
 import { VideoPlanLimits, VideoPolicyService } from "./video-policy.service";
 import {
   CompleteVideoUploadDto,
@@ -364,6 +365,51 @@ export class ProductVideosService {
       );
     }
 
+    // قراءة أول 256KB للتحقق من ترويسات MP4 (ftyp + moov faststart)
+    const initialChunkEnd = Math.min(sizeBytes - 1, 262143);
+    const headerBuffer = await this.storageService.getObjectRange(
+      media.storageKey,
+      0,
+      initialChunkEnd,
+    );
+
+    let inspected;
+    try {
+      inspected = inspectMp4Buffer(headerBuffer);
+    } catch (err: any) {
+      // إذا لم يكن moov في أول 256KB (ملف بدون faststart)، نحمل الملف الصغير كاملاً (<= 8MB)
+      if (
+        sizeBytes > 262144 &&
+        typeof err?.message === "string" &&
+        err.message.includes("moov")
+      ) {
+        const fullBuffer = await this.storageService.getObjectRange(
+          media.storageKey,
+          0,
+          sizeBytes - 1,
+        );
+        inspected = inspectMp4Buffer(fullBuffer);
+      } else {
+        throw err;
+      }
+    }
+
+    const maxAllowedMs = media.maxDurationSeconds * 1000 + 500;
+    if (inspected.durationMs > maxAllowedMs) {
+      throw new BadRequestException(
+        `مدة الفيديو (${Math.ceil(inspected.durationMs / 1000)} ثانية) تتجاوز الحد المسموح لخطتك (${media.maxDurationSeconds} ثانية)`,
+      );
+    }
+
+    if (
+      inspected.videoCodec &&
+      !inspected.videoCodec.toLowerCase().startsWith("avc")
+    ) {
+      throw new BadRequestException(
+        `ترميز الفيديو (${inspected.videoCodec}) غير مدعوم، يجب استخدام H.264`,
+      );
+    }
+
     let hasValidThumbnail = false;
     if (expectThumbnail && media.thumbnailKey) {
       const thumbHead = await this.storageService.headObject(
@@ -379,11 +425,11 @@ export class ProductVideosService {
     }
 
     return {
-      durationMs: media.maxDurationSeconds * 1000,
+      durationMs: inspected.durationMs,
       sizeBytes,
       mimeType: "video/mp4",
-      width: null,
-      height: null,
+      width: inspected.width,
+      height: inspected.height,
       hasValidThumbnail,
     };
   }
