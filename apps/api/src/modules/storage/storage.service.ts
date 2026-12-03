@@ -4,6 +4,8 @@ import {
   S3Client,
   PutObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
+  DeleteObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "crypto";
@@ -128,5 +130,150 @@ export class StorageService {
       bucket: this.bucketName,
       publicBaseUrl: this.publicBaseUrl,
     };
+  }
+
+  isR2Configured(): boolean {
+    return this.isConfigured && this.s3Client !== null;
+  }
+
+  /**
+   * بناء رابط المشاهدة العام عبر نطاق CDN المخصص (R2_PUBLIC_URL)
+   * مع تجنب ربط منطق المنتجات مباشرة بنطاق R2 الداخلي.
+   */
+  buildPublicUrl(key: string): string {
+    const normalizedKey = key.replace(/^\/+/, "");
+    return `${this.publicBaseUrl}/${normalizedKey}`;
+  }
+
+  /**
+   * توليد رابط رفع مباشر (Presigned PUT URL) لمفتاح كائن محدد يتحكم به الخادم.
+   */
+  async createPresignedPutUrlForKey(options: {
+    key: string;
+    contentType: string;
+    expiresInSeconds?: number;
+    cacheControl?: string;
+  }): Promise<PresignedUploadResponse> {
+    const expiresInSeconds = options.expiresInSeconds ?? 300;
+    const key = options.key.replace(/^\/+/, "");
+    const publicUrl = this.buildPublicUrl(key);
+
+    if (!this.isConfigured || !this.s3Client) {
+      this.logger.log(`[Storage Mock] Generated presigned URL for key: ${key}`);
+      return {
+        uploadUrl: `${this.publicBaseUrl}/mock-upload/${key}`,
+        publicUrl,
+        key,
+        expiresInSeconds,
+      };
+    }
+
+    const command = new PutObjectCommand({
+      Bucket: this.bucketName,
+      Key: key,
+      ContentType: options.contentType,
+      ...(options.cacheControl ? { CacheControl: options.cacheControl } : {}),
+    });
+
+    const uploadUrl = await getSignedUrl(this.s3Client, command, {
+      expiresIn: expiresInSeconds,
+    });
+
+    return {
+      uploadUrl,
+      publicUrl,
+      key,
+      expiresInSeconds,
+    };
+  }
+
+  /**
+   * فحص وجود الملف وبياناته الوصفية في R2 عبر HeadObject.
+   */
+  async headObject(key: string): Promise<{
+    exists: boolean;
+    contentLength?: number;
+    contentType?: string;
+    etag?: string;
+  }> {
+    if (!this.isConfigured || !this.s3Client) {
+      return { exists: false };
+    }
+
+    try {
+      const response = await this.s3Client.send(
+        new HeadObjectCommand({
+          Bucket: this.bucketName,
+          Key: key.replace(/^\/+/, ""),
+        }),
+      );
+      return {
+        exists: true,
+        contentLength:
+          typeof response.ContentLength === "number"
+            ? response.ContentLength
+            : undefined,
+        contentType: response.ContentType,
+        etag: response.ETag,
+      };
+    } catch (err: any) {
+      const statusCode = err?.$metadata?.httpStatusCode;
+      if (
+        statusCode === 404 ||
+        err?.name === "NotFound" ||
+        err?.name === "NoSuchKey"
+      ) {
+        return { exists: false };
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * قراءة نطاق بايتات محدد من كائن R2 (HTTP Range) للتحقق من ترويسات MP4 دون تنزيل كامل.
+   */
+  async getObjectRange(
+    key: string,
+    startByte: number,
+    endByteInclusive: number,
+  ): Promise<Buffer> {
+    if (!this.isConfigured || !this.s3Client) {
+      throw new Error("R2 storage is not configured");
+    }
+
+    const response = await this.s3Client.send(
+      new GetObjectCommand({
+        Bucket: this.bucketName,
+        Key: key.replace(/^\/+/, ""),
+        Range: `bytes=${Math.max(0, startByte)}-${Math.max(0, endByteInclusive)}`,
+      }),
+    );
+
+    if (!response.Body) {
+      return Buffer.alloc(0);
+    }
+
+    const chunks: Buffer[] = [];
+    for await (const chunk of response.Body as AsyncIterable<Uint8Array>) {
+      chunks.push(Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
+  }
+
+  /**
+   * حذف كائن من R2 (Idempotent: لا يفشل إذا كان غير موجود).
+   */
+  async deleteObject(key: string): Promise<void> {
+    if (!this.isConfigured || !this.s3Client) {
+      this.logger.log(`[Storage Mock] Deleted key: ${key}`);
+      return;
+    }
+
+    await this.s3Client.send(
+      new DeleteObjectCommand({
+        Bucket: this.bucketName,
+        Key: key.replace(/^\/+/, ""),
+      }),
+    );
   }
 }
