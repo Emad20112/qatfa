@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../../core/network/error/network_error_mapper.dart';
 import '../services/auth_session.dart';
 import '../services/dio_client.dart';
 
@@ -18,7 +19,7 @@ class FeedbackService {
   }) async {
     try {
       final token = AuthSession.instance.token;
-      final response = await _dioClient.dioInstance.post(
+      final response = await _dioClient.post<dynamic>(
         '/feedback/reports',
         data: {
           'targetType': targetType,
@@ -32,22 +33,12 @@ class FeedbackService {
         ),
       );
       return response.data as Map<String, dynamic>;
-    } on DioException catch (e) {
-      if (e.response != null && e.response?.data != null) {
-        final data = e.response!.data;
-        if (data is Map<String, dynamic>) {
-          return {
-            'success': false,
-            'message': data['message'] ?? 'تعذر إرسال البلاغ',
-            'isDuplicate':
-                data['message']?.toString().contains('مسبقاً') ?? false,
-          };
-        }
-      }
-      // معالجة أخطاء الشبكة والاتصال دون ادعاء نجاح وهمي
+    } catch (e) {
+      final msg = NetworkErrorMapper.toUserMessage(e);
       return {
         'success': false,
-        'message': 'تعذر الاتصال بالخادم، يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً.',
+        'message': msg,
+        'isDuplicate': msg.contains('مسبقاً'),
       };
     }
   }
@@ -59,7 +50,7 @@ class FeedbackService {
   }) async {
     try {
       final token = AuthSession.instance.token;
-      final response = await _dioClient.dioInstance.get(
+      final response = await _dioClient.get<dynamic>(
         '/feedback/reports/status',
         queryParameters: {'targetType': targetType, 'targetId': targetId},
         options: Options(
@@ -82,7 +73,7 @@ class FeedbackService {
   }) async {
     try {
       final token = AuthSession.instance.token;
-      final response = await _dioClient.dioInstance.post(
+      final response = await _dioClient.post<dynamic>(
         '/feedback/reviews',
         data: {
           'storeId': storeId,
@@ -96,20 +87,8 @@ class FeedbackService {
         ),
       );
       return response.data as Map<String, dynamic>;
-    } on DioException catch (e) {
-      if (e.response != null && e.response?.data != null) {
-        final data = e.response!.data;
-        if (data is Map<String, dynamic>) {
-          return {
-            'success': false,
-            'message': data['message'] ?? 'تعذر إضافة التقييم',
-          };
-        }
-      }
-      return {
-        'success': false,
-        'message': 'تعذر الاتصال بالخادم، يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً.',
-      };
+    } catch (e) {
+      return {'success': false, 'message': NetworkErrorMapper.toUserMessage(e)};
     }
   }
 }

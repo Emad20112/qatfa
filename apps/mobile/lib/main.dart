@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'core/network/connectivity/network_connectivity_manager.dart';
+import 'core/network/widgets/connectivity_banner_host.dart';
 import 'core/theme/app_theme.dart';
 import 'core/responsive/text_scaler_boundary.dart';
 import 'app/app_router.dart';
@@ -16,6 +20,7 @@ void main() async {
   // تهيئة مركزية واحدة للجلسة (قراءة آمنة واحدة، بدون طلبات شبكة)
   await SessionManager.instance.init();
   await AuthSession.instance.init();
+  unawaited(NetworkConnectivityManager.instance.initialize());
   runApp(const QatfaApp());
 }
 
@@ -42,13 +47,15 @@ class QatfaApp extends StatelessWidget {
         darkTheme: AppTheme.dark,
         themeMode: ThemeMode.system,
         builder: (context, child) {
-          // تطويق التطبيق لحماية الشاشات من انهيار الخطوط الكبيرة RenderFlex overflow
+          // تطويق التطبيق لحماية الشاشات من انهيار الخطوط الكبيرة وعرض حالة الاتصال المركزية
           return Directionality(
             textDirection: TextDirection.rtl,
-            child: TextScalerBoundary(
-              minScale: 0.85,
-              maxScale: 1.30,
-              child: child ?? const SizedBox.shrink(),
+            child: ConnectivityBannerHost(
+              child: TextScalerBoundary(
+                minScale: 0.85,
+                maxScale: 1.30,
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           );
         },

@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 
+import '../../core/network/connectivity/network_connectivity_manager.dart';
+import '../../core/network/error/network_error_mapper.dart';
+import '../../core/network/models/app_network_error.dart';
 import '../../data/models/qatfa_models.dart';
 import '../../data/repositories/drops_repository_impl.dart';
 
@@ -86,11 +91,15 @@ final class DropsFeedLoaded extends DropsFeedState {
 
 final class DropsFeedError extends DropsFeedState {
   final String message;
+  final NetworkErrorCategory category;
 
-  const DropsFeedError(this.message);
+  const DropsFeedError(
+    this.message, {
+    this.category = NetworkErrorCategory.unknown,
+  });
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [message, category];
 }
 
 // -----------------------------------------------------------------------------
@@ -98,14 +107,30 @@ final class DropsFeedError extends DropsFeedState {
 // -----------------------------------------------------------------------------
 class DropsFeedBloc extends Bloc<DropsFeedEvent, DropsFeedState> {
   final IDropsRepository _repository;
+  StreamSubscription<ConnectivityRecoveryEvent>? _recoverySub;
 
-  DropsFeedBloc({IDropsRepository? repository})
-    : _repository = repository ?? DropsRepositoryImpl(),
-      super(DropsFeedInitial()) {
+  DropsFeedBloc({
+    IDropsRepository? repository,
+    NetworkConnectivityManager? connectivityManager,
+  }) : _repository = repository ?? DropsRepositoryImpl(),
+       super(DropsFeedInitial()) {
     on<LoadDropsFeed>(_onLoadDropsFeed);
     on<FilterByQatType>(_onFilterByQatType);
     // منع تكرار طلبات التمرير اللانهائي عبر محول droppable
     on<LoadMoreDrops>(_onLoadMoreDrops, transformer: droppable());
+
+    final manager = connectivityManager ?? NetworkConnectivityManager.instance;
+    _recoverySub = manager.onRecovered.listen((_) {
+      if (!isClosed && state is DropsFeedError) {
+        add(const LoadDropsFeed(isRefresh: true));
+      }
+    });
+  }
+
+  @override
+  Future<void> close() {
+    _recoverySub?.cancel();
+    return super.close();
   }
 
   Future<void> _onLoadDropsFeed(
@@ -143,7 +168,15 @@ class DropsFeedBloc extends Bloc<DropsFeedEvent, DropsFeedState> {
         ),
       );
     } catch (e) {
-      emit(DropsFeedError('تعذر جلب عروض اليوم: ${e.toString()}'));
+      if (event.isRefresh && state is DropsFeedLoaded) {
+        // الحفاظ على البيانات السابقة عند فشل التحديث
+        return;
+      }
+      final mapped = NetworkErrorMapper.map(
+        e,
+        context: NetworkOperationContext.feed,
+      );
+      emit(DropsFeedError(mapped.userMessage, category: mapped.category));
     }
   }
 
@@ -170,7 +203,11 @@ class DropsFeedBloc extends Bloc<DropsFeedEvent, DropsFeedState> {
         ),
       );
     } catch (e) {
-      emit(DropsFeedError(e.toString()));
+      final mapped = NetworkErrorMapper.map(
+        e,
+        context: NetworkOperationContext.feed,
+      );
+      emit(DropsFeedError(mapped.userMessage, category: mapped.category));
     }
   }
 

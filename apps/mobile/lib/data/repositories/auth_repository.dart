@@ -1,7 +1,7 @@
-import 'dart:io';
-
 import 'package:dio/dio.dart';
 
+import '../../core/network/error/network_error_mapper.dart';
+import '../../core/network/models/app_network_error.dart';
 import '../models/auth_models.dart';
 import '../services/auth_session.dart';
 import '../services/dio_client.dart';
@@ -94,67 +94,31 @@ class AuthRepository implements IAuthRepository {
     : _dioClient = dioClient ?? DioClient();
 
   Never _handleDioError(DioException e) {
-    if (e.type == DioExceptionType.connectionTimeout ||
-        e.type == DioExceptionType.sendTimeout ||
-        e.type == DioExceptionType.receiveTimeout) {
-      throw const RequestTimeoutException();
-    }
-    if (e.type == DioExceptionType.connectionError ||
-        e.error is SocketException) {
-      throw const NetworkException();
-    }
-
-    final statusCode = e.response?.statusCode;
-    final responseData = e.response?.data;
-    String? serverMessage;
-    if (responseData is Map<String, dynamic>) {
-      final rawMsg = responseData['message'];
-      if (rawMsg is List) {
-        serverMessage = rawMsg.map((item) => item.toString()).join('، ');
-      } else if (rawMsg != null) {
-        serverMessage = rawMsg.toString();
-      }
-      if ((serverMessage == null || serverMessage.trim().isEmpty) &&
-          responseData['error'] is Map<String, dynamic>) {
-        final errorMap = responseData['error'] as Map<String, dynamic>;
-        final errorMsg = errorMap['message'];
-        if (errorMsg is String && errorMsg.trim().isNotEmpty) {
-          serverMessage = errorMsg;
-        }
-      }
-    }
-    if (serverMessage != null && serverMessage.trim().isEmpty) {
-      serverMessage = null;
-    }
-
-    if (statusCode == 429) {
-      throw RateLimitException(
-        serverMessage ??
-            'تم تجاوز الحد المسموح به من الطلبات، يرجى المحاولة بعد قليل',
-      );
-    }
-    if (statusCode == 409) {
-      throw AuthConflictException(serverMessage ?? 'رقم الهاتف مسجل مسبقاً');
-    }
-    if (statusCode == 400) {
-      throw AuthValidationException(
-        serverMessage ?? 'يرجى التأكد من صحة البيانات المدخلة',
-      );
-    }
-    if (statusCode == 401) {
-      throw InvalidOtpException(
-        serverMessage ?? 'بيانات الدخول غير صحيحة أو انتهت صلاحية الرمز',
-      );
-    }
-    if (statusCode != null && statusCode >= 500) {
-      throw ServerException(
-        serverMessage ?? 'حدث خطأ في خادم قطفة، يرجى المحاولة لاحقاً',
-      );
-    }
-
-    throw InvalidOtpException(
-      serverMessage ?? 'فشلت العملية، يرجى التأكد من البيانات والمحاولة مجدداً',
+    final mapped = NetworkErrorMapper.map(
+      e,
+      context: NetworkOperationContext.auth,
     );
+    switch (mapped.category) {
+      case NetworkErrorCategory.timeout:
+        throw RequestTimeoutException(mapped.userMessage);
+      case NetworkErrorCategory.network:
+        throw NetworkException(mapped.userMessage);
+      case NetworkErrorCategory.rateLimit:
+        throw RateLimitException(mapped.userMessage, mapped.retryAfterSeconds);
+      case NetworkErrorCategory.businessLogic:
+        throw AuthConflictException(mapped.userMessage);
+      case NetworkErrorCategory.validation:
+        throw AuthValidationException(mapped.userMessage);
+      case NetworkErrorCategory.authentication:
+      case NetworkErrorCategory.authorization:
+      case NetworkErrorCategory.notFound:
+        throw InvalidOtpException(mapped.userMessage);
+      case NetworkErrorCategory.server:
+        throw ServerException(mapped.userMessage);
+      case NetworkErrorCategory.cancelled:
+      case NetworkErrorCategory.unknown:
+        throw InvalidOtpException(mapped.userMessage);
+    }
   }
 
   Future<AuthResult> _establishSessionFromPayload(

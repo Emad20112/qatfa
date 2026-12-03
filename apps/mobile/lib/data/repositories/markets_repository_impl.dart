@@ -3,7 +3,6 @@ import 'package:dio/dio.dart';
 import '../models/qatfa_models.dart';
 import '../services/dio_client.dart';
 import '../services/api_endpoints.dart';
-import '../services/mock_qatfa_data.dart';
 
 /// واجهة مستودع الأسواق والمفارش
 abstract class IMarketsRepository {
@@ -42,16 +41,16 @@ class MarketsRepositoryImpl implements IMarketsRepository {
         items = raw;
       }
 
-      if (items != null && items.isNotEmpty) {
+      if (items != null) {
         return items
             .whereType<Map<String, dynamic>>()
             .map((json) => MarketItem.fromJson(json))
             .toList();
       }
 
-      return _filterLocalMarkets(city: city);
+      return const [];
     } catch (_) {
-      return _filterLocalMarkets(city: city);
+      rethrow;
     }
   }
 
@@ -76,27 +75,16 @@ class MarketsRepositoryImpl implements IMarketsRepository {
         items = raw;
       }
 
-      if (items != null && items.isNotEmpty) {
+      if (items != null) {
         return items
             .whereType<Map<String, dynamic>>()
             .map((json) => StallItem.fromJson(json))
             .toList();
       }
 
-      return MockQatfaData.stalls
-          .where((stall) => stall.marketId == marketId)
-          .toList();
+      return const [];
     } catch (_) {
-      return MockQatfaData.stalls
-          .where((stall) => stall.marketId == marketId)
-          .toList();
+      rethrow;
     }
-  }
-
-  List<MarketItem> _filterLocalMarkets({String? city}) {
-    if (city == null || city == 'الكل') {
-      return MockQatfaData.initialMarkets;
-    }
-    return MockQatfaData.initialMarkets.where((m) => m.city == city).toList();
   }
 }
