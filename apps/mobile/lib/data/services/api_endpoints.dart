@@ -146,4 +146,12 @@ class ApiEndpoints {
 
   // التخزين السحابي
   static const String storagePresign = '/storage/presign-upload';
+
+  // فيديوهات المنتجات (Product Videos)
+  static const String sellerVideoPolicy = '/products/video/policy';
+  static String productVideoUploadSession(String productId) =>
+      '/products/$productId/video/upload-session';
+  static String productVideoComplete(String productId) =>
+      '/products/$productId/video/complete';
+  static String productVideo(String productId) => '/products/$productId/video';
 }
