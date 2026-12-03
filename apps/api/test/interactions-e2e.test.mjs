@@ -131,7 +131,9 @@ test.before(async () => {
       JWT_REFRESH_PEPPER: "interactions-e2e-pepper-0123456789-abcdefghij",
       ADMIN_PASSCODE: "123456",
       COOKIE_SECURE: "false",
-      REDIS_HOST: "",
+      // لا Upstash في اختبار E2E المعزول: RedisService يعمل بذاكرة محلية.
+      UPSTASH_REDIS_REST_URL: "",
+      UPSTASH_REDIS_REST_TOKEN: "",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
