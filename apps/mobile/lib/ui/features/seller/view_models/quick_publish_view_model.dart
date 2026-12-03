@@ -1,14 +1,21 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../../data/repositories/seller_repository.dart';
+import '../../../../data/services/video_processing_service.dart';
+import '../../../../domain/models/product_video_models.dart';
 import '../../../../domain/models/seller_models.dart';
 
 /// ViewModel تدفق النشر السريع للمقاوتي والتحكم المزدوج بالتوفر
 class QuickPublishViewModel extends ChangeNotifier {
   final SellerRepository _repository;
+  final VideoProcessor _videoProcessor;
 
-  QuickPublishViewModel({SellerRepository? repository})
-    : _repository = repository ?? SellerRepository();
+  QuickPublishViewModel({
+    SellerRepository? repository,
+    VideoProcessor? videoProcessor,
+  }) : _repository = repository ?? SellerRepository(),
+       _videoProcessor = videoProcessor ?? FfmpegVideoProcessingService();
 
   SellerPresets? _presets;
   SellerPresets? get presets => _presets;
@@ -61,6 +68,29 @@ class QuickPublishViewModel extends ChangeNotifier {
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
 
+  VideoPlanPolicy _videoPolicy = VideoPlanPolicy.freeFallback;
+  VideoPlanPolicy get videoPolicy => _videoPolicy;
+
+  ProcessedVideoResult? _processedVideo;
+  ProcessedVideoResult? get processedVideo => _processedVideo;
+
+  bool _isProcessingVideo = false;
+  bool get isProcessingVideo => _isProcessingVideo;
+
+  bool _isUploadingVideo = false;
+  bool get isUploadingVideo => _isUploadingVideo;
+
+  double _videoProcessingProgress = 0.0;
+  double get videoProcessingProgress => _videoProcessingProgress;
+
+  double _videoUploadProgress = 0.0;
+  double get videoUploadProgress => _videoUploadProgress;
+
+  String? _videoError;
+  String? get videoError => _videoError;
+
+  CancelToken? _videoCancelToken;
+
   Future<void> initialize() async {
     _isLoading = true;
     notifyListeners();
@@ -69,6 +99,7 @@ class QuickPublishViewModel extends ChangeNotifier {
       _isStoreOpen = await _repository.getMasterStoreOpen();
       _hasUsedDailyExpressAd = await _repository.hasUsedDailyExpressAd();
       _drops = await _repository.getSellerDrops();
+      _videoPolicy = await _repository.getSellerVideoPolicy();
 
       if (_presets != null) {
         if (_selectedType.isEmpty && _presets!.selectedTypes.isNotEmpty) {
@@ -191,6 +222,79 @@ class QuickPublishViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<VideoMetadata?> probePickedVideo(String path) async {
+    _videoError = null;
+    notifyListeners();
+    try {
+      return await _videoProcessor.probeVideo(path);
+    } catch (e) {
+      _videoError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<bool> processSelectedVideo({
+    required String inputPath,
+    int startMs = 0,
+    int? endMs,
+  }) async {
+    _videoError = null;
+    _isProcessingVideo = true;
+    _videoProcessingProgress = 0.0;
+    notifyListeners();
+    try {
+      final previous = _processedVideo;
+      final result = await _videoProcessor.processVideo(
+        inputPath: inputPath,
+        maxDurationSeconds: _videoPolicy.maxDurationSeconds,
+        maxFileSizeBytes: _videoPolicy.maxFileSizeBytes,
+        startMs: startMs,
+        endMs: endMs,
+        onProgress: (p) {
+          _videoProcessingProgress = p;
+          notifyListeners();
+        },
+      );
+      if (previous != null) {
+        await _videoProcessor.cleanupTempFiles([
+          if (previous.wasReencoded) previous.videoPath else null,
+          previous.thumbnailPath,
+        ]);
+      }
+      _processedVideo = result;
+      return true;
+    } catch (e) {
+      _videoError = e.toString();
+      return false;
+    } finally {
+      _isProcessingVideo = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> cancelVideoWork() async {
+    if (_isProcessingVideo) {
+      await _videoProcessor.cancel();
+    }
+    _videoCancelToken?.cancel('user_cancelled');
+  }
+
+  Future<void> clearVideo() async {
+    final current = _processedVideo;
+    _processedVideo = null;
+    _videoError = null;
+    _videoProcessingProgress = 0.0;
+    _videoUploadProgress = 0.0;
+    notifyListeners();
+    if (current != null) {
+      await _videoProcessor.cleanupTempFiles([
+        if (current.wasReencoded) current.videoPath else null,
+        current.thumbnailPath,
+      ]);
+    }
+  }
+
   Future<void> addCustomPresetFromQuickSheet({
     required PresetCategory category,
     required String label,
@@ -269,6 +373,10 @@ class QuickPublishViewModel extends ChangeNotifier {
     }
 
     _isPublishing = true;
+    _isUploadingVideo = _processedVideo != null;
+    _videoUploadProgress = 0.0;
+    _videoError = null;
+    _videoCancelToken = _processedVideo != null ? CancelToken() : null;
     notifyListeners();
     try {
       final drop = await _repository.publishQuickDrop(
@@ -280,6 +388,12 @@ class QuickPublishViewModel extends ChangeNotifier {
         media: _capturedMedia!,
         isExpressAd: _isExpressMode,
         customDescription: _isExpressMode ? _expressDescription.trim() : null,
+        processedVideo: _processedVideo,
+        videoCancelToken: _videoCancelToken,
+        onVideoUploadProgress: (p) {
+          _videoUploadProgress = p;
+          notifyListeners();
+        },
       );
       _lastPublishedDrop = drop;
       _hasUsedDailyExpressAd = await _repository.hasUsedDailyExpressAd();
@@ -287,9 +401,16 @@ class QuickPublishViewModel extends ChangeNotifier {
       _priceInput = '';
       _expressDescription = '';
       _capturedMedia = null;
+      await clearVideo();
       return true;
+    } catch (e) {
+      _videoError = e.toString();
+      _errorMessage = 'تعذر رفع الفيديو، يمكنك إعادة المحاولة أو إلغاء الفيديو';
+      return false;
     } finally {
       _isPublishing = false;
+      _isUploadingVideo = false;
+      _videoCancelToken = null;
       notifyListeners();
     }
   }

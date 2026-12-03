@@ -1,3 +1,5 @@
+import '../../domain/models/product_video_models.dart';
+
 /// نموذج بيانات القطفة اليومية (Daily Drop Item Model)
 class DropItem {
   final String id;
@@ -18,6 +20,7 @@ class DropItem {
   final String unit; // حبة، حزمة، قبضة، كيلو
   final String? imageUrl;
   final List<String> galleryImages;
+  final ProductVideoSummary? video;
   final bool isFresh;
   final bool isAvailable;
   final String updatedAtText; // "منذ 8 دقائق"
@@ -45,6 +48,7 @@ class DropItem {
     this.unit = 'حبة',
     this.imageUrl,
     this.galleryImages = const [],
+    this.video,
     this.isFresh = true,
     this.isAvailable = true,
     required this.updatedAtText,
@@ -108,6 +112,9 @@ class DropItem {
       unit: json['priceUnit']?.toString() ?? json['unit']?.toString() ?? 'حبة',
       imageUrl: primaryImg,
       galleryImages: imagesList,
+      video: json['video'] is Map<String, dynamic>
+          ? ProductVideoSummary.fromJson(json['video'] as Map<String, dynamic>)
+          : null,
       isFresh: json['isFresh'] as bool? ?? true,
       isAvailable:
           json['stockStatus'] == 'AVAILABLE' || json['isAvailable'] == true,

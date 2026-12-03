@@ -94,7 +94,7 @@ class ProductVideoRepository {
   }
 
   Future<bool> deleteProductVideo(String productId) async {
-    final resp = await _dioClient.delete<Map<String, dynamic>>(
+    final resp = await _dioClient.dioInstance.delete<Map<String, dynamic>>(
       ApiEndpoints.productVideo(productId),
     );
     final data = _unwrapData(resp.data);

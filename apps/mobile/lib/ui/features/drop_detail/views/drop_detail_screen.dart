@@ -18,6 +18,7 @@ import '../../bookings/views/booking_request_sheet.dart';
 import '../../reports/views/report_bottom_sheet.dart';
 import '../../reviews/views/review_bottom_sheet.dart';
 import '../../store_profile/views/store_profile_screen.dart';
+import '../widgets/product_video_player_widget.dart';
 
 /// شاشة تفاصيل القطفة الكاملة ومواصفاتها (DropDetailScreen)
 /// مطابقة للصورة 5 في مجلد apps/mobile/images_ui/5778591430203871632_120.jpg
@@ -277,6 +278,9 @@ class _DropDetailScreenState extends State<DropDetailScreen> {
                     }),
                   ),
                 ],
+
+                if (drop.video != null)
+                  ProductVideoPlayerWidget(video: drop.video!),
 
                 // تفاصيل وبيانات القطفة
                 Padding(

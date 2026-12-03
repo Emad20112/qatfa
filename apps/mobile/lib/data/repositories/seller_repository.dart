@@ -1,22 +1,35 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../domain/models/product_video_models.dart';
 import '../../domain/models/seller_models.dart';
 import '../models/qatfa_models.dart';
 import '../services/auth_session.dart';
 import '../services/dio_client.dart';
 import '../services/mock_qatfa_data.dart';
 import '../services/seller_local_service.dart';
+import '../services/video_processing_service.dart';
+import 'product_video_repository.dart';
 
 /// مستودع بيانات المقاوتي والنشر السريع (Single Source of Truth)
 class SellerRepository {
   final SellerLocalService _service;
   final DioClient _dioClient;
+  final ProductVideoRepository _videoRepository;
 
-  SellerRepository({SellerLocalService? service, DioClient? dioClient})
-    : _service = service ?? SellerLocalService(),
-      _dioClient = dioClient ?? DioClient();
+  SellerRepository({
+    SellerLocalService? service,
+    DioClient? dioClient,
+    ProductVideoRepository? videoRepository,
+  }) : _service = service ?? SellerLocalService(),
+       _dioClient = dioClient ?? DioClient(),
+       _videoRepository =
+           videoRepository ?? ProductVideoRepository(dioClient: dioClient);
+
+  Future<VideoPlanPolicy> getSellerVideoPolicy() =>
+      _videoRepository.getSellerVideoPolicy();
 
   Future<SellerPresets> getPresets() => _service.fetchPresets();
 
@@ -123,6 +136,9 @@ class SellerRepository {
     required CapturedMediaInfo media,
     bool isExpressAd = false,
     String? customDescription,
+    ProcessedVideoResult? processedVideo,
+    CancelToken? videoCancelToken,
+    void Function(double progress)? onVideoUploadProgress,
   }) async {
     final now = DateTime.now();
     final drop = SellerDropItem(
@@ -179,7 +195,7 @@ class SellerRepository {
     // 3. إرسال القطفة والصورة لقاعدة بيانات الخادم وربطها بالبائع
     if (!kIsWeb && !Platform.environment.containsKey('FLUTTER_TEST')) {
       try {
-        await _dioClient.dioInstance.post(
+        final response = await _dioClient.dioInstance.post<Map<String, dynamic>>(
           '/products',
           data: {
             'title': homeDropItem.title,
@@ -192,8 +208,28 @@ class SellerRepository {
             'harvestTime': homeDropItem.harvestTimeText,
           },
         );
-      } catch (_) {
-        // وضع بديل مرن في حالة انقطاع الاتصال
+        final body = response.data;
+        final createdData = body != null && body['data'] is Map<String, dynamic>
+            ? body['data'] as Map<String, dynamic>
+            : body;
+        final createdProductId = createdData?['id']?.toString();
+
+        if (processedVideo != null &&
+            createdProductId != null &&
+            createdProductId.isNotEmpty) {
+          await _videoRepository.uploadProductVideo(
+            productId: createdProductId,
+            videoPath: processedVideo.videoPath,
+            thumbnailPath: processedVideo.thumbnailPath,
+            cancelToken: videoCancelToken,
+            onProgress: onVideoUploadProgress,
+          );
+        }
+      } catch (e) {
+        if (processedVideo != null) {
+          rethrow;
+        }
+        // وضع بديل مرن في حالة انقطاع الاتصال للصور فقط
       }
     }
 

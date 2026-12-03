@@ -15,6 +15,7 @@ import '../../../../data/repositories/seller_repository.dart';
 import '../../../../domain/models/seller_models.dart';
 import '../view_models/quick_publish_view_model.dart';
 import '../view_models/seller_presets_view_model.dart';
+import '../widgets/product_video_picker_card.dart';
 import 'seller_presets_screen.dart';
 
 /// تدفق النشر السريع للمقاوتي (< 30 ثانية، 3 نقرات) + التحكم المزدوج بالتوفر
@@ -528,6 +529,11 @@ class _QuickPublishScreenState extends State<QuickPublishScreen> {
 
                       // 2. الكاميرا الحية والضغط التلقائي بصيغة WebP
                       _buildLiveCameraCard(colors),
+                      const SizedBox(height: AppSpacing.s12),
+                      ProductVideoPickerCard(
+                        viewModel: _viewModel,
+                        onRetryPublish: _viewModel.publishDrop,
+                      ),
                       const SizedBox(height: AppSpacing.s14),
 
                       // 3. إما القوائم المجهزة مسبقاً أو نموذج الإعلان السريع
