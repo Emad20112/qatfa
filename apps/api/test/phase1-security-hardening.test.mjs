@@ -446,9 +446,9 @@ test("REG-01 انتظار قصير بعد استنفاد الحدّ يجب أن 
 });
 
 test("REG-02 تعذر الوصول لـ Redis لا يحظر كل المستخدمين افتراضياً (Fail-Open)", async () => {
-  // REDIS_HOST مضبوط لكن لا اتصال فعلي في بيئة الاختبار
+  // UPSTASH_REDIS_REST_URL مضبوط لكنه غير قابل للوصول/null في بيئة الاختبار
   const redisService = new RedisService(
-    new FakeConfigService({ REDIS_HOST: "127.0.0.1" }),
+    new FakeConfigService({ UPSTASH_REDIS_REST_URL: "https://127.0.0.1" }),
   );
   const res = await redisService.rateLimit("regression:availability", 3, 600);
   assert.equal(

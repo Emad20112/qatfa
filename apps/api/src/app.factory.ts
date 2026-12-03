@@ -25,6 +25,7 @@ import { TransformInterceptor } from "./common/interceptors/transform.intercepto
 import { AllExceptionsFilter } from "./common/filters/http-exception.filter";
 import { VersionCheckGuard } from "./common/guards/version-check.guard";
 import { resolveAdminDistPath } from "./common/spa.controller";
+import { readUpstashConfig } from "./common/redis/upstash.config";
 
 export interface QatfaAppContext {
   app: NestFastifyApplication;
@@ -65,6 +66,17 @@ export async function createQatfaApp(
   );
 
   const configService = app.get(ConfigService);
+
+  // التحقق من إعداد Upstash Redis عند الإقلاع: في الإنتاج يجب أن تفشل العملية
+  // بسرعة وبوضوح بدلاً من تشغيل Rate Limiting/OTP بذاكرة محلية غير موزعة.
+  // الرسالة تذكر أسماء المتغيرات فقط، لا قيمها.
+  if (
+    process.env.NODE_ENV === "production" ||
+    configService.get<string>("NODE_ENV") === "production"
+  ) {
+    readUpstashConfig(process.env);
+  }
+
   const port = parseInt(String(configService.get("PORT", 3000)), 10) || 3000;
   const host = configService.get<string>("HOST", "0.0.0.0");
   const apiPrefix = configService.get<string>("API_PREFIX", "api/v1");

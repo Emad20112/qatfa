@@ -20,23 +20,9 @@ services:
     networks:
       - qatfa-net
 
-  # خادم الذاكرة المؤقتة والقوائم Redis 7
-  redis:
-    image: redis:7-alpine
-    container_name: qatfa-redis
-    restart: unless-stopped
-    command: redis-server --requirepass ${REDIS_PASSWORD:-qatfa_redis_pass_2026}
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-qatfa_redis_pass_2026}", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - qatfa-net
+  # ملاحظة: Redis لم يعد حاوية محلية — التخزين المؤقت والحدّ من المعدل
+  # يعملان عبر Upstash Redis (REST). اضبط UPSTASH_REDIS_REST_URL/TOKEN
+  # في .env (محلياً) أو إعدادات المشروع (Vercel).
 
   # خادم الواجهات الخلفية NestJS (وضع التطوير)
   api:
@@ -58,16 +44,11 @@ services:
       # تعطيل المزامنة التلقائية: تغييرات Schema عبر Migrations فقط
       DB_SSL: "false"
       DB_STARTUP_REQUIRE_MIGRATIONS: "false"
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-qatfa_redis_pass_2026}
-      # تعطيل المزامنة التلقائية: تغييرات Schema عبر Migrations فقط
-      DB_SSL: "false"
-      DB_STARTUP_REQUIRE_MIGRATIONS: "false"
+      # Upstash Redis REST (لا اتصال TCP محلي)
+      UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
+      UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     networks:
       - qatfa-net
@@ -101,4 +82,3 @@ networks:
 
 volumes:
   postgres_data:
-  redis_data:

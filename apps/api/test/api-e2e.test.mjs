@@ -128,7 +128,9 @@ test.before(async () => {
       ADMIN_PASSCODE,
       ACCESS_TOKEN_TTL: process.env.ACCESS_TOKEN_TTL || "15m",
       COOKIE_SECURE: "false",
-      REDIS_HOST: "",
+      // لا Upstash في اختبار E2E المعزول: RedisService يعمل بذاكرة محلية.
+      UPSTASH_REDIS_REST_URL: "",
+      UPSTASH_REDIS_REST_TOKEN: "",
       NODE_TLS_REJECT_UNAUTHORIZED: "0",
     },
     stdio: ["ignore", "pipe", "pipe"],
