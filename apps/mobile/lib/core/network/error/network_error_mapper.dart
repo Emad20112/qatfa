@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 
+import '../../../data/services/network_exceptions.dart';
 import '../models/app_network_error.dart';
 
 /// محول الأخطاء المركزي (Error Mapper).
@@ -25,6 +26,10 @@ class NetworkErrorMapper {
   }) {
     if (error is AppNetworkError) {
       return error;
+    }
+
+    if (error is NetworkException) {
+      return error.toAppError();
     }
 
     if (error is DioException) {
@@ -121,6 +126,14 @@ class NetworkErrorMapper {
         );
 
       case DioExceptionType.unknown:
+        if (e.response != null) {
+          return _mapHttpStatus(
+            statusCode: e.response?.statusCode,
+            data: e.response?.data,
+            headers: e.response?.headers,
+            context: context,
+          );
+        }
         final inner = e.error;
         if (inner is SocketException) {
           return AppNetworkError(
@@ -333,6 +346,9 @@ class NetworkErrorMapper {
         if (context == NetworkOperationContext.payment) {
           return 'انقطع الاتصال أثناء التحقق من العملية، يرجى التحقق من حالة الطلب قبل إعادة المحاولة';
         }
+        if (context == NetworkOperationContext.auth) {
+          return 'تعذر الاتصال بالخادم، تحقق من اتصالك بالإنترنت وحاول مجدداً';
+        }
         return 'تحقق من اتصالك بالإنترنت وحاول مجدداً';
 
       case NetworkErrorCategory.timeout:
@@ -341,6 +357,9 @@ class NetworkErrorMapper {
         }
         if (context == NetworkOperationContext.upload) {
           return 'استغرق رفع الملف وقتاً أطول من المعتاد، تحقق من سرعة الاتصال وحاول مجدداً';
+        }
+        if (context == NetworkOperationContext.auth) {
+          return 'انتهت مهلة الاتصال بالخادم، يرجى إعادة المحاولة';
         }
         return 'استغرق الطلب وقتاً أطول من المعتاد';
 
