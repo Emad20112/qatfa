@@ -5,7 +5,13 @@ import {
   OnModuleInit,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import Redis, { RedisOptions } from "ioredis";
+import { Redis } from "@upstash/redis";
+import {
+  InvalidUpstashConfigError,
+  describeUpstashConfig,
+  isUpstashConfigured,
+  readUpstashConfig,
+} from "./upstash.config";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -14,11 +20,33 @@ export interface RateLimitResult {
   total: number;
 }
 
+export interface RedisHealthResult {
+  status: "UP" | "DOWN" | "DISABLED";
+  latencyMs: number | null;
+  error?: string;
+}
+
+/**
+ * سكربت Rate Limiting الذري — نفس منطق Lua السابق على TCP، مطبَّق عبر Upstash REST:
+ *  1. INCR للعداد
+ *  2. ضبط TTL عند أول طلب فقط (النافذة لا تُمَدّ بالطلبات الزائدة)
+ *  3. إرجاع [count, ttl]
+ */
+const RATE_LIMIT_SCRIPT = `
+  local current = redis.call('INCR', KEYS[1])
+  if tonumber(current) == 1 then
+    redis.call('EXPIRE', KEYS[1], ARGV[1])
+  end
+  local ttl = redis.call('TTL', KEYS[1])
+  return { current, ttl }
+`;
+
+const SCAN_BATCH_SIZE = 100;
+
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
   private client: Redis | null = null;
-  private isConnected = false;
   private isConfigured = false;
 
   // مخزن احتياطي في الذاكرة لبيئة الاختبارات المعزولة (Isolated Unit Tests Fallback)
@@ -31,94 +59,126 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     { value: string; expiresAt: number }
   >();
 
+  /**
+   * Serverless (Vercel): عند تعذر الوصول إلى Upstash داخل مهلة قصيرة نُعلّق
+   * المحاولات مؤقتاً بدل أن تعلق كل طلب على مهلة الشبكة، ثم نعيد المحاولة.
+   */
+  private circuitOpenUntil = 0;
+  private static readonly CIRCUIT_COOLDOWN_MS = 15_000;
+
   constructor(private readonly configService: ConfigService) {}
 
   onModuleInit() {
-    // إن لم يُضبط REDIS_HOST صراحةً فلا نحاول الاتصال بـ localhost داخل بيئة
-    // serverless: محاولة فاشلة لكل نسخة تُضيف زمن إقلاع لا فائدة منه.
-    // RedisService يملك أصلاً fallback في الذاكرة، فالتعطيل آمن وظيفياً.
-    const configuredHost = this.configService.get<string>("REDIS_HOST");
-    this.isConfigured = !!configuredHost;
-    if (!configuredHost) {
-      this.logger.log(
-        "REDIS_HOST غير مضبوط — العمل بذاكرة احتياطية محلية (بدون Redis)",
-      );
+    const env = this.resolveEnv();
+    this.isConfigured = isUpstashConfigured(env);
+
+    if (!this.isConfigured) {
+      // لم يُضبط أي من المتغيرين: لا نحاول الاتصال. التطبيق يعمل بذاكرة
+      // احتياطية محلية — صالح لبيئة الاختبارات والتطوير، لا للإنتاج.
+      if (process.env.NODE_ENV === "production") {
+        this.logger.error(
+          "UPSTASH_REDIS_REST_URL/TOKEN غير مضبوطين — Rate Limiting وحالات OTP ستعمل بذاكرة محلية لكل نسخة (غير آمن للإنتاج)",
+        );
+      } else {
+        this.logger.log(
+          "Upstash Redis غير مضبوط — العمل بذاكرة احتياطية محلية (NODE_ENV!=production)",
+        );
+      }
       return;
     }
 
-    const host = configuredHost;
-    const port = parseInt(
-      this.configService.get<string>("REDIS_PORT", "6379"),
-      10,
-    );
-    const password = this.configService.get<string>("REDIS_PASSWORD", undefined);
-
-    const options: RedisOptions = {
-      host,
-      port,
-      password: password && password.length > 0 ? password : undefined,
-      lazyConnect: true,
-      maxRetriesPerRequest: 1,
-      connectTimeout: 2000,
-      retryStrategy: (times) => {
-        if (times > 3) {
-          return null;
-        }
-        return Math.min(times * 500, 2000);
-      },
-    };
-
     try {
-      this.client = new Redis(options);
-
-      this.client.on("connect", () => {
-        this.isConnected = true;
-        this.logger.log(`⚡ متصل بنجاح بخادم Redis على: ${host}:${port}`);
+      const config = readUpstashConfig(env);
+      this.client = new Redis({
+        url: config.url,
+        token: config.token,
+        // Keep-Alive على مستوى fetch يقلل زمن TLS handshake في النسخ الدافئة.
+        keepAlive: true,
+        // محاولة واحدة فقط: الطلبات المتأخرة أسوأ من فشل سريع في Serverless.
+        retry: { retries: 1, backoff: (attempt) => Math.min(attempt * 50, 200) },
       });
-
-      this.client.on("error", (err) => {
-        this.isConnected = false;
-        this.logger.warn(
-          `⚠️ تعذر الاتصال بـ Redis (${err.message}) - سيتم التراجع للوضع الاحتياطي`,
-        );
-      });
-
-      this.client.on("close", () => {
-        this.isConnected = false;
-      });
-
-      this.client.connect().catch((err) => {
-        this.logger.warn(`⚠️ فشل الاتصال الأولي بـ Redis (${err.message})`);
-      });
+      const { urlHost } = describeUpstashConfig(env);
+      this.logger.log(`⚡ Upstash Redis مُهيأ (REST/HTTPS) — ${urlHost ?? "host-unparsed"}`);
     } catch (err: any) {
-      this.logger.warn(`⚠️ استثناء عند تهيئة عميل Redis: ${err.message}`);
+      // عنوان/توكن مضبوط لكنه ناقص أو خاطئ: خطأ إعداد. في الإنتاج يجب أن يوقف
+      // التشغيل بدل أن ينكسر الحد الأمني للمعدل صامتاً.
+      this.client = null;
+      const message =
+        err instanceof InvalidUpstashConfigError
+          ? err.message
+          : `فشل تهيئة عميل Upstash Redis: ${err?.message ?? "خطأ غير معروف"}`;
+      if (process.env.NODE_ENV === "production") {
+        this.logger.error(message);
+        throw new Error(message);
+      }
+      this.logger.warn(`${message} — تراجع للذاكرة المحلية في بيئة التطوير`);
     }
   }
 
   async onModuleDestroy() {
-    if (this.client) {
-      try {
-        await this.client.quit();
-      } catch {
-        // تجاهل أخطاء الإغلاق
-      }
-    }
-  }
-
-  get isReady(): boolean {
-    return this.isConnected && this.client !== null && this.client.status === "ready";
+    // Upstash REST بلا اتصال دائم: لا شيء يُغلق. نُفرّغ المرجع فقط.
+    this.client = null;
   }
 
   /**
-   * هل تم تهيئة Redis أصلاً (REDIS_HOST مضبوط)؟
-   * يُستخدم لتقرير ما إذا كان مسموحاً بتطبيق سياسة Fail-Closed:
-   * إذا لم يُضبط Redis إطلاقاً فلا معنى لحظر كل المستخدمين، لأن التخزين
-   * الاحتياطي في الذاكرة يعمل بكفاءة محدودة بدلاً من الانقطاع الكامل.
+   * نقرأ الإعداد من ConfigService (الذي يقرأ .env) مع الرجوع إلى process.env.
+   * Upstash الرسمي يقرأ process.env فقط، لذا نوحّد المصدر هنا.
+   */
+  private resolveEnv(): NodeJS.ProcessEnv {
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    const url = this.configService?.get?.<string>("UPSTASH_REDIS_REST_URL");
+    const token = this.configService?.get?.<string>("UPSTASH_REDIS_REST_TOKEN");
+    if (typeof url === "string") env.UPSTASH_REDIS_REST_URL = url;
+    if (typeof token === "string") env.UPSTASH_REDIS_REST_TOKEN = token;
+    return env;
+  }
+
+  private isCircuitOpen(): boolean {
+    return this.circuitOpenUntil > Date.now();
+  }
+
+  private openCircuit(): void {
+    this.circuitOpenUntil = Date.now() + RedisService.CIRCUIT_COOLDOWN_MS;
+  }
+
+  /**
+   * تنفيذ عملية على Upstash مع مهلة قصيرة وتفعيل الدائرة عند الفشل.
+   * لا يُسجَّل الأمر أو القيم — فقط اسم العملية والرسالة.
+   */
+  private async execute<T>(
+    operation: string,
+    fn: (client: Redis) => Promise<T>,
+  ): Promise<T> {
+    const client = this.client;
+    if (!client) {
+      throw new Error("UPSTASH_NOT_CONFIGURED");
+    }
+    if (this.isCircuitOpen()) {
+      throw new Error("UPSTASH_CIRCUIT_OPEN");
+    }
+    try {
+      return await fn(client);
+    } catch (err: any) {
+      this.openCircuit();
+      this.logger.warn(`Upstash: فشل ${operation}: ${err?.message ?? String(err)}`);
+      throw err;
+    }
+  }
+
+  /** هل يوجد عميل Upstash مُهيأ؟ (تشير إلى "مضبوط" لا إلى "متصل" — REST بلا اتصال) */
+  get isReady(): boolean {
+    return this.client !== null && !this.isCircuitOpen();
+  }
+
+  /**
+   * هل تم ضبط Upstash في البيئة؟ يُستخدم لتقرير ما إذا كان مسموحاً بتطبيق
+   * سياسة Fail-Closed للعمليات الحساسة.
    */
   get hasConfiguredBackend(): boolean {
     return this.isConfigured;
   }
 
+  /** العميل الخام — للفحوصات التشغيلية والصيانة فقط، لا لمنطق الأعمال. */
   getClient(): Redis | null {
     return this.client;
   }
@@ -150,31 +210,20 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   ): Promise<RateLimitResult> {
     const isTest = process.env.NODE_ENV === "test";
 
-    // إذا كان Redis متصلاً وجاهزاً: تنفيذ سكربت Lua الذري
-    if (this.isReady && this.client) {
+    // إن كان Upstash مضبوطاً: تنفيذ سكربت Lua الذري عبر REST (نفس السلوك السابق)
+    if (this.client) {
       try {
-        // Lua script لضمان المعاملة الذرية (Atomic Execution):
-        // 1. زيادة العداد
-        // 2. إذا كان أول طلب، ضبط الـ TTL
-        // 3. إرجاع العداد والوقت المتبقي
-        const luaScript = `
-          local current = redis.call('INCR', KEYS[1])
-          if tonumber(current) == 1 then
-            redis.call('EXPIRE', KEYS[1], ARGV[1])
-          end
-          local ttl = redis.call('TTL', KEYS[1])
-          return { current, ttl }
-        `;
+        const res = await this.execute("rateLimit", (client) =>
+          client.eval<[string], [number, number]>(
+            RATE_LIMIT_SCRIPT,
+            [key],
+            [String(Math.max(1, Math.floor(windowSeconds)))],
+          ),
+        );
 
-        const res = (await this.client.eval(
-          luaScript,
-          1,
-          key,
-          windowSeconds.toString(),
-        )) as [number, number];
-
-        const count = Number(res[0]);
-        const ttl = Number(res[1]) > 0 ? Number(res[1]) : windowSeconds;
+        const count = Number(res?.[0] ?? 0);
+        const rawTtl = Number(res?.[1] ?? 0);
+        const ttl = rawTtl > 0 ? rawTtl : Math.max(1, windowSeconds);
 
         return {
           allowed: count <= limit,
@@ -182,8 +231,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
           resetAfter: ttl,
           total: count,
         };
-      } catch (err: any) {
-        this.logger.error(`فشل استدعاء Redis RateLimit: ${err.message}`);
+      } catch {
+        // فشل الاتصال/السكربت: نطبق السياسة المطلوبة أو نتراجع للذاكرة
         if (!failOpen && !isTest) {
           return {
             allowed: false,
@@ -195,9 +244,9 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    // إذا تعذر الوصول لـ Redis وكانت العملية حساسة وتستوجب Fail-Closed
-    if (!failOpen && !isTest) {
-      this.logger.warn(`تعذر الاتصال بـ Redis وتطبيق سياسة Fail-Closed للمفتاح ${key}`);
+    // إذا تعذر الوصول لـ Upstash وكانت العملية حساسة وتستوجب Fail-Closed
+    if (!this.client && !failOpen && !isTest) {
+      this.logger.warn(`تعذر الاتصال بـ Upstash وتطبيق سياسة Fail-Closed للمفتاح ${key}`);
       return {
         allowed: false,
         remaining: 0,
@@ -238,23 +287,26 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * حفظ جلسة أو قيمة مع مدة انتهاء صلاحية محددة
+   * حفظ جلسة أو قيمة مع مدة انتهاء صلاحية محددة (TTL بالثواني)
    */
   async setWithTtl(key: string, value: any, ttlSeconds: number): Promise<boolean> {
     const payload = typeof value === "string" ? value : JSON.stringify(value);
-    if (this.isReady && this.client) {
+    const ttl = Math.max(1, Math.floor(ttlSeconds));
+    if (this.client) {
       try {
-        await this.client.set(key, payload, "EX", ttlSeconds);
+        await this.execute("setWithTtl", (client) =>
+          client.set(key, payload, { ex: ttl }),
+        );
         return true;
-      } catch (err: any) {
-        this.logger.debug(`فشل setWithTtl على Redis: ${err.message}`);
+      } catch {
+        // نُسقط للذاكرة
       }
     }
 
     // Fallback للذاكرة
     this.memoryStorageMap.set(key, {
       value: payload,
-      expiresAt: Date.now() + ttlSeconds * 1000,
+      expiresAt: Date.now() + ttl * 1000,
     });
     return true;
   }
@@ -263,17 +315,21 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
    * جلب جلسة أو قيمة مؤقتة
    */
   async getWithTtl<T = any>(key: string): Promise<T | null> {
-    if (this.isReady && this.client) {
+    if (this.client) {
       try {
-        const data = await this.client.get(key);
-        if (!data) return null;
+        const data = await this.execute("getWithTtl", (client) =>
+          client.get(key),
+        );
+        if (data === null || data === undefined) return null;
+        // Upstash قد يفكّ التسلسل تلقائياً لبعض القيم؛ نتعامل مع الحالتين.
+        if (typeof data !== "string") return data as T;
         try {
           return JSON.parse(data) as T;
         } catch {
           return data as unknown as T;
         }
-      } catch (err: any) {
-        this.logger.debug(`فشل getWithTtl على Redis: ${err.message}`);
+      } catch {
+        // نُسقط للذاكرة
       }
     }
 
@@ -301,43 +357,48 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       return;
     }
     const payload = typeof value === "string" ? value : JSON.stringify(value);
-    if (this.isReady && this.client) {
-      try {
-        await this.client.set(key, payload);
-      } catch (err: any) {
-        this.logger.debug(`فشل كتابة الكاش للمفتاح ${key}: ${err.message}`);
-      }
+    if (!this.client) return;
+    try {
+      await this.execute("set", (client) => client.set(key, payload));
+    } catch {
+      // الكتابة بلا TTL ميزة تسريع فقط — لا تُفشل الطلب
     }
   }
 
   async del(key: string): Promise<void> {
     this.memoryStorageMap.delete(key);
     this.memoryRateLimitMap.delete(key);
-    if (!this.isReady || !this.client) return;
+    if (!this.client) return;
     try {
-      await this.client.del(key);
-    } catch (err: any) {
-      this.logger.debug(`فشل حذف الكاش للمفتاح ${key}: ${err.message}`);
+      await this.execute("del", (client) => client.del(key));
+    } catch {
+      // الإبطال فشل: TTL سيحمي من بقاء البيانات المؤقتة طويلاً
     }
   }
 
+  /**
+   * حذف كل المفاتيح المطابقة لنمط SCAN (بلا KEYS — لا نحجب الخادم).
+   * Upstash REST لا يدعم القنوات (streams) لـ SCAN، لذلك نستخدم دورات
+   * SCAN صريحة ثم DEL دفعي.
+   */
   async delByPattern(pattern: string): Promise<void> {
-    if (!this.isReady || !this.client) return;
+    if (!this.client) return;
     try {
-      const stream = this.client.scanStream({
-        match: pattern,
-        count: 100,
+      await this.execute("delByPattern", async (client) => {
+        let cursor = "0";
+        do {
+          const [next, keys] = await client.scan(cursor, {
+            match: pattern,
+            count: SCAN_BATCH_SIZE,
+          });
+          if (keys.length > 0) {
+            await client.del(...keys);
+          }
+          cursor = String(next);
+        } while (cursor !== "0");
       });
-
-      stream.on("data", async (keys: string[]) => {
-        if (keys.length > 0 && this.client) {
-          const pipeline = this.client.pipeline();
-          keys.forEach((key) => pipeline.del(key));
-          await pipeline.exec();
-        }
-      });
-    } catch (err: any) {
-      this.logger.debug(`فشل حذف الكاش بالنمط ${pattern}: ${err.message}`);
+    } catch {
+      // الإبطال غير القاتل — TTL يضمن تقادم البيانات
     }
   }
 
@@ -351,5 +412,37 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   async invalidateStore(storeId: string): Promise<void> {
     await this.del(`store:${storeId}`);
     await this.delByPattern(`store:${storeId}:*`);
+  }
+
+  // ---------------------------------------------------------------------------
+  // فحص الاتصال (Health Check) — يُستخدم من /system/readiness
+  // ---------------------------------------------------------------------------
+
+  /**
+   * تنفيذ PING ومقارنة زمن الاستجابة. لا يعتمد على مفاتيح أو قيم حقيقية،
+   * ولا يكشف أي سر عند الفشل.
+   */
+  async checkHealth(): Promise<RedisHealthResult> {
+    if (!this.client) {
+      return { status: "DISABLED", latencyMs: null };
+    }
+    const started = Date.now();
+    try {
+      const pong = await this.execute("ping", (client) => client.ping());
+      if (String(pong ?? "").toUpperCase() !== "PONG") {
+        return {
+          status: "DOWN",
+          latencyMs: Date.now() - started,
+          error: "رد غير متوقع من Upstash",
+        };
+      }
+      return { status: "UP", latencyMs: Date.now() - started };
+    } catch (err: any) {
+      return {
+        status: "DOWN",
+        latencyMs: Date.now() - started,
+        error: err?.message ?? "فشل الاتصال بـ Upstash",
+      };
+    }
   }
 }
