@@ -40,6 +40,7 @@ const EXPECTED_TABLES = [
   "migrations",
   "notifications",
   "offers",
+  "product_media",
   "product_view_daily",
   "product_views",
   "products",

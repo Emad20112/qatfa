@@ -16,6 +16,7 @@ import { ProductView } from "./entities/product-view.entity";
 import { ProductViewDaily } from "./entities/product-view-daily.entity";
 import { Notification } from "./entities/notification.entity";
 import { Offer } from "./entities/offer.entity";
+import { ProductMedia } from "./entities/product-media.entity";
 
 import { BOOKING_CONTACT_PREFS } from "./entities/booking-request.entity";
 
@@ -38,6 +39,7 @@ export const AllEntities = [
   ProductViewDaily,
   Notification,
   Offer,
+  ProductMedia,
 ];
 
 /**
@@ -64,3 +66,4 @@ export * from "./entities/product-view.entity";
 export * from "./entities/product-view-daily.entity";
 export * from "./entities/notification.entity";
 export * from "./entities/offer.entity";
+export * from "./entities/product-media.entity";

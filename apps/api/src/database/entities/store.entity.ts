@@ -104,6 +104,14 @@ export class Store {
   @Column({ name: "followers_count", type: "int", default: 0 })
   followersCount: number;
 
+  @Column({
+    name: "subscription_plan",
+    type: "varchar",
+    length: 16,
+    default: "FREE",
+  })
+  subscriptionPlan: "FREE" | "PAID";
+
   @CreateDateColumn({ name: "created_at", type: "timestamptz" })
   createdAt: Date;
 

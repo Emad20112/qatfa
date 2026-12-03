@@ -37,6 +37,26 @@ export enum StockStatus {
   SOLD_OUT = "SOLD_OUT",
 }
 
+export type VideoPlanTier = "FREE" | "PAID";
+export type ProductMediaType = "VIDEO";
+export type ProductMediaStatus =
+  | "PENDING_UPLOAD"
+  | "UPLOADED"
+  | "VALIDATING"
+  | "READY"
+  | "FAILED";
+
+export interface ProductVideoSummary {
+  id: string;
+  url: string;
+  thumbnailUrl?: string | null;
+  durationMs: number;
+  sizeBytes: number;
+  mimeType: string;
+  width?: number | null;
+  height?: number | null;
+}
+
 export type OfferTargetType = "EXISTING_PRODUCT" | "NEW_PRODUCT";
 export type OfferType = "VIP" | "STANDARD";
 export type OfferStatus =
@@ -176,6 +196,7 @@ export interface ProductCardSlim {
   primaryImage?: string;
   images: string[];
   blurHash?: string;
+  video?: ProductVideoSummary | null;
   dropDate: string;
   createdAt: string;
   publishedTimeAgo?: string;
