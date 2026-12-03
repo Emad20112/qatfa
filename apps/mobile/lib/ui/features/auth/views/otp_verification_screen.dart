@@ -74,43 +74,53 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     }
 
     final success = await widget.viewModel.verifyOtp(code);
-    if (success && mounted) {
-      widget.onVerificationSuccess?.call();
+    if (!success || !mounted) return;
 
-      // إذا كان المستخدم قد اختار دور "بائع مقاوِتي" ولم يوثق متجره بعد، نوجهه لواجهة إعداد موقعه وسوقه
-      if (widget.viewModel.selectedRole == 'SELLER' &&
-          (widget.viewModel.user?.storeId == null ||
-              widget.viewModel.user!.storeId!.isEmpty)) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (_) => SellerOnboardingScreen(
-              onComplete: widget.onVerificationSuccess,
-            ),
-          ),
-        );
-        return;
-      }
+    final vm = widget.viewModel;
+    final messenger = ScaffoldMessenger.of(context);
 
-      Navigator.of(context).popUntil((route) => route.isFirst);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.primaryGreenDark,
-          content: Row(
-            children: [
-              const Icon(
-                Icons.check_circle_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'أهلاً بك يا ${widget.viewModel.user?.fullName ?? "مستخدم قطفة"}، تم تسجيل الدخول بنجاح!',
-              ),
-            ],
+    // إذا كان المستخدم قد اختار دور "بائع مقاوِتي" ولم يوثق متجره بعد، نوجهه
+    // لواجهة إعداد موقعه وسوقه. نستخدم pushReplacement لإزالة شاشة التحقق.
+    if (vm.selectedRole == 'SELLER' &&
+        (vm.user?.storeId == null || vm.user!.storeId!.isEmpty)) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => SellerOnboardingScreen(
+            onComplete: widget.onVerificationSuccess,
           ),
         ),
       );
+      return;
     }
+
+    // إشعار خارجي (مثل تحديث الصفحة) — يُستدعى قبل مسح حزمة المصادقة.
+    widget.onVerificationSuccess?.call();
+
+    // نمسح كل شاشات المصادقة ونعود إلى الجذر (الشاشة الرئيسية) بعد اعتماد
+    // الجلسة، لأن الشاشة الرئيسية أُنشئت قبل تسجيل الدخول كضيف وكانت ستعرض
+    // حالة الضيف رغم نجاح التحقق. إعادة بناء الجذر تضمن عرض بيانات المستخدم.
+    Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+
+    messenger.showSnackBar(
+      SnackBar(
+        backgroundColor: AppColors.primaryGreenDark,
+        content: Row(
+          children: [
+            const Icon(
+              Icons.check_circle_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'أهلاً بك يا ${vm.user?.fullName ?? "مستخدم قطفة"}، تم تسجيل الدخول بنجاح!',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _useQuickCode(String code) {
@@ -297,44 +307,94 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
                       const SizedBox(height: AppSpacing.s24),
 
-                      // خيار تجربة سريع في بيئة التطوير
-                      if (vm.demoOtp != null)
-                        InkWell(
-                          onTap: () => _useQuickCode(vm.demoOtp!),
-                          borderRadius: AppSpacing.radius12,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF0FDF4),
-                              borderRadius: AppSpacing.radius12,
-                              border: Border.all(
-                                color: const Color(0xFF86EFAC),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.flash_on_rounded,
-                                  color: Color(0xFF15803D),
-                                  size: 18,
-                                ),
-                                const SizedBox(width: AppSpacing.s6),
-                                Text(
-                                  'تعبئة تلقائية للرمز التجريبي: [${vm.demoOtp}]',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF15803D),
-                                  ),
-                                ),
-                              ],
+                      // بطاقة رمز التحقق التجريبي — تظهر فقط عندما يُرجعه الخادم
+                      // في بيئة التطوير/الاختبار (NODE_ENV=development/test).
+                      // في الإنتاج يكون demoOtp فارغاً فلا تُعرض البطاقة إطلاقاً.
+                      if (vm.demoOtp != null) ...[
+                        const SizedBox(height: AppSpacing.s16),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 14,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0FDF4),
+                            borderRadius: AppSpacing.radius12,
+                            border: Border.all(
+                              color: const Color(0xFF86EFAC),
+                              width: 1.4,
                             ),
                           ),
+                          child: Column(
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: const [
+                                  Icon(
+                                    Icons.science_outlined,
+                                    color: Color(0xFF15803D),
+                                    size: 16,
+                                  ),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'رمز التجربة (لا يظهر في الإنتاج)',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF15803D),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              SelectableText(
+                                vm.demoOtp!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 8,
+                                  color: Color(0xFF14532D),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              InkWell(
+                                onTap: () => _useQuickCode(vm.demoOtp!),
+                                borderRadius: AppSpacing.radius12,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF15803D),
+                                    borderRadius: AppSpacing.radius12,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: const [
+                                      Icon(
+                                        Icons.flash_on_rounded,
+                                        color: Colors.white,
+                                        size: 16,
+                                      ),
+                                      SizedBox(width: 6),
+                                      Text(
+                                        'تعبئة تلقائية والتحقق',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
+                      ],
 
                       const SizedBox(height: AppSpacing.s20),
 

@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../seller/views/seller_onboarding_screen.dart';
 import '../view_models/auth_view_model.dart';
 import '../widgets/qatfa_auth_scaffold.dart';
 import 'login_screen.dart';
+import 'otp_verification_screen.dart';
 
 /// شاشة إنشاء حساب جديد في منصة قطفة وفق تصميم فيجما ومرتبطة بالخادم
 class SignUpScreen extends StatefulWidget {
@@ -83,25 +83,23 @@ class _SignUpScreenState extends State<SignUpScreen> {
     }
 
     // لا اسم مستخدم ولا كلمة مرور: الاسم + الهاتف ثم رمز التحقق OTP.
-    final success = await _viewModel.register(fullName: fullName, phone: phone);
+    // register() يطلب الرمز فقط؛ المصادقة تكتمل في شاشة التحقق.
+    final requested = await _viewModel.register(
+      fullName: fullName,
+      phone: phone,
+    );
 
-    if (success && mounted) {
-      widget.onSignUpSuccess?.call();
-      if (_viewModel.isSellerRole &&
-          (_viewModel.user?.storeId == null ||
-              _viewModel.user!.storeId!.isEmpty)) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const SellerOnboardingScreen()),
-        );
-        return;
-      }
-      if (widget.onSignUpSuccess == null) {
-        if (Navigator.of(context).canPop()) {
-          Navigator.of(context).pop(true);
-        } else {
-          Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
-        }
-      }
+    if (requested && mounted) {
+      // نعرض شاشة إدخال رمز التحقق بدل شاشة تسجيل الدخول.
+      // شاشة التحقق هي التي تستدعي onSignUpSuccess بعد نجاح التحقق.
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => OtpVerificationScreen(
+            viewModel: _viewModel,
+            onVerificationSuccess: widget.onSignUpSuccess,
+          ),
+        ),
+      );
     }
   }
 

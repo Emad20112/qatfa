@@ -8,6 +8,7 @@ import '../../../../core/widgets/cards/stat_counter_card.dart';
 import '../../../../core/widgets/dialogs/auth_required_bottom_sheet.dart';
 import '../../../../core/widgets/navigation/qatfa_app_bar_header.dart';
 import '../../../../core/widgets/navigation/qatfa_bottom_nav_bar.dart';
+import '../../../../data/services/auth_session.dart';
 import '../../../../domain/models/profile_models.dart';
 import '../../bookings/views/bookings_screen.dart';
 import '../../offers/views/seller_offers_screen.dart';
@@ -24,6 +25,10 @@ class ProfileScreen extends StatefulWidget {
   final VoidCallback? onPostDropTap;
   final VoidCallback? onNavigateBookings;
 
+  /// يُستدعى بعد أي تغيير في حالة المصادقة (دخول/خروج) لإبلاغ الشاشة الأم
+  /// بإعادة بناء تبويباتها المعتمدة على الجلسة.
+  final VoidCallback? onAuthChanged;
+
   const ProfileScreen({
     super.key,
     this.viewModel,
@@ -31,6 +36,7 @@ class ProfileScreen extends StatefulWidget {
     this.onNavTap,
     this.onPostDropTap,
     this.onNavigateBookings,
+    this.onAuthChanged,
   });
 
   @override
@@ -47,6 +53,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _ownsViewModel = widget.viewModel == null;
     _viewModel = widget.viewModel ?? ProfileViewModel();
     _viewModel.loadProfile();
+    _lastAuthenticated = AuthSession.instance.isAuthenticated;
+  }
+
+  /// آخر حالة مصادقة معروفة — لمقارنة التغيّر عند إعادة البناء.
+  bool _lastAuthenticated = false;
+
+  @override
+  void didUpdateWidget(covariant ProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // بعد الدخول/الخروج تُعاد الشاشة للبناء: نزامن الملف فوراً حتى لا تبقى
+    // الواجهة على حالة "ضيف" رغم نجاح التحقق.
+    if (AuthSession.instance.isAuthenticated != _lastAuthenticated) {
+      _lastAuthenticated = AuthSession.instance.isAuthenticated;
+      _viewModel.refreshProfile();
+    }
   }
 
   @override
@@ -468,6 +489,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     if (confirmed == true) {
       await _viewModel.logout();
+      widget.onAuthChanged?.call();
     }
   }
 

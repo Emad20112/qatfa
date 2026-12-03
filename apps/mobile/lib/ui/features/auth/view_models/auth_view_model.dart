@@ -36,6 +36,9 @@ class AuthViewModel extends ChangeNotifier {
   String get fullName => _fullName;
   String get selectedRole => _selectedRole;
   bool get isSellerRole => _selectedRole == 'SELLER';
+
+  /// رمز التحقق التجريبي — يُرجعه الخادم في بيئة التطوير/الاختبار فقط
+  /// (NODE_ENV=development/test). في الإنتاج يبقى null دائماً.
   String? get demoOtp => _demoOtp;
   AuthUser? get user => _user;
   int get resendCountdown => _resendCountdown;

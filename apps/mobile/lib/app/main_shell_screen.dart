@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/widgets/navigation/qatfa_bottom_nav_bar.dart';
 import '../data/services/auth_session.dart';
+import '../data/services/session/session_manager.dart';
 import '../ui/features/auth/views/login_screen.dart';
 import '../ui/features/bookings/views/bookings_screen.dart';
 import '../ui/features/home/views/home_screen.dart';
@@ -22,7 +25,30 @@ class MainShellScreen extends StatefulWidget {
 
 class _MainShellScreenState extends State<MainShellScreen> {
   int _currentIndex = 0;
+  StreamSubscription<SessionEndReason>? _sessionEndSub;
 
+  @override
+  void initState() {
+    super.initState();
+    // نستمع لانتهاء الجلسة لإعادة بناء الواجهة فوراً (ضيف/مسجل).
+    // تغيّر الجلسة من ضيف إلى مسجل بعد OTP لا يُبث عبر onSessionEnd، لكن
+    // العودة للجذر تعيد بناء هذه الشاشة أصلاً — فيظهر المستخدم المسجل.
+    _sessionEndSub = SessionManager.instance.onSessionEnd.listen((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _sessionEndSub?.cancel();
+    super.dispose();
+  }
+
+  /// يستدعى من الأبناء بعد أي تغيير في المصادقة لإعادة بناء التبويبات
+  /// (الملف الشخصي / الحجوزات) التي تعتمد على حالة الجلسة.
+  void _onAuthChanged() {
+    if (mounted) setState(() {});
+  }
   void _onTabSelected(int index) {
     setState(() {
       _currentIndex = index;
@@ -76,6 +102,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
           ProfileScreen(
             onPostDropTap: _openQuickPublish,
             onNavigateBookings: () => _onTabSelected(2),
+            onAuthChanged: _onAuthChanged,
           ),
         ],
       ),
