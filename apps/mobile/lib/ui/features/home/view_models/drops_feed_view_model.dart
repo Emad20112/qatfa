@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/constants/qatfa_constants.dart';
+import '../../../../core/network/error/network_error_mapper.dart';
+import '../../../../core/network/models/app_network_error.dart';
 import '../../../../data/models/qatfa_models.dart';
 import '../../../../data/repositories/qatfa_repositories.dart';
 
@@ -14,6 +16,7 @@ class DropsFeedState {
   final String selectedQatType;
   final String searchQuery;
   final String? errorMessage;
+  final NetworkErrorCategory? errorCategory;
 
   const DropsFeedState({
     this.drops = const [],
@@ -24,6 +27,7 @@ class DropsFeedState {
     this.selectedQatType = QatfaClassificationConstants.allFilter,
     this.searchQuery = '',
     this.errorMessage,
+    this.errorCategory,
   });
 
   DropsFeedState copyWith({
@@ -35,6 +39,7 @@ class DropsFeedState {
     String? selectedQatType,
     String? searchQuery,
     String? errorMessage,
+    NetworkErrorCategory? errorCategory,
   }) {
     return DropsFeedState(
       drops: drops ?? this.drops,
@@ -45,6 +50,7 @@ class DropsFeedState {
       selectedQatType: selectedQatType ?? this.selectedQatType,
       searchQuery: searchQuery ?? this.searchQuery,
       errorMessage: errorMessage,
+      errorCategory: errorCategory,
     );
   }
 }
@@ -81,11 +87,18 @@ class DropsFeedViewModel extends ChangeNotifier {
         drops: items,
         isLoading: false,
         hasMore: items.length >= QatfaPerformanceConstants.defaultPageLimit,
+        errorMessage: null,
+        errorCategory: null,
       );
     } catch (e) {
+      final mapped = NetworkErrorMapper.map(
+        e,
+        context: NetworkOperationContext.feed,
+      );
       _state = _state.copyWith(
         isLoading: false,
-        errorMessage: 'حدث خطأ أثناء تحميل القطفات: $e',
+        errorMessage: mapped.userMessage,
+        errorCategory: mapped.category,
       );
     }
     notifyListeners();

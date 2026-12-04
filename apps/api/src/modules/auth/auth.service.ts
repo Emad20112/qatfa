@@ -135,12 +135,16 @@ export class AuthService {
 
   /**
    * طلب رمز تحقق OTP وإرساله مع قيود أمان صارمة وموزعة عبر Redis
+   *
+   * ملاحظة للتجربة فقط: عندما لا يكون NODE_ENV=production (أي في التطوير
+   * والاختبار) يُعاد الرمز في حقل `devOtp` لتمكين التجربة الميدانية دون مزوّد
+   * رسائل نصية. في الإنتاج لا يُعاد الرمز إطلاقاً (الحقل غائب تماماً).
    */
   async requestOtp(
     phoneNumber: string,
     fullName?: string,
     clientIp?: string,
-  ): Promise<{ retryAfterSeconds: number }> {
+  ): Promise<{ retryAfterSeconds: number; devOtp?: string }> {
     const cleanPhone = this.normalizePhoneNumber(phoneNumber);
 
     // 1. فحص مهلة إعادة الإرسال (Cooldown: 60 ثانية كحد أدنى لنفس الرقم)
@@ -239,6 +243,14 @@ export class AuthService {
     this.logger.log(
       `تم إنشاء طلب رمز OTP بنجاح لرقم الهاتف ${maskPhoneNumber(cleanPhone)}`,
     );
+
+    // 9. في بيئة التطوير/الاختبار فقط: إتاحة الرمز للعميل لتمكين التجربة الميدانية
+    //    دون مزوّد رسائل نصية. نستخدم قائمة سماح صريحة (development/test) بدلاً
+    //    من "غير الإنتاج"، حتى لا يُسرّب الرمز لو كان NODE_ENV غير مضبوطاً.
+    const nodeEnv = (process.env.NODE_ENV ?? "").toLowerCase();
+    if (nodeEnv === "development" || nodeEnv === "test") {
+      return { retryAfterSeconds: 60, devOtp: otpCode };
+    }
 
     return {
       retryAfterSeconds: 60,

@@ -63,16 +63,16 @@ class DropsRepositoryImpl implements IDropsRepository {
         items = raw;
       }
 
-      if (items != null && items.isNotEmpty) {
+      if (items != null) {
         return items
             .whereType<Map<String, dynamic>>()
             .map((json) => DropItem.fromJson(json))
             .toList();
       }
 
-      return _filterLocalDrops(city: city, qatType: qatType);
+      return const [];
     } catch (_) {
-      return _filterLocalDrops(city: city, qatType: qatType);
+      rethrow;
     }
   }
 
@@ -165,16 +165,6 @@ class DropsRepositoryImpl implements IDropsRepository {
         orElse: () => MockQatfaData.initialDrops.first,
       );
     }
-  }
-
-  List<DropItem> _filterLocalDrops({String? city, String? qatType}) {
-    return MockQatfaData.initialDrops.where((drop) {
-      if (city != null && city != 'الكل' && drop.city != city) return false;
-      if (qatType != null && qatType != 'الكل' && drop.qatType != qatType) {
-        return false;
-      }
-      return true;
-    }).toList();
   }
 
   List<DropItem> _searchLocalDrops({

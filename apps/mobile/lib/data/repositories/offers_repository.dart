@@ -4,7 +4,6 @@ import '../../domain/models/offer_models.dart';
 import '../services/api_endpoints.dart';
 import '../services/auth_session.dart';
 import '../services/dio_client.dart';
-import '../services/network_exceptions.dart';
 
 /// مستودع العروض الخادمية (Offers Repository).
 ///
@@ -23,70 +22,48 @@ class OffersRepository {
 
   /// قائمة العروض المعتمدة والسارية (VIP + عادي) بترتيب الخادم.
   Future<List<PublicOffer>> fetchPublicOffers({String? type}) async {
-    try {
-      final response = await _client.dioInstance.get(
-        ApiEndpoints.publicOffers,
-        queryParameters: {if (type != null && type.isNotEmpty) 'type': type},
-      );
-      return _parseList(response.data);
-    } on DioException catch (e) {
-      throw NetworkException.fromDioError(e);
-    }
+    final response = await _client.get<dynamic>(
+      ApiEndpoints.publicOffers,
+      queryParameters: {if (type != null && type.isNotEmpty) 'type': type},
+    );
+    return _parseList(response.data);
   }
 
   /// عناصر VIP النشطة فقط لأسطح الرئيسية.
   Future<List<PublicOffer>> fetchVipOffers() async {
-    try {
-      final response = await _client.dioInstance.get(
-        ApiEndpoints.publicVipOffers,
-      );
-      return _parseList(response.data);
-    } on DioException catch (e) {
-      throw NetworkException.fromDioError(e);
-    }
+    final response = await _client.get<dynamic>(ApiEndpoints.publicVipOffers);
+    return _parseList(response.data);
   }
 
   Future<PublicOffer> fetchOfferDetail(String id) async {
-    try {
-      final response = await _client.dioInstance.get(
-        ApiEndpoints.publicOfferDetail(id),
-      );
-      final data = response.data['data'] ?? response.data;
-      return PublicOffer.fromJson(Map<String, dynamic>.from(data as Map));
-    } on DioException catch (e) {
-      throw NetworkException.fromDioError(e);
-    }
+    final response = await _client.get<dynamic>(
+      ApiEndpoints.publicOfferDetail(id),
+    );
+    final data = response.data['data'] ?? response.data;
+    return PublicOffer.fromJson(Map<String, dynamic>.from(data as Map));
   }
 
   Future<List<SellerOffer>> fetchMyOffers() async {
     final token = AuthSession.instance.token;
     if (token == null) return const [];
-    try {
-      final response = await _client.dioInstance.get(
-        ApiEndpoints.sellerOffers,
-        options: _authOptions(),
-      );
-      return _parseList(response.data, (json) => SellerOffer.fromJson(json));
-    } on DioException catch (e) {
-      throw NetworkException.fromDioError(e);
-    }
+    final response = await _client.get<dynamic>(
+      ApiEndpoints.sellerOffers,
+      options: _authOptions(),
+    );
+    return _parseList(response.data, (json) => SellerOffer.fromJson(json));
   }
 
   Future<List<SellerOfferProduct>> fetchMyProducts() async {
     final token = AuthSession.instance.token;
     if (token == null) return const [];
-    try {
-      final response = await _client.dioInstance.get(
-        ApiEndpoints.sellerOfferProducts,
-        options: _authOptions(),
-      );
-      return _parseList(
-        response.data,
-        (json) => SellerOfferProduct.fromJson(json),
-      );
-    } on DioException catch (e) {
-      throw NetworkException.fromDioError(e);
-    }
+    final response = await _client.get<dynamic>(
+      ApiEndpoints.sellerOfferProducts,
+      options: _authOptions(),
+    );
+    return _parseList(
+      response.data,
+      (json) => SellerOfferProduct.fromJson(json),
+    );
   }
 
   Future<SellerOffer> submitOffer({
@@ -98,38 +75,30 @@ class OffersRepository {
     required num offerPrice,
     List<String> images = const [],
   }) async {
-    try {
-      final response = await _client.dioInstance.post(
-        ApiEndpoints.sellerOffers,
-        data: {
-          'targetType': targetType,
-          'productId': ?productId,
-          'newProduct': ?newProduct,
-          'offerType': offerType,
-          'offerText': offerText,
-          'offerPrice': offerPrice,
-          if (images.isNotEmpty) 'images': images,
-        },
-        options: _authOptions(),
-      );
-      final data = response.data['data'] ?? response.data;
-      return SellerOffer.fromJson(Map<String, dynamic>.from(data as Map));
-    } on DioException catch (e) {
-      throw NetworkException.fromDioError(e);
-    }
+    final response = await _client.post<dynamic>(
+      ApiEndpoints.sellerOffers,
+      data: {
+        'targetType': targetType,
+        'productId': ?productId,
+        'newProduct': ?newProduct,
+        'offerType': offerType,
+        'offerText': offerText,
+        'offerPrice': offerPrice,
+        if (images.isNotEmpty) 'images': images,
+      },
+      options: _authOptions(),
+    );
+    final data = response.data['data'] ?? response.data;
+    return SellerOffer.fromJson(Map<String, dynamic>.from(data as Map));
   }
 
   Future<SellerOffer> cancelOffer(String id) async {
-    try {
-      final response = await _client.dioInstance.delete(
-        ApiEndpoints.cancelSellerOffer(id),
-        options: _authOptions(),
-      );
-      final data = response.data['data'] ?? response.data;
-      return SellerOffer.fromJson(Map<String, dynamic>.from(data as Map));
-    } on DioException catch (e) {
-      throw NetworkException.fromDioError(e);
-    }
+    final response = await _client.delete<dynamic>(
+      ApiEndpoints.cancelSellerOffer(id),
+      options: _authOptions(),
+    );
+    final data = response.data['data'] ?? response.data;
+    return SellerOffer.fromJson(Map<String, dynamic>.from(data as Map));
   }
 
   List<T> _parseList<T>(

@@ -1,56 +1,60 @@
 import 'package:dio/dio.dart';
 
-/// استثناءات الشبكة والاتصال الموحدة
+import '../../core/network/error/network_error_mapper.dart';
+import '../../core/network/models/app_network_error.dart';
+
+/// استثناءات الشبكة والاتصال الموحدة.
+///
+/// يحافظ على التوافق مع الاستدعاءات الحالية ويربطها مباشرة بـ [AppNetworkError]
+/// و[NetworkErrorMapper] لضمان عدم تسريب أي تفاصيل تقنية للمستخدم.
 class NetworkException implements Exception {
   final String message;
   final int? statusCode;
   final dynamic originalError;
+  final NetworkErrorCategory category;
+  final bool isRetryable;
 
   const NetworkException({
     required this.message,
     this.statusCode,
     this.originalError,
+    this.category = NetworkErrorCategory.unknown,
+    this.isRetryable = false,
   });
 
-  factory NetworkException.fromDioError(DioException dioError) {
-    switch (dioError.type) {
-      case DioExceptionType.cancel:
-        return const NetworkException(
-          message: 'تم إلغاء الطلب.',
-          statusCode: -1,
-        );
-      case DioExceptionType.connectionTimeout:
-      case DioExceptionType.sendTimeout:
-      case DioExceptionType.receiveTimeout:
-        return const NetworkException(
-          message: 'انتهت مهلة الاتصال بالخادم. تحقق من جودة الإنترنت.',
-          statusCode: 408,
-        );
-      case DioExceptionType.badResponse:
-        final status = dioError.response?.statusCode;
-        final data = dioError.response?.data;
-        String msg = 'حدث خطأ في الخادم ($status)';
-        if (data is Map && data['message'] != null) {
-          msg = data['message'].toString();
-        }
-        return NetworkException(
-          message: msg,
-          statusCode: status,
-          originalError: data,
-        );
-      case DioExceptionType.connectionError:
-        return const NetworkException(
-          message: 'تعذر الاتصال بالخادم. أنت في وضع عدم الاتصال.',
-          statusCode: 0,
-        );
-      default:
-        return NetworkException(
-          message: 'حدث خطأ غير متوقع في الشبكة.',
-          originalError: dioError.message,
-        );
-    }
+  factory NetworkException.fromDioError(
+    DioException dioError, {
+    NetworkOperationContext context = NetworkOperationContext.general,
+  }) {
+    final mapped = NetworkErrorMapper.map(dioError, context: context);
+    return NetworkException.fromAppError(mapped);
   }
 
+  factory NetworkException.fromAppError(AppNetworkError error) {
+    return NetworkException(
+      message: error.userMessage,
+      statusCode: error.statusCode,
+      category: error.category,
+      isRetryable: error.isRetryable,
+    );
+  }
+
+  factory NetworkException.fromError(
+    Object error, {
+    NetworkOperationContext context = NetworkOperationContext.general,
+  }) {
+    if (error is NetworkException) return error;
+    final mapped = NetworkErrorMapper.map(error, context: context);
+    return NetworkException.fromAppError(mapped);
+  }
+
+  AppNetworkError toAppError() => AppNetworkError(
+    category: category,
+    userMessage: message,
+    statusCode: statusCode,
+    isRetryable: isRetryable,
+  );
+
   @override
-  String toString() => 'NetworkException: $message (code: $statusCode)';
+  String toString() => message;
 }

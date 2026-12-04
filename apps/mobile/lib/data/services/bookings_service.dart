@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../../core/network/models/app_network_error.dart';
 import '../../core/widgets/chips/qatfa_status_badge.dart';
 import '../../domain/models/booking_models.dart';
 import '../../domain/models/booking_request_models.dart';
@@ -71,7 +72,7 @@ class BookingsService {
     String contactPref = 'APP',
   }) async {
     final token = AuthSession.instance.token;
-    final response = await _client.dioInstance.post(
+    final response = await _client.post<dynamic>(
       ApiEndpoints.bookingRequests,
       data: {
         'productId': productId,
@@ -81,6 +82,7 @@ class BookingsService {
       options: Options(
         headers: token != null ? {'Authorization': 'Bearer $token'} : null,
       ),
+      context: NetworkOperationContext.booking,
     );
 
     final data =
@@ -98,10 +100,11 @@ class BookingsService {
       return const [];
     }
 
-    final response = await _client.dioInstance.get(
+    final response = await _client.get<dynamic>(
       ApiEndpoints.myBookingRequests,
       queryParameters: {'cursor': ?cursor, 'limit': limit},
       options: Options(headers: {'Authorization': 'Bearer $token'}),
+      context: NetworkOperationContext.booking,
     );
 
     final raw = response.data['data'];

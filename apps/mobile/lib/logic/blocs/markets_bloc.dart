@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 
+import '../../core/network/connectivity/network_connectivity_manager.dart';
+import '../../core/network/error/network_error_mapper.dart';
+import '../../core/network/models/app_network_error.dart';
 import '../../data/models/qatfa_models.dart';
 import '../../data/repositories/markets_repository_impl.dart';
 
@@ -79,11 +84,15 @@ final class MarketsLoaded extends MarketsState {
 
 final class MarketsError extends MarketsState {
   final String message;
+  final NetworkErrorCategory category;
 
-  const MarketsError(this.message);
+  const MarketsError(
+    this.message, {
+    this.category = NetworkErrorCategory.unknown,
+  });
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [message, category];
 }
 
 // -----------------------------------------------------------------------------
@@ -91,12 +100,28 @@ final class MarketsError extends MarketsState {
 // -----------------------------------------------------------------------------
 class MarketsBloc extends Bloc<MarketsEvent, MarketsState> {
   final IMarketsRepository _repository;
+  StreamSubscription<ConnectivityRecoveryEvent>? _recoverySub;
 
-  MarketsBloc({IMarketsRepository? repository})
-    : _repository = repository ?? MarketsRepositoryImpl(),
-      super(MarketsInitial()) {
+  MarketsBloc({
+    IMarketsRepository? repository,
+    NetworkConnectivityManager? connectivityManager,
+  }) : _repository = repository ?? MarketsRepositoryImpl(),
+       super(MarketsInitial()) {
     on<LoadMarkets>(_onLoadMarkets);
     on<SelectMarketStalls>(_onSelectMarketStalls);
+
+    final manager = connectivityManager ?? NetworkConnectivityManager.instance;
+    _recoverySub = manager.onRecovered.listen((_) {
+      if (!isClosed && state is MarketsError) {
+        add(const LoadMarkets());
+      }
+    });
+  }
+
+  @override
+  Future<void> close() {
+    _recoverySub?.cancel();
+    return super.close();
   }
 
   Future<void> _onLoadMarkets(
@@ -119,7 +144,11 @@ class MarketsBloc extends Bloc<MarketsEvent, MarketsState> {
         ),
       );
     } catch (e) {
-      emit(MarketsError('تعذر جلب قائمة الأسواق: ${e.toString()}'));
+      final mapped = NetworkErrorMapper.map(
+        e,
+        context: NetworkOperationContext.markets,
+      );
+      emit(MarketsError(mapped.userMessage, category: mapped.category));
     }
   }
 

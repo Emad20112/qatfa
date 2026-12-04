@@ -32,6 +32,18 @@ class ProfileViewModel extends ChangeNotifier {
     }
   }
 
+  /// إعادة مزامنة الملف بعد تغيّر الجلسة (دخول/خروج) دون إظهار شاشة تحميل،
+  /// لتحديث حالة "ضيف/مسجل" فوراً بعد نجاح التحقق.
+  Future<void> refreshProfile() async {
+    try {
+      _profile = await _repository.getProfile();
+    } catch (_) {
+      // شبكة/خطأ عابر: نُبقي الحالة الحالية بدل إسقاط الواجهة
+    } finally {
+      notifyListeners();
+    }
+  }
+
   Future<void> switchRole(AccountRole role) async {
     _profile = await _repository.switchRole(role);
     notifyListeners();

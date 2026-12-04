@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/qatfa_constants.dart';
+import '../../../../core/network/widgets/qatfa_state_views.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/cards/drop_grid_card.dart';
@@ -54,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   late final DropsFeedViewModel _viewModel;
+
   /// أسطح VIP تُدار في [VipOffersViewModel] ولا تُخزَّن داخل الشاشة.
   late final VipOffersViewModel _vipViewModel;
   final OffersRepository _offersRepository = OffersRepository();
@@ -88,9 +90,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openAllOffers() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const OffersScreen()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const OffersScreen()));
   }
 
   @override
@@ -286,8 +287,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       SliverToBoxAdapter(
                         child: ListenableBuilder(
                           listenable: _vipViewModel,
-                          builder: (context, _) =>
-                              _vipViewModel.state.hasOffers
+                          builder: (context, _) => _vipViewModel.state.hasOffers
                               ? VipOfferBanner(
                                   offers: _vipViewModel.state.offers,
                                   onOfferTap: _openVipOffer,
@@ -301,8 +301,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       SliverToBoxAdapter(
                         child: ListenableBuilder(
                           listenable: _vipViewModel,
-                          builder: (context, _) =>
-                              _vipViewModel.state.hasOffers
+                          builder: (context, _) => _vipViewModel.state.hasOffers
                               ? VipOffersStrip(
                                   offers: _vipViewModel.state.offers,
                                   onOfferTap: _openVipOffer,
@@ -358,36 +357,40 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                         )
-                      else if (state.drops.isEmpty)
+                      else if (state.errorMessage != null &&
+                          state.drops.isEmpty)
                         SliverToBoxAdapter(
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 40,
-                              horizontal: 20,
-                            ),
-                            child: Center(
-                              child: Column(
-                                children: [
-                                  Icon(
-                                    Icons.search_off_rounded,
-                                    size: 52,
-                                    color: colors.textMuted,
-                                  ),
-                                  const SizedBox(height: AppSpacing.s12),
-                                  Text(
-                                    'لا توجد قطفات مطابقة لبحثك في ${state.selectedCity} حالياً',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: colors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            padding: const EdgeInsets.symmetric(vertical: 24),
+                            child: QatfaErrorView(
+                              message: state.errorMessage!,
+                              category: state.errorCategory,
+                              onRetry: _viewModel.loadInitialDrops,
                             ),
                           ),
                         )
-                      else
+                      else if (state.drops.isEmpty)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 24),
+                            child: QatfaEmptyView(
+                              title: 'لا توجد قطفات مطابقة حالياً',
+                              subtitle:
+                                  'لا توجد قطفات مطابقة لبحثك في ${state.selectedCity} حالياً',
+                              icon: Icons.search_off_rounded,
+                              actionLabel: 'تحديث',
+                              onAction: _viewModel.loadInitialDrops,
+                            ),
+                          ),
+                        )
+                      else ...[
+                        if (state.errorMessage != null)
+                          SliverToBoxAdapter(
+                            child: QatfaInlineErrorBanner(
+                              message: state.errorMessage!,
+                              onRetry: _viewModel.loadInitialDrops,
+                            ),
+                          ),
                         SliverPadding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.s16,
@@ -428,6 +431,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             }, childCount: state.drops.length),
                           ),
                         ),
+                      ],
 
                       // مؤشر التحميل الإضافي في الأسفل (Pagination Loader)
                       if (state.isLoadingMore)
