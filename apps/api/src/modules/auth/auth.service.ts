@@ -40,12 +40,63 @@ export interface OtpLogEntry {
   status: "ACTIVE" | "EXPIRED" | "USED";
 }
 
+/**
+ * قراءة راية عرض رمز التحقق في بيئة التطوير فقط.
+ *
+ * الرايات الأخرى (NODE_ENV) لا تكفي وحدها لأن خادم المعاينة قد يعمل بـ NODE_ENV
+ * غير إنتاجي على بيانات حقيقية. لذلك لا يُتاح رمز التطوير إلا عند تحقق شرطين:
+ *   1. NODE_ENV ∈ {development, test} وليس تشغيلاً على Vercel
+ *   2. ألا يُغلق صراحةً عبر AUTH_DEV_OTP_ENABLED=false
+ * ولا يُتاح إطلاقاً في production مهما كانت بقية المتغيرات.
+ */
+export function isDevOtpExposureEnabled(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  // VERCEL=1 يعني تشغيلاً مستضافاً — لا عرض للرمز هناك مطلقاً حتى لو كان
+  // NODE_ENV غير إنتاجي، لأن بيانات الخادم المستضاف ليست بيانات مطور محلي.
+  if (env.VERCEL) {
+    return false;
+  }
+  const nodeEnv = String(env.NODE_ENV ?? "").toLowerCase();
+  if (nodeEnv !== "development" && nodeEnv !== "test") {
+    return false;
+  }
+  // إمكانية الإغلاق الصريح في بيئة التطوير دون تغيير NODE_ENV.
+  return String(env.AUTH_DEV_OTP_ENABLED ?? "true").toLowerCase() !== "false";
+}
+
+/**
+ * الأرقام المستثناة من عرض رمز التطوير (حسابات اعتماد/تجريبية حساسة).
+ * تُضبط عبر AUTH_DEV_OTP_PROTECTED_PHONES كقائمة مفصولة بفواصل.
+ */
+export function readDevOtpProtectedPhones(
+  env: NodeJS.ProcessEnv = process.env,
+): Set<string> {
+  const raw = String(env.AUTH_DEV_OTP_PROTECTED_PHONES ?? "");
+  return new Set(
+    raw
+      .split(",")
+      .map((item) => item.replace(/[\s\-()]/g, ""))
+      .filter((item) => item.length > 0),
+  );
+}
+
+/** إزالة أي فواصل/رموز لتطابق الأرقام المستثناة مع الرقم المطبَّع. */
+export function toComparablePhone(phone: string): string {
+  return (phone || "").replace(/[\s\-()]/g, "");
+}
+
 interface OtpSessionData {
   hash: string;
   fullName?: string;
   expiresAt: number;
   failedAttempts: number;
   createdAt: number;
+  /**
+   * نية الطلب: تسجيل حساب جديد أم دخول. تُفرَض عند التحقق لمنع تجاوز قاعدة
+   * "حساب واحد لكل رقم" عبر تغيير الشاشة بعد إرسال الرمز.
+   */
+  intent?: "login" | "register";
 }
 
 @Injectable()
@@ -134,17 +185,35 @@ export class AuthService {
   }
 
   /**
+   * هل يُسمح بعرض رمز التحقق داخل التطبيق (بيئة التطوير/الاختبار فقط)؟
+   * يحتاج تحقق شرطين معاً: NODE_ENV غير إنتاجي + راية صريحة، ويُستثنى الرقم إن كان
+   * محمياً في AUTH_DEV_OTP_PROTECTED_PHONES.
+   */
+  private shouldExposeDevOtp(cleanPhone: string): boolean {
+    if (!isDevOtpExposureEnabled()) return false;
+    return !readDevOtpProtectedPhones().has(toComparablePhone(cleanPhone));
+  }
+
+  /**
    * طلب رمز تحقق OTP وإرساله مع قيود أمان صارمة وموزعة عبر Redis
    *
-   * ملاحظة للتجربة فقط: عندما لا يكون NODE_ENV=production (أي في التطوير
-   * والاختبار) يُعاد الرمز في حقل `devOtp` لتمكين التجربة الميدانية دون مزوّد
-   * رسائل نصية. في الإنتاج لا يُعاد الرمز إطلاقاً (الحقل غائب تماماً).
+   * @param intent "register" عند إنشاء حساب جديد، و"login" عند الدخول.
+   *
+   * ملاحظة للتجربة فقط: عندما يكون NODE_ENV=development|test (وليس على Vercel)
+   * ولم يُغلق العرض عبر AUTH_DEV_OTP_ENABLED=false يُعاد الرمز في حقل `devOtp`
+   * لتمكين اختبار شاشة إدخال الرمز دون مزوّد رسائل نصية. في الإنتاج لا يُعاد
+   * الرمز الصريح إطلاقاً، وتبقى `devOtpEnabled=false`.
    */
   async requestOtp(
     phoneNumber: string,
     fullName?: string,
     clientIp?: string,
-  ): Promise<{ retryAfterSeconds: number; devOtp?: string }> {
+    intent: "login" | "register" = "login",
+  ): Promise<{
+    retryAfterSeconds: number;
+    devOtp?: string;
+    devOtpEnabled: boolean;
+  }> {
     const cleanPhone = this.normalizePhoneNumber(phoneNumber);
 
     // 1. فحص مهلة إعادة الإرسال (Cooldown: 60 ثانية كحد أدنى لنفس الرقم)
@@ -211,12 +280,14 @@ export class AuthService {
 
     // 5. حفظ جلسة OTP المشفرة في Redis مع مدة الصلاحية التلقائية TTL
     const sessionKey = `otp:session:${cleanPhone}`;
+    const exposeDevOtp = this.shouldExposeDevOtp(cleanPhone);
     const sessionData: OtpSessionData = {
       hash: otpHash,
       fullName: fullName?.trim(),
       expiresAt: expiresAtMs,
       failedAttempts: 0,
       createdAt: now,
+      intent,
     };
     await this.redisService.setWithTtl(sessionKey, sessionData, ttlSeconds);
 
@@ -244,21 +315,24 @@ export class AuthService {
       `تم إنشاء طلب رمز OTP بنجاح لرقم الهاتف ${maskPhoneNumber(cleanPhone)}`,
     );
 
-    // 9. في بيئة التطوير/الاختبار فقط: إتاحة الرمز للعميل لتمكين التجربة الميدانية
-    //    دون مزوّد رسائل نصية. نستخدم قائمة سماح صريحة (development/test) بدلاً
-    //    من "غير الإنتاج"، حتى لا يُسرّب الرمز لو كان NODE_ENV غير مضبوطاً.
-    const nodeEnv = (process.env.NODE_ENV ?? "").toLowerCase();
-    if (nodeEnv === "development" || nodeEnv === "test") {
-      return { retryAfterSeconds: 60, devOtp: otpCode };
+    // 9. الرمز الصريح للهاتف يخرج فقط في بيئة تطوير/اختبار محلية معلنة صراحةً.
+    //    هذا يسمح للتطبيق بعرضه في شاشة التحقق أثناء الاختبار الميداني.
+    if (exposeDevOtp) {
+      return { retryAfterSeconds: 60, devOtp: otpCode, devOtpEnabled: true };
     }
 
     return {
       retryAfterSeconds: 60,
+      devOtpEnabled: isDevOtpExposureEnabled(),
     };
   }
 
   /**
    * التحقق من رمز الـ OTP وتسجيل الدخول / إنشاء الحساب
+   *
+   * قاعدة "حساب واحد لكل رقم": إذا طُلب الرمز بنية تسجيل (intent=register) على
+   * رقم يملك حساباً فأصلاً، يُرفَض الرمز (409 GO_TO_LOGIN) ولا تُنشأ جلسة. الرمز
+   * يُتلف مع ذلك حتى لا يُستعمل للمراوغة بتغيير الشاشة بعد إرساله.
    */
   async verifyOtp(
     phoneNumber: string,
@@ -309,6 +383,33 @@ export class AuthService {
       );
     }
 
+    // الرمز مطابق. قبل إتلافه ننفذ فحص "حساب واحد لكل رقم" إن كانت النية تسجيلاً،
+    // لأن إتلاف الرمز قبل الفحص يمنح المستخدم محاولة مجانية عند تغيير الشاشة.
+    const existingUser = await this.userRepository.findOne({
+      where: { phoneNumber: cleanPhone },
+      relations: ["store"],
+    });
+
+    if (session.intent === "register" && existingUser) {
+      await this.redisService.del(sessionKey);
+      const matchedRegistrationLog = this.otpLogs.find(
+        (l) => l.phoneNumber === cleanPhone && !l.isUsed,
+      );
+      if (matchedRegistrationLog) {
+        matchedRegistrationLog.isUsed = true;
+        matchedRegistrationLog.status = "USED";
+      }
+      this.logger.log(
+        `رفض تسجيل حساب جديد لرقم مسجل مسبقاً: ${maskPhoneNumber(cleanPhone)}`,
+      );
+      throw new ConflictException({
+        statusCode: HttpStatus.CONFLICT,
+        code: "GO_TO_LOGIN",
+        message:
+          "هذا الرقم مسجل لدينا بالفعل، يرجى تسجيل الدخول إلى حسابك بدلاً من إنشاء حساب جديد",
+      });
+    }
+
     // نجح التحقق: إتلاف الرمز فوراً لمنع إعادة الاستخدام
     await this.redisService.del(sessionKey);
 
@@ -320,10 +421,7 @@ export class AuthService {
       matchedLog.status = "USED";
     }
 
-    let user = await this.userRepository.findOne({
-      where: { phoneNumber: cleanPhone },
-      relations: ["store"],
-    });
+    let user = existingUser;
 
     let isNewUser = false;
     const resolvedName =

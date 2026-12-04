@@ -46,7 +46,14 @@ class InvalidOtpException extends AuthException {
 class AuthConflictException extends AuthException {
   const AuthConflictException([
     String message = 'البيانات مسجلة مسبقاً، يرجى التحقق والمحاولة مجدداً',
+    this.code,
   ]) : super(message, 409);
+
+  /// رمز الخطأ من الخادم (مثلاً `GO_TO_LOGIN` عندما يكون رقم الهاتف مسجلاً مسبقاً).
+  final String? code;
+
+  /// الرقم يملك حساباً بالفعل — يجب توجيه المستخدم لتسجيل الدخول بدلاً من التسجيل.
+  bool get isAccountExists => code == 'GO_TO_LOGIN';
 }
 
 class AuthValidationException extends AuthException {
@@ -72,6 +79,7 @@ abstract class IAuthRepository {
     required String phoneNumber,
     String? fullName,
     String? role,
+    String? mode,
   });
 
   Future<AuthResult> verifyOtp({
@@ -106,7 +114,7 @@ class AuthRepository implements IAuthRepository {
       case NetworkErrorCategory.rateLimit:
         throw RateLimitException(mapped.userMessage, mapped.retryAfterSeconds);
       case NetworkErrorCategory.businessLogic:
-        throw AuthConflictException(mapped.userMessage);
+        throw AuthConflictException(mapped.userMessage, mapped.serverCode);
       case NetworkErrorCategory.validation:
         throw AuthValidationException(mapped.userMessage);
       case NetworkErrorCategory.authentication:
@@ -152,6 +160,7 @@ class AuthRepository implements IAuthRepository {
     required String phoneNumber,
     String? fullName,
     String? role,
+    String? mode,
   }) async {
     try {
       final response = await _dioClient.dioInstance.post(
@@ -161,6 +170,8 @@ class AuthRepository implements IAuthRepository {
           if (fullName != null && fullName.trim().isNotEmpty)
             'fullName': fullName.trim(),
           'role': ?role,
+          // mode=register يعلن نية إنشاء حساب جديد فيُرفض الرقم المسجّل مسبقاً.
+          if (mode != null && mode.isNotEmpty) 'mode': mode,
         },
       );
 

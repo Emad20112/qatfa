@@ -16,6 +16,8 @@ class AuthViewModel extends ChangeNotifier {
   String _fullName = '';
   String _selectedRole = 'CUSTOMER';
   String? _demoOtp;
+  bool _devOtpAvailable = false;
+  bool _accountAlreadyExists = false;
   AuthUser? _user;
   int _resendCountdown = 0;
   Timer? _countdownTimer;
@@ -40,6 +42,14 @@ class AuthViewModel extends ChangeNotifier {
   /// رمز التحقق التجريبي — يُرجعه الخادم في بيئة التطوير/الاختبار فقط
   /// (NODE_ENV=development/test). في الإنتاج يبقى null دائماً.
   String? get demoOtp => _demoOtp;
+
+  /// هل بيئة الخادم الحالية هي تطوير/اختبار تُظهر رمز التحقق في الشاشة؟
+  /// يُستخدم لتوضيح سبب غياب الرمز دون تدخّل من المستخدم.
+  bool get isDevOtpAvailable => _devOtpAvailable;
+
+  /// الرقم المدخل يملك حساباً بالفعل أثناء محاولة إنشاء حساب جديد.
+  bool get accountAlreadyExists => _accountAlreadyExists;
+
   AuthUser? get user => _user;
   int get resendCountdown => _resendCountdown;
   bool get canResend => _resendCountdown <= 0 && !isLoading;
@@ -98,7 +108,9 @@ class AuthViewModel extends ChangeNotifier {
     }
 
     _fullName = trimmedName;
-    return requestOtp(phone: trimmedPhone, name: trimmedName);
+    _accountAlreadyExists = false;
+    // mode=register: يعلن الخادم النية فيرفض الرقم المسجّل مسبقاً.
+    return requestOtp(phone: trimmedPhone, name: trimmedName, mode: 'register');
   }
 
   /// تسجيل الدخول برقم الهاتف + رمز التحقق OTP فقط
@@ -113,6 +125,22 @@ class AuthViewModel extends ChangeNotifier {
     }
 
     return requestOtp(phone: trimmedPhone);
+  }
+
+  /// مزامنة حالة "الرقم مسجّل مسبقاً" من واجهة التسجيل (قبل طلب الرمز أو بعده).
+  void markAccountAlreadyExists(String? message) {
+    _accountAlreadyExists = true;
+    _status = AuthStatus.error;
+    _errorMessage = message ?? 'هذا الرقم مسجل لدينا بالفعل، يرجى تسجيل الدخول إلى حسابك بدلاً من إنشاء حساب جديد';
+    notifyListeners();
+  }
+
+  /// إلغاء حالة Error والتوجه لتسجيل الدخول بعد معرفة أن الحساب موجود.
+  void acknowledgeAccountExists() {
+    _accountAlreadyExists = false;
+    _status = AuthStatus.initial;
+    _errorMessage = null;
+    notifyListeners();
   }
 
   /// تحديد مزود الخدمة اليمني وفق البادئة
@@ -136,7 +164,12 @@ class AuthViewModel extends ChangeNotifier {
   }
 
   /// طلب إرسال رمز التحقق OTP (لاستعادة الحساب أو الدخول السريع)
-  Future<bool> requestOtp({required String phone, String? name}) async {
+  /// [mode] = 'register' لمحاولات إنشاء حساب جديد، وnull/'login' للدخول.
+  Future<bool> requestOtp({
+    required String phone,
+    String? name,
+    String? mode,
+  }) async {
     final trimmedPhone = phone.trim();
     if (!isValidYemeniPhone(trimmedPhone)) {
       _errorMessage =
@@ -160,12 +193,21 @@ class AuthViewModel extends ChangeNotifier {
         phoneNumber: _phoneNumber,
         fullName: _fullName.isNotEmpty ? _fullName : null,
         role: _selectedRole,
+        mode: mode,
       );
       _demoOtp = result.demoOtp;
+      _devOtpAvailable = result.devOtpEnabled;
+      _accountAlreadyExists = false;
       _status = AuthStatus.otpSent;
       _startCountdown(result.retryAfterSeconds);
       notifyListeners();
       return true;
+    } on AuthConflictException catch (e) {
+      _status = AuthStatus.error;
+      _accountAlreadyExists = e.isAccountExists;
+      _errorMessage = e.message;
+      notifyListeners();
+      return false;
     } catch (e) {
       _status = AuthStatus.error;
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
@@ -208,6 +250,7 @@ class AuthViewModel extends ChangeNotifier {
       return true;
     } catch (e) {
       _status = AuthStatus.error;
+      _accountAlreadyExists = e is AuthConflictException && e.isAccountExists;
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
       notifyListeners();
       return false;
@@ -222,6 +265,8 @@ class AuthViewModel extends ChangeNotifier {
     _phoneNumber = '';
     _fullName = '';
     _demoOtp = null;
+    _devOtpAvailable = false;
+    _accountAlreadyExists = false;
     _cancelCountdown();
     notifyListeners();
   }

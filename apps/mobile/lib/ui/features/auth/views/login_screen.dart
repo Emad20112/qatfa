@@ -14,11 +14,16 @@ class LoginScreen extends StatefulWidget {
   final VoidCallback? onLoginSuccess;
   final String? initialRole;
 
+  /// رقم هاتف مبدئي يُعبأ تلقائياً (مثلاً عند التوجه من شاشة التسجيل لأن
+  /// الرقم مرتبط بحساب قائم).
+  final String? initialPhone;
+
   const LoginScreen({
     super.key,
     this.viewModel,
     this.onLoginSuccess,
     this.initialRole,
+    this.initialPhone,
   });
 
   @override
@@ -41,6 +46,10 @@ class _LoginScreenState extends State<LoginScreen> {
         AuthViewModel(initialRole: widget.initialRole ?? 'CUSTOMER');
     if (widget.initialRole != null) {
       _viewModel.setRole(widget.initialRole!);
+    }
+    final prefill = widget.initialPhone?.trim() ?? '';
+    if (prefill.isNotEmpty) {
+      _phoneController.text = prefill;
     }
   }
 

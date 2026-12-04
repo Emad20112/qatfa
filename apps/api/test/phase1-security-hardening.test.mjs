@@ -5,8 +5,7 @@ import assert from "node:assert/strict";
 import * as crypto from "node:crypto";
 import { maskPhoneNumber, redactSensitiveData } from "../dist/common/utils/redaction.util.js";
 import { RedisService } from "../dist/common/redis/redis.service.js";
-import { AuthService } from "../dist/modules/auth/auth.service.js";
-import { AuthController } from "../dist/modules/auth/auth.controller.js";
+import { AuthService, isDevOtpExposureEnabled } from "../dist/modules/auth/auth.service.js";import { AuthController } from "../dist/modules/auth/auth.controller.js";
 import { AdminController } from "../dist/modules/admin/admin.controller.js";
 import { UserRole } from "@qatfa/shared-types";
 
@@ -98,13 +97,57 @@ function createTestAuthService(configValues = {}) {
 // P0-01: إغلاق وتأمين مسارات OTP وحجب الرموز الفعلية من الاستجابات
 // ============================================================================
 
-test("P0-01.1 استجابة requestOtp لا تُرجع demoOtp أو أي رمز صريح", async () => {
+test("P0-01.1 في بيئة الاختبار يُعاد رمز التطوير صراحةً بدون حقول الرمز التشغيلية", async () => {
   const { authService } = createTestAuthService();
   const res = await authService.requestOtp("771234567", "أحمد الهمداني");
 
   assert.equal(res.retryAfterSeconds, 60);
-  assert.equal(res.demoOtp, undefined, "يجب عدم إرجاع demoOtp إطلاقاً في الاستجابة");
+  // NODE_ENV=test (بيئة تطويرية) → الرمز مخصص للتجربة، ويعرضه التطبيق.
+  assert.match(String(res.devOtp), /^[0-9]{6}$/);
+  assert.equal(res.devOtpEnabled, true);
   assert.equal("code" in res, false, "يجب عدم إرجاع code في الاستجابة");
+});
+
+// ============================================================================
+// DEV-OTP: إتاحة الرمز للاختبار الميداني محصورة في التطوير فقط
+// ============================================================================
+
+test("DEV-OTP.1 لا يُعرض رمز التطوير في production حتى لو فُعّلت الراية", () => {
+  assert.equal(
+    isDevOtpExposureEnabled({ NODE_ENV: "production", AUTH_DEV_OTP_ENABLED: "true" }),
+    false,
+  );
+});
+
+test("DEV-OTP.2 لا يُعرض الرمز على Vercel ولا مع NODE_ENV غير معروف/غائب", () => {
+  assert.equal(
+    isDevOtpExposureEnabled({ NODE_ENV: "development", VERCEL: "1" }),
+    false,
+  );
+  assert.equal(isDevOtpExposureEnabled({}), false);
+  assert.equal(isDevOtpExposureEnabled({ NODE_ENV: "staging" }), false);
+});
+
+test("DEV-OTP.3 يُعرض في development/test ويمكن إغلاقه صراحةً", () => {
+  assert.equal(isDevOtpExposureEnabled({ NODE_ENV: "development" }), true);
+  assert.equal(isDevOtpExposureEnabled({ NODE_ENV: "test" }), true);
+  assert.equal(
+    isDevOtpExposureEnabled({ NODE_ENV: "development", AUTH_DEV_OTP_ENABLED: "false" }),
+    false,
+  );
+});
+
+test("DEV-OTP.4 الرقم المحمي لا يُعرض رمزه حتى في بيئة التطوير", async () => {
+  const previous = process.env.AUTH_DEV_OTP_PROTECTED_PHONES;
+  process.env.AUTH_DEV_OTP_PROTECTED_PHONES = "+967771234567";
+  try {
+    const { authService } = createTestAuthService();
+    const res = await authService.requestOtp("771234567");
+    assert.equal(res.devOtp, undefined);
+  } finally {
+    if (previous === undefined) delete process.env.AUTH_DEV_OTP_PROTECTED_PHONES;
+    else process.env.AUTH_DEV_OTP_PROTECTED_PHONES = previous;
+  }
 });
 
 test("P0-01.2 سجلات getOtpLogs تحجب الرمز الصريح وتخفي رقم الهاتف جزئياً", async () => {
@@ -481,4 +524,80 @@ test("REG-03 رسالة تجاوز الحدّ تُبيّن مدة الانتظا
       return true;
     },
   );
+});
+
+// ============================================================================
+// ACCOUNT-01: حساب واحد لكل رقم هاتف (رفض التسجيل لرقم مسجّل مسبقاً)
+// ============================================================================
+
+/** ينشئ الخدمة ثم يزرع مستخدماً موجوداً بالرقم المعطى عبر مسار التحقق الحقيقي. */
+async function seedExistingUser(phone = "771234567", name = "أحمد الهمداني") {
+  const ctx = createTestAuthService();
+  // طلب رمز بنية دخول ثم تحقق: ينشئ الحساب (أول إنشاء مسموح).
+  const req = await ctx.authService.requestOtp(phone, name);
+  await ctx.authService.verifyOtp(phone, req.devOtp, name);
+  await ctx.redisService.del(`cooldown:otp:${ctx.authService.normalizePhoneNumber(phone)}`);
+  await ctx.redisService.rateLimit(`ratelimit:otp:phone:${ctx.authService.normalizePhoneNumber(phone)}`, 3, 1);
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  return ctx;
+}
+
+test("ACCOUNT-01.1 أول تسجيل لرقم جديد يُنشئ حساباً واحداً بنجاح", async () => {
+  const { authService } = createTestAuthService();
+  const req = await authService.requestOtp("771234567", "أحمد", undefined, "register");
+  const result = await authService.verifyOtp("771234567", req.devOtp, "أحمد");
+  assert.equal(result.isNewUser, true);
+  assert.ok(result.user.id);
+});
+
+test("ACCOUNT-01.2 طلب رمز بتسجيل رقم مسجّل مسبقاً لا يمنح جلسة عند التحقق (GO_TO_LOGIN)", async () => {
+  const { authService, userRepository } = await seedExistingUser();
+  const registeredBefore = userRepository.users.size;
+
+  const req = await authService.requestOtp("771234567", "اسم آخر", undefined, "register");
+  await assert.rejects(
+    async () => {
+      await authService.verifyOtp("771234567", req.devOtp, "اسم آخر", "CUSTOMER");
+    },
+    (err) => {
+      assert.equal(err.status, 409);
+      assert.equal(err.getResponse().code, "GO_TO_LOGIN");
+      return true;
+    },
+  );
+
+  // لا يُنشأ مستخدم إضافي ولا يُعدّل الاسم.
+  assert.equal(userRepository.users.size, registeredBefore);
+  assert.equal(userRepository.users.get("+967771234567").fullName, "أحمد الهمداني");
+});
+
+test("ACCOUNT-01.3 تغيير الشاشة بعد طلب رمز التسجيل لا يتجاوز القاعدة (النية محفوظة)", async () => {
+  const { authService } = await seedExistingUser();
+  const req = await authService.requestOtp("771234567", "مغتصب", undefined, "register");
+  // محاولة التحقق كأنها دخول (بدون role) — يُرفض أيضاً لأن النية register.
+  await assert.rejects(
+    async () => {
+      await authService.verifyOtp("771234567", req.devOtp);
+    },
+    (err) => {
+      assert.equal(err.status, 409);
+      return true;
+    },
+  );
+});
+
+test("ACCOUNT-01.4 الدخول لرقم مسجّل مسبقاً يظل يعمل بشكل طبيعي (لا يُرفض)", async () => {
+  const { authService } = await seedExistingUser();
+  const req = await authService.requestOtp("771234567", undefined, undefined, "login");
+  const result = await authService.verifyOtp("771234567", req.devOtp);
+  assert.equal(result.isNewUser, false);
+  assert.ok(result.accessToken);
+});
+
+test("ACCOUNT-01.5 طلب رمز بتسجيل رقم جديد غير مسجل يُنشئ الحساب مرة واحدة بنجاح", async () => {
+  const { authService } = createTestAuthService();
+  // طلب تسجيل لرقم جديد أول مرة: ينجح الرمز والتسجيل.
+  const first = await authService.requestOtp("778888888", "سالم", undefined, "register");
+  const created = await authService.verifyOtp("778888888", first.devOtp, "سالم");
+  assert.equal(created.isNewUser, true);
 });

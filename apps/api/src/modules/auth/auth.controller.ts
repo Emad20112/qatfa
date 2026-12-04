@@ -6,9 +6,9 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
-  Req,
-  Param,
-} from "@nestjs/common";
+      Req,
+      Param,
+    } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { FastifyRequest } from "fastify";
 import { AuthService } from "./auth.service";
@@ -64,6 +64,9 @@ export class AuthController {
       dto.phoneNumber,
       dto.fullName,
       clientIp,
+      // دعم أصلي: mode=register لإعلان نية إنشاء حساب. غيابه تعني "دخول"
+      // ولا يُفرض عليه فحص "حساب واحد لكل رقم" (حتى لا تتأثر التطبيقات القائمة).
+      String(dto.mode ?? "").toLowerCase() === "register" ? "register" : "login",
     );
     return {
       message: "تم إرسال رمز التحقق بنجاح",

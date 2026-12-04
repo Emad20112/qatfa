@@ -131,6 +131,9 @@ test.before(async () => {
       // لا Upstash في اختبار E2E المعزول: RedisService يعمل بذاكرة محلية.
       UPSTASH_REDIS_REST_URL: "",
       UPSTASH_REDIS_REST_TOKEN: "",
+      // رمز التطوير مخصص لبيئة الاختبار فقط، ويُقاس في هذا الملف عبر API حقيقي.
+      AUTH_DEV_OTP_ENABLED: "true",
+      VERCEL: "",
       NODE_TLS_REJECT_UNAUTHORIZED: "0",
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -394,4 +397,106 @@ test("E2E-09 مسارات اسم المستخدم وكلمة المرور محذ
   });
   assert.equal(otp.status, 200, "طلب OTP برقم الهاتف يجب أن يعمل");
   assert.ok(otp.json.data.retryAfterSeconds >= 0);
+});
+
+test("ACCOUNT-E2E-01 رقم الهاتف لا يمكنه إنشاء حسابين: الأول ينجح والثاني يُرفض 409 GO_TO_LOGIN", async () => {
+  requireServer();
+  const phone = "+967779900011";
+
+  // 1) أول تسجيل: طلب رمز بنية register ثم التحقق → إنشاء الحساب.
+  const first = await call("/auth/request-otp", {
+    method: "POST",
+    body: { phoneNumber: phone, fullName: "حساب أول", mode: "register" },
+  });
+  assert.equal(first.status, 200);
+  assert.match(String(first.json.data.devOtp), /^[0-9]{6}$/);
+
+  const verified = await call("/auth/verify-otp", {
+    method: "POST",
+    body: { phoneNumber: phone, code: first.json.data.devOtp, fullName: "حساب أول" },
+  });
+  assert.equal(verified.status, 200);
+  assert.equal(verified.json.data.isNewUser, true);
+  assert.ok(verified.json.data.accessToken);
+
+  // 2) محاولة تسجيل ثانية بنفس الرقم: الرمز يُرسل (المستخدم يملك الهاتف) لكن
+  //    التحقق يرفض إنشاء حساب جديد وينصح بالدخول.
+  //    الانتظار لتجاوز مهلة إعادة الإرسال (Cooldown = 60 ثانية لكل رقم).
+  await new Promise((r) => setTimeout(r, 61000));
+  const second = await call("/auth/request-otp", {
+    method: "POST",
+    body: { phoneNumber: phone, fullName: "حساب ثانٍ", mode: "register" },
+  });
+  assert.equal(second.status, 200);
+
+  const secondVerify = await call("/auth/verify-otp", {
+    method: "POST",
+    body: { phoneNumber: phone, code: second.json.data.devOtp, fullName: "حساب ثانٍ" },
+  });
+  assert.equal(secondVerify.status, 409);
+  assert.equal(secondVerify.json.error.code, "GO_TO_LOGIN");
+  assert.equal(secondVerify.json.success, false);
+
+  // 3) مسار الدخول العادي يظل يعمل لنفس الرقم.
+  await new Promise((r) => setTimeout(r, 61000));
+  const loginReq = await call("/auth/request-otp", {
+    method: "POST",
+    body: { phoneNumber: phone },
+  });
+  assert.equal(loginReq.status, 200);
+  const login = await call("/auth/verify-otp", {
+    method: "POST",
+    body: { phoneNumber: phone, code: loginReq.json.data.devOtp },
+  });
+  assert.equal(login.status, 200);
+  assert.equal(login.json.data.isNewUser, false);
+});
+
+test("ACCOUNT-E2E-02 طلب رمز بنية register لرقم جديد يُنشئ الحساب مرة واحدة فقط (لا تكرار)", async () => {
+  requireServer();
+  const phone = "+967779900022";
+
+  // 1) طلب رمز بنية تسجيل ثم تحقق كدخول (بدون role) — مقبول لأنه الحساب الجديد
+  //    يُنشأ عند أول تحقق ناجح، والنية register لا تُغير عقد الجلسة.
+  const first = await call("/auth/request-otp", {
+    method: "POST",
+    body: { phoneNumber: phone, fullName: "مالك", mode: "register" },
+  });
+  assert.equal(first.status, 200);
+  const created = await call("/auth/verify-otp", {
+    method: "POST",
+    body: { phoneNumber: phone, code: first.json.data.devOtp },
+  });
+  assert.equal(created.status, 200);
+  assert.equal(created.json.data.isNewUser, true, "أول تحقق ناجح للرقم ينشئ حساباً واحداً");
+  const userId = created.json.data.user.id;
+
+  // 2) بعد انتظار الـ cooldown: رمز بتسجيل نفس الرقم ثم تحقق (أي نية) → ملابس 409.
+  await new Promise((r) => setTimeout(r, 61000));
+  const second = await call("/auth/request-otp", {
+    method: "POST",
+    body: { phoneNumber: phone, fullName: "مالك٢", mode: "register" },
+  });
+  assert.equal(second.status, 200);
+  const hijack = await call("/auth/verify-otp", {
+    method: "POST",
+    body: { phoneNumber: phone, code: second.json.data.devOtp },
+  });
+  assert.equal(hijack.status, 409, "يجب منع تغيير الشاشة بعد طلب رمز التسجيل");
+  assert.equal(hijack.json.error.code, "GO_TO_LOGIN");
+
+  // 3) المسار الصحيح: الدخول بعد الانتظار يُعيد نفس الحساب دون تكرار.
+  await new Promise((r) => setTimeout(r, 61000));
+  const loginReq = await call("/auth/request-otp", {
+    method: "POST",
+    body: { phoneNumber: phone },
+  });
+  assert.equal(loginReq.status, 200);
+  const login = await call("/auth/verify-otp", {
+    method: "POST",
+    body: { phoneNumber: phone, code: loginReq.json.data.devOtp },
+  });
+  assert.equal(login.status, 200);
+  assert.equal(login.json.data.isNewUser, false);
+  assert.equal(login.json.data.user.id, userId, "نفس الحساب ولا إنشاء ثاني");
 });

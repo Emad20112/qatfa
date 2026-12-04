@@ -1,4 +1,5 @@
 import {
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -36,6 +37,18 @@ export class RequestOtpDto {
   @IsOptional()
   @IsString()
   role?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "نية الطلب: register لإنشاء حساب جديد (يُرفض إن كان الرقم مسجلاً)، أو login للدخول. حقل توافقي: غيابه = login.",
+    example: "register",
+    enum: ["login", "register"],
+  })
+  @IsOptional()
+  @IsIn(["login", "register"], {
+    message: "قيمة mode يجب أن تكون login أو register",
+  })
+  mode?: "login" | "register";
 }
 
 export class VerifyOtpDto {
