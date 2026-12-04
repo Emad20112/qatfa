@@ -139,18 +139,25 @@ class AuthUser extends Equatable {
 class OtpRequestResult {
   final int retryAfterSeconds;
   final String? demoOtp;
+
+  /// هل الخادم يعرض رمز التحقق في الاستجابة؟ (بيئة تطوير/اختبار فقط)
+  final bool devOtpEnabled;
   final String message;
 
   const OtpRequestResult({
     required this.retryAfterSeconds,
     this.demoOtp,
+    this.devOtpEnabled = false,
     this.message = 'تم إرسال رمز التحقق بنجاح',
   });
 
   factory OtpRequestResult.fromJson(Map<String, dynamic> json) {
+    final demo = json['demoOtp']?.toString();
     return OtpRequestResult(
       retryAfterSeconds: json['retryAfterSeconds'] ?? 60,
-      demoOtp: json['demoOtp']?.toString(),
+      demoOtp: demo,
+      devOtpEnabled:
+          json['devOtpEnabled'] == true || (demo != null && demo.isNotEmpty),
       message: json['message']?.toString() ?? 'تم إرسال رمز التحقق بنجاح',
     );
   }

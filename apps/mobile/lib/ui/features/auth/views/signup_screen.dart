@@ -83,13 +83,22 @@ class _SignUpScreenState extends State<SignUpScreen> {
     }
 
     // لا اسم مستخدم ولا كلمة مرور: الاسم + الهاتف ثم رمز التحقق OTP.
-    // register() يطلب الرمز فقط؛ المصادقة تكتمل في شاشة التحقق.
+    // register() يطلب الرمز فقط؛ المصادقة تكتمل في شاشة التحقق، ومعها يرفض
+    // الخادم الرقم المسجل مسبقاً (حساب واحد لكل رقم).
     final requested = await _viewModel.register(
       fullName: fullName,
       phone: phone,
     );
 
-    if (requested && mounted) {
+    if (!mounted) return;
+
+    // الرقم يملك حساباً بالفعل: لا نفتح شاشة OTP، بل نعرض خيار الانتقال للدخول.
+    if (_viewModel.accountAlreadyExists) {
+      _showAccountExistsDialog();
+      return;
+    }
+
+    if (requested) {
       // نعرض شاشة إدخال رمز التحقق بدل شاشة تسجيل الدخول.
       // شاشة التحقق هي التي تستدعي onSignUpSuccess بعد نجاح التحقق.
       Navigator.of(context).push(
@@ -101,6 +110,116 @@ class _SignUpScreenState extends State<SignUpScreen> {
         ),
       );
     }
+  }
+
+  /// يحذر المستخدم بأن الرقم مسجل مسبقاً، ويقترح الانتقال مباشرة لتسجيل الدخول
+  /// دون إفشاء وجود الحساب لأي أحد غير مالك الرقم (يطالب برمز OTP للدخول).
+  Future<void> _showAccountExistsDialog() async {
+    final phone = _phoneController.text.trim();
+    final goToLogin = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkSurface
+          : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.s20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: AppSpacing.radius12,
+                        ),
+                        child: const Icon(
+                          Icons.info_outline_rounded,
+                          color: Color(0xFFB45309),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'هذا الرقم مسجل مسبقاً',
+                          style: TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontFamilyFallback: AppTypography.fontFallbacks,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: isDark
+                                ? AppColors.darkTextPrimary
+                                : const Color(0xFF0F172A),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.s12),
+                  Text(
+                    'رقم الهاتف $phone مرتبط بحساب قطفة قائم. يُسمح بحساب واحد لكل رقم، '
+                    'لذلك سجّل الدخول إلى حسابك بدلاً من إنشاء حساب جديد.',
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontFamilyFallback: AppTypography.fontFallbacks,
+                      fontSize: 13,
+                      height: 1.6,
+                      color: isDark
+                          ? AppColors.darkTextSecondary
+                          : AppColors.lightTextSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.s20),
+                  QatfaAuthSubmitButton(
+                    key: const Key('go_to_login_from_signup'),
+                    label: 'الانتقال لتسجيل الدخول',
+                    icon: Icons.login_rounded,
+                    onPressed: () => Navigator.of(ctx).pop(true),
+                  ),
+                  const SizedBox(height: AppSpacing.s8),
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(false),
+                    child: const Text('استخدام رقم آخر'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!mounted || goToLogin != true) return;
+
+    // نحتفظ بالرقم في حقل الدخول ونتجه لشاشة تسجيل الدخول مباشرة. يعمل بذلك
+    // سواء فُتحت التسجيل بالدفع (push) أو أُعيد استبدالها (pushReplacement).
+    _viewModel.acknowledgeAccountExists();
+    final route = MaterialPageRoute<void>(
+      builder: (_) => LoginScreen(
+        viewModel: widget.viewModel,
+        onLoginSuccess: widget.onSignUpSuccess,
+        initialRole: _viewModel.selectedRole,
+        initialPhone: phone,
+      ),
+    );
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pushReplacement(route);
+      return;
+    }
+    Navigator.of(context).push(route);
   }
 
   void _openTermsSheet() {
