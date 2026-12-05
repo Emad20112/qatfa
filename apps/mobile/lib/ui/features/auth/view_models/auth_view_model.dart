@@ -84,8 +84,8 @@ class AuthViewModel extends ChangeNotifier {
     return regExp.hasMatch(cleaned);
   }
 
-  /// تسجيل حساب جديد: الاسم الكامل + رقم الهاتف فقط، ثم يرسل رمز التحقق OTP.
-  /// لا توجد كلمة مرور ولا اسم مستخدم في المنصة.
+  /// تسجيل حساب جديد: الاسم الكامل + رقم الهاتف فقط، مع تخطي شاشة OTP تلقائياً
+  /// أثناء مرحلة التطوير وإتمام التسجيل والمصادقة مباشرة.
   Future<bool> register({
     required String fullName,
     required String phone,
@@ -109,11 +109,15 @@ class AuthViewModel extends ChangeNotifier {
 
     _fullName = trimmedName;
     _accountAlreadyExists = false;
-    // mode=register: يعلن الخادم النية فيرفض الرقم المسجّل مسبقاً.
-    return requestOtp(phone: trimmedPhone, name: trimmedName, mode: 'register');
+    // mode=register: يعلن الخادم النية فيرفض الرقم المسجّل مسبقاً، وإلا يضيف المستخدم ويسجله مباشرة.
+    return authenticateWithoutOtp(
+      phone: trimmedPhone,
+      name: trimmedName,
+      mode: 'register',
+    );
   }
 
-  /// تسجيل الدخول برقم الهاتف + رمز التحقق OTP فقط
+  /// تسجيل الدخول برقم الهاتف مباشرة مع تخطي شاشة التحقق OTP أثناء مرحلة التطوير
   Future<bool> login({required String phone}) async {
     final trimmedPhone = phone.trim();
     if (!isValidYemeniPhone(trimmedPhone)) {
@@ -124,7 +128,59 @@ class AuthViewModel extends ChangeNotifier {
       return false;
     }
 
-    return requestOtp(phone: trimmedPhone);
+    _accountAlreadyExists = false;
+    return authenticateWithoutOtp(phone: trimmedPhone, mode: 'login');
+  }
+
+  /// مصادقة مباشرة بدون شاشة OTP (مرحلة التطوير)
+  Future<bool> authenticateWithoutOtp({
+    required String phone,
+    String? name,
+    String? mode,
+  }) async {
+    final trimmedPhone = phone.trim();
+    if (!isValidYemeniPhone(trimmedPhone)) {
+      _errorMessage =
+          'يرجى إدخال رقم هاتف يمني صحيح يبدأ بـ 77 أو 78 أو 73 أو 71 أو 70';
+      _status = AuthStatus.error;
+      notifyListeners();
+      return false;
+    }
+
+    _phoneNumber = cleanPhone(trimmedPhone);
+    if (name != null && name.trim().isNotEmpty) {
+      _fullName = name.trim();
+    }
+
+    _status = AuthStatus.loading;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final result = await _authRepository.bypassOtpAuth(
+        phoneNumber: _phoneNumber,
+        fullName: _fullName.isNotEmpty ? _fullName : null,
+        role: _selectedRole,
+        mode: mode,
+      );
+      _user = result.user;
+      _accountAlreadyExists = false;
+      _status = AuthStatus.authenticated;
+      _cancelCountdown();
+      notifyListeners();
+      return true;
+    } on AuthConflictException catch (e) {
+      _status = AuthStatus.error;
+      _accountAlreadyExists = e.isAccountExists;
+      _errorMessage = e.message;
+      notifyListeners();
+      return false;
+    } catch (e) {
+      _status = AuthStatus.error;
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
   }
 
   /// مزامنة حالة "الرقم مسجّل مسبقاً" من واجهة التسجيل (قبل طلب الرمز أو بعده).

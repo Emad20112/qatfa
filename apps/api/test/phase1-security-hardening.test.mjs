@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import * as crypto from "node:crypto";
 import { maskPhoneNumber, redactSensitiveData } from "../dist/common/utils/redaction.util.js";
 import { RedisService } from "../dist/common/redis/redis.service.js";
-import { AuthService, isDevOtpExposureEnabled } from "../dist/modules/auth/auth.service.js";import { AuthController } from "../dist/modules/auth/auth.controller.js";
+import { AuthService, isDevOtpExposureEnabled, isOtpBypassEnabled } from "../dist/modules/auth/auth.service.js";import { AuthController } from "../dist/modules/auth/auth.controller.js";
 import { AdminController } from "../dist/modules/admin/admin.controller.js";
 import { UserRole } from "@qatfa/shared-types";
 
@@ -600,4 +600,71 @@ test("ACCOUNT-01.5 طلب رمز بتسجيل رقم جديد غير مسجل ي
   const first = await authService.requestOtp("778888888", "سالم", undefined, "register");
   const created = await authService.verifyOtp("778888888", first.devOtp, "سالم");
   assert.equal(created.isNewUser, true);
+});
+
+// ============================================================================
+// OTP-BYPASS: تخطي شاشة التحقق تلقائياً أثناء مرحلة التطوير
+// ============================================================================
+
+test("OTP-BYPASS.1 مفعّل افتراضياً ويمكن تعطيله عبر AUTH_OTP_BYPASS_ENABLED=false", () => {
+  assert.equal(isOtpBypassEnabled({}), true);
+  assert.equal(isOtpBypassEnabled({ AUTH_OTP_BYPASS_ENABLED: "true" }), true);
+  assert.equal(isOtpBypassEnabled({ AUTH_OTP_BYPASS_ENABLED: "false" }), false);
+});
+
+test("OTP-BYPASS.2 إنشاء حساب جديد يتخطى OTP ويُنشئ المستخدم ويُصدر الجلسة مباشرة", async () => {
+  const { authService, userRepository } = createTestAuthService();
+  const result = await authService.bypassOtpAuth("775551234", "خالد السياغي", "CUSTOMER", "register");
+  assert.equal(result.isNewUser, true);
+  assert.ok(result.accessToken);
+  assert.ok(result.refreshToken);
+  assert.equal(result.user.fullName, "خالد السياغي");
+  assert.equal(result.user.phoneNumber, "+967775551234");
+  assert.equal(userRepository.users.size, 1);
+});
+
+test("OTP-BYPASS.3 التسجيل المباشر لرقم مسجل مسبقاً يرفض بـ 409 GO_TO_LOGIN دون تعديل", async () => {
+  const { authService, userRepository } = await seedExistingUser("771234567", "أحمد الهمداني");
+  const sizeBefore = userRepository.users.size;
+
+  await assert.rejects(
+    async () => {
+      await authService.bypassOtpAuth("771234567", "اسم جديد", "CUSTOMER", "register");
+    },
+    (err) => {
+      assert.equal(err.status, 409);
+      assert.equal(err.getResponse().code, "GO_TO_LOGIN");
+      return true;
+    },
+  );
+  assert.equal(userRepository.users.size, sizeBefore);
+  assert.equal(userRepository.users.get("+967771234567").fullName, "أحمد الهمداني");
+});
+
+test("OTP-BYPASS.4 تسجيل الدخول المباشر لرقم مسجل يُرجع الجلسة دون طلب OTP", async () => {
+  const { authService } = await seedExistingUser("771234567", "أحمد الهمداني");
+  const result = await authService.bypassOtpAuth("771234567", undefined, undefined, "login");
+  assert.equal(result.isNewUser, false);
+  assert.ok(result.accessToken);
+  assert.equal(result.user.fullName, "أحمد الهمداني");
+});
+
+test("OTP-BYPASS.5 تعطيل AUTH_OTP_BYPASS_ENABLED=false يمنع التخطي ويرمي 403", async () => {
+  const previous = process.env.AUTH_OTP_BYPASS_ENABLED;
+  process.env.AUTH_OTP_BYPASS_ENABLED = "false";
+  try {
+    const { authService } = createTestAuthService();
+    await assert.rejects(
+      async () => {
+        await authService.bypassOtpAuth("779998887", "مستخدم", "CUSTOMER", "login");
+      },
+      (err) => {
+        assert.equal(err.status, 403);
+        return true;
+      },
+    );
+  } finally {
+    if (previous === undefined) delete process.env.AUTH_OTP_BYPASS_ENABLED;
+    else process.env.AUTH_OTP_BYPASS_ENABLED = previous;
+  }
 });

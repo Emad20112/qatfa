@@ -5,7 +5,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../view_models/auth_view_model.dart';
 import '../widgets/qatfa_auth_scaffold.dart';
-import 'otp_verification_screen.dart';
+import '../../seller/views/seller_onboarding_screen.dart';
 import 'signup_screen.dart';
 
 /// شاشة تسجيل الدخول في منصة قطفة وفق تصميم فيجما (بدون محدد النوع مشتري/بائع) ومرتبطة بالخادم
@@ -76,23 +76,50 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    // الدخول برقم الهاتف ثم رمز التحقق OTP (لا كلمة مرور).
-    // login() يطلب الرمز فقط؛ لا تكتمل المصادقة إلا في شاشة التحقق.
-    final requested = await _viewModel.login(phone: phone);
+    // مرحلة التطوير: تخطي شاشة التحقق OTP تلقائياً وإتمام تسجيل الدخول مباشرة.
+    final authenticated = await _viewModel.login(phone: phone);
 
-    if (requested && mounted) {
-      _openOtpVerification();
+    if (authenticated && mounted) {
+      _completeAuthentication();
     }
   }
 
-  /// ينتقل لشاشة إدخال رمز التحقق بعد نجاح طلب الرمز.
-  /// شاشة التحقق هي التي تنهي الجلسة وتستدعي onLoginSuccess بعد التحقق.
-  void _openOtpVerification() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => OtpVerificationScreen(
-          viewModel: _viewModel,
-          onVerificationSuccess: widget.onLoginSuccess,
+  /// يكمل توجيه المستخدم بعد تسجيل الدخول المباشر دون المرور بشاشة OTP.
+  void _completeAuthentication() {
+    final vm = _viewModel;
+    final messenger = ScaffoldMessenger.of(context);
+
+    if ((vm.selectedRole == 'SELLER' || (vm.user?.isSeller ?? false)) &&
+        (vm.user?.storeId == null || vm.user!.storeId!.isEmpty)) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) =>
+              SellerOnboardingScreen(onComplete: widget.onLoginSuccess),
+        ),
+      );
+      return;
+    }
+
+    widget.onLoginSuccess?.call();
+    Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+
+    messenger.showSnackBar(
+      SnackBar(
+        backgroundColor: AppColors.primaryGreenDark,
+        content: Row(
+          children: [
+            const Icon(
+              Icons.check_circle_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'أهلاً بك يا ${vm.user?.fullName ?? "مستخدم قطفة"}، تم تسجيل الدخول بنجاح!',
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -112,16 +139,9 @@ class _LoginScreenState extends State<LoginScreen> {
         isLoading: _viewModel.isLoading,
         onSubmitPhone: (rawPhone) async {
           _phoneController.text = rawPhone;
-          final ok = await _viewModel.requestOtp(phone: rawPhone);
+          final ok = await _viewModel.login(phone: rawPhone);
           if (ok && mounted) {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => OtpVerificationScreen(
-                  viewModel: _viewModel,
-                  onVerificationSuccess: widget.onLoginSuccess,
-                ),
-              ),
-            );
+            _completeAuthentication();
           }
         },
       ),
@@ -321,7 +341,7 @@ class _ForgotPasswordSheetState extends State<_ForgotPasswordSheet> {
             ),
             const SizedBox(height: AppSpacing.s6),
             Text(
-              'أدخل رقم هاتفك اليمني لإرسال رمز تحقق سريع والدخول إلى حسابك.',
+              'أدخل رقم هاتفك اليمني للدخول المباشر إلى حسابك.',
               style: TextStyle(
                 fontFamily: AppTypography.fontFamily,
                 fontFamilyFallback: AppTypography.fontFallbacks,
@@ -350,7 +370,7 @@ class _ForgotPasswordSheetState extends State<_ForgotPasswordSheet> {
             ],
             const SizedBox(height: AppSpacing.s16),
             QatfaAuthSubmitButton(
-              label: 'إرسال رمز التحقق',
+              label: 'تسجيل الدخول',
               icon: Icons.send_rounded,
               isLoading: widget.isLoading,
               onPressed: () async {

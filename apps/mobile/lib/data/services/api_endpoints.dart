@@ -71,6 +71,7 @@ class ApiEndpoints {
   // التوثيق وإدارة الجلسات (المصادقة عبر OTP فقط)
   static const String authRequestOtp = '/auth/request-otp';
   static const String authVerifyOtp = '/auth/verify-otp';
+  static const String authBypassOtp = '/auth/bypass-otp';
   static const String authOtpRequest = '/auth/otp/request';
   static const String authOtpVerify = '/auth/otp/verify';
   static const String authRefresh = '/auth/refresh';

@@ -310,4 +310,97 @@ void main() {
       expect(vm.errorMessage, contains('انتهت مهلة'));
     });
   });
+
+  group('OTP Bypass Development Flow Tests', () {
+    test(
+      'تسجيل الدخول via AuthViewModel.login يتخطى OTP ويثبت الجلسة مباشرة',
+      () async {
+        String? requestedPath;
+        mockAdapter.handler = (options) {
+          requestedPath = options.path;
+          return ResponseBody.fromString(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'token': 'bypass_access_token_123',
+                'refreshToken': 'bypass_refresh_token_123',
+                'user': {
+                  'id': 'usr_bypass_1',
+                  'phoneNumber': '+967771234567',
+                  'fullName': 'أحمد الهمداني',
+                  'role': 'CUSTOMER',
+                  'isActive': true,
+                },
+                'isNewUser': false,
+              },
+            }),
+            200,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        };
+
+        final vm = AuthViewModel(authRepository: repository);
+        addTearDown(() => vm.dispose());
+
+        final success = await vm.login(phone: '771234567');
+
+        expect(success, isTrue);
+        expect(requestedPath, equals('/auth/bypass-otp'));
+        expect(vm.status, equals(AuthStatus.authenticated));
+        expect(vm.isAuthenticated, isTrue);
+        expect(vm.user?.id, equals('usr_bypass_1'));
+        expect(AuthSession.instance.isAuthenticated, isTrue);
+      },
+    );
+
+    test(
+      'إنشاء حساب via AuthViewModel.register يتخطى OTP ويضيف المستخدم مباشرة',
+      () async {
+        dynamic sentBody;
+        mockAdapter.handler = (options) {
+          sentBody = options.data;
+          return ResponseBody.fromString(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'token': 'bypass_reg_token_456',
+                'user': {
+                  'id': 'usr_bypass_2',
+                  'phoneNumber': '+967778889990',
+                  'fullName': 'سالم علي',
+                  'role': 'SELLER',
+                  'isActive': true,
+                },
+                'isNewUser': true,
+              },
+            }),
+            200,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        };
+
+        final vm = AuthViewModel(
+          authRepository: repository,
+          initialRole: 'SELLER',
+        );
+        addTearDown(() => vm.dispose());
+
+        final success = await vm.register(
+          fullName: 'سالم علي',
+          phone: '778889990',
+        );
+
+        expect(success, isTrue);
+        expect(sentBody['mode'], equals('register'));
+        expect(sentBody['role'], equals('SELLER'));
+        expect(vm.status, equals(AuthStatus.authenticated));
+        expect(vm.user?.fullName, equals('سالم علي'));
+        expect(AuthSession.instance.isAuthenticated, isTrue);
+      },
+    );
+  });
 }
