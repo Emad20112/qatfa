@@ -42,6 +42,7 @@ class SessionInterceptor extends Interceptor {
         path.contains('/auth/register') ||
         path.contains('/auth/verify-otp') ||
         path.contains('/auth/request-otp') ||
+        path.contains('/auth/bypass-otp') ||
         path.endsWith('/auth/otp/verify') ||
         path.endsWith('/auth/otp/request');
   }

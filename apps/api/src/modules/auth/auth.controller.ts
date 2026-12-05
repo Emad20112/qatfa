@@ -12,7 +12,7 @@ import {
 import { AuthGuard } from "@nestjs/passport";
 import { FastifyRequest } from "fastify";
 import { AuthService } from "./auth.service";
-import { RequestOtpDto, VerifyOtpDto } from "./dto/auth.dto";
+import { BypassOtpDto, RequestOtpDto, VerifyOtpDto } from "./dto/auth.dto";
 import { LogoutSessionDto, RefreshSessionDto } from "./dto/session.dto";
 import { Public, Roles } from "../../common/decorators/roles.decorator";
 import { RolesGuard } from "../../common/guards/roles.guard";
@@ -138,6 +138,54 @@ export class AuthController {
   @ApiResponse({ status: 401, type: ApiErrorResponseDto })
   async verifyOtpAlias(@Body() dto: VerifyOtpDto) {
     return this.verifyOtp(dto);
+  }
+
+
+  @Public()
+  @Post("bypass-otp")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "دخول/إنشاء حساب مباشر مع تخطي رمز التحقق OTP (مرحلة التطوير)",
+    description:
+      "ينشئ الحساب إن لم يكن موجوداً (أو يرفض 409 GO_TO_LOGIN عند التسجيل برقم قائم) ويُصدر جلسة مصادقة مباشرة بدون شاشة تحقق OTP أثناء التطوير.",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "تم تسجيل الدخول أو إنشاء الحساب بنجاح",
+    type: StandardSuccessResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: "رقم الهاتف غير صالح",
+    type: ApiErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 409,
+    description: "الرقم مسجل مسبقاً عند محاولة التسجيل (GO_TO_LOGIN)",
+    type: ApiErrorResponseDto,
+  })
+  async bypassOtp(@Body() dto: BypassOtpDto, @Req() req?: FastifyRequest) {
+    const intent =
+      String(dto.mode ?? "").toLowerCase() === "register"
+        ? "register"
+        : "login";
+    const result = await this.authService.bypassOtpAuth(
+      dto.phoneNumber,
+      dto.fullName,
+      dto.role,
+      intent,
+      {
+        ip: req?.ip,
+        userAgent: req?.headers?.["user-agent"] as string | undefined,
+      },
+    );
+    return {
+      message:
+        intent === "register"
+          ? "تم إنشاء الحساب وتسجيل الدخول بنجاح"
+          : "تم تسجيل الدخول بنجاح",
+      data: result,
+    };
   }
 
   // مسار سجلات OTP محمي بالمصادقة والصلاحيات الإدارية المشددة

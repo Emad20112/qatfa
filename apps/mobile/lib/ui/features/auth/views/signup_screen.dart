@@ -6,7 +6,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../view_models/auth_view_model.dart';
 import '../widgets/qatfa_auth_scaffold.dart';
 import 'login_screen.dart';
-import 'otp_verification_screen.dart';
+import '../../seller/views/seller_onboarding_screen.dart';
 
 /// شاشة إنشاء حساب جديد في منصة قطفة وفق تصميم فيجما ومرتبطة بالخادم
 class SignUpScreen extends StatefulWidget {
@@ -82,34 +82,65 @@ class _SignUpScreenState extends State<SignUpScreen> {
       return;
     }
 
-    // لا اسم مستخدم ولا كلمة مرور: الاسم + الهاتف ثم رمز التحقق OTP.
-    // register() يطلب الرمز فقط؛ المصادقة تكتمل في شاشة التحقق، ومعها يرفض
-    // الخادم الرقم المسجل مسبقاً (حساب واحد لكل رقم).
-    final requested = await _viewModel.register(
+    // مرحلة التطوير: تخطي شاشة التحقق OTP تلقائياً وإضافة المستخدم وتسجيل دخوله مباشرة.
+    // إذا كان الرقم مسجلاً مسبقاً يرفض الخادم الطلب (409 GO_TO_LOGIN).
+    final registered = await _viewModel.register(
       fullName: fullName,
       phone: phone,
     );
 
     if (!mounted) return;
 
-    // الرقم يملك حساباً بالفعل: لا نفتح شاشة OTP، بل نعرض خيار الانتقال للدخول.
+    // الرقم يملك حساباً بالفعل: نعرض خيار الانتقال لتسجيل الدخول.
     if (_viewModel.accountAlreadyExists) {
       _showAccountExistsDialog();
       return;
     }
 
-    if (requested) {
-      // نعرض شاشة إدخال رمز التحقق بدل شاشة تسجيل الدخول.
-      // شاشة التحقق هي التي تستدعي onSignUpSuccess بعد نجاح التحقق.
-      Navigator.of(context).push(
+    if (registered) {
+      _completeAuthentication();
+    }
+  }
+
+  /// يكمل توجيه المستخدم بعد إنشاء الحساب وتسجيل الدخول المباشر دون شاشة OTP.
+  void _completeAuthentication() {
+    final vm = _viewModel;
+    final messenger = ScaffoldMessenger.of(context);
+
+    if ((vm.selectedRole == 'SELLER' || (vm.user?.isSeller ?? false)) &&
+        (vm.user?.storeId == null || vm.user!.storeId!.isEmpty)) {
+      Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (_) => OtpVerificationScreen(
-            viewModel: _viewModel,
-            onVerificationSuccess: widget.onSignUpSuccess,
-          ),
+          builder: (_) =>
+              SellerOnboardingScreen(onComplete: widget.onSignUpSuccess),
         ),
       );
+      return;
     }
+
+    widget.onSignUpSuccess?.call();
+    Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+
+    messenger.showSnackBar(
+      SnackBar(
+        backgroundColor: AppColors.primaryGreenDark,
+        content: Row(
+          children: [
+            const Icon(
+              Icons.check_circle_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'أهلاً بك يا ${vm.user?.fullName ?? "مستخدم قطفة"}، تم إنشاء الحساب وتسجيل الدخول بنجاح!',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// يحذر المستخدم بأن الرقم مسجل مسبقاً، ويقترح الانتقال مباشرة لتسجيل الدخول

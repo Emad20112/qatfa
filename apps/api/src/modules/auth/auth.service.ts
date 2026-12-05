@@ -2,6 +2,7 @@ import {
   Injectable,
   UnauthorizedException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Logger,
@@ -49,6 +50,16 @@ export interface OtpLogEntry {
  *   2. ألا يُغلق صراحةً عبر AUTH_DEV_OTP_ENABLED=false
  * ولا يُتاح إطلاقاً في production مهما كانت بقية المتغيرات.
  */
+/**
+ * تفعيل تخطي التحقق عبر OTP تلقائياً أثناء مرحلة التطوير الحالية.
+ * مفعّل افتراضياً ما لم يُعطّل صراحةً عبر AUTH_OTP_BYPASS_ENABLED=false.
+ */
+export function isOtpBypassEnabled(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  return String(env.AUTH_OTP_BYPASS_ENABLED ?? "true").toLowerCase() !== "false";
+}
+
 export function isDevOtpExposureEnabled(
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
@@ -421,15 +432,89 @@ export class AuthService {
       matchedLog.status = "USED";
     }
 
-    let user = existingUser;
-
-    let isNewUser = false;
     const resolvedName =
       fullName?.trim() || session?.fullName?.trim() || "مستخدم قطفة";
     const targetRole =
       role === "SELLER" || role === UserRole.SELLER
         ? UserRole.SELLER
         : UserRole.CUSTOMER;
+
+    return this.finalizeUserSession(
+      cleanPhone,
+      existingUser,
+      resolvedName,
+      fullName?.trim(),
+      targetRole,
+      context,
+      "تم التحقق ومصادقة المستخدم بنجاح",
+    );
+  }
+
+  /**
+   * مصادقة مباشرة تتخطى خطوة رمز التحقق OTP أثناء مرحلة التطوير:
+   * - إذا كانت النية register وكان الرقم مسجلاً مسبقاً -> 409 GO_TO_LOGIN.
+   * - إذا كان الرقم جديداً -> ينشئ المستخدم في قاعدة البيانات.
+   * - يصدر Access Token و Refresh Token وجلسة صالحة مباشرة.
+   */
+  async bypassOtpAuth(
+    phoneNumber: string,
+    fullName?: string,
+    role?: string,
+    intent: "login" | "register" = "login",
+    context?: Partial<SessionRequestContext>,
+  ): Promise<IssuedSessionResult> {
+    if (!isOtpBypassEnabled()) {
+      throw new ForbiddenException(
+        "تخطي رمز التحقق معطّل حالياً، يرجى التحقق عبر رمز OTP",
+      );
+    }
+
+    const cleanPhone = this.normalizePhoneNumber(phoneNumber);
+    const existingUser = await this.userRepository.findOne({
+      where: { phoneNumber: cleanPhone },
+      relations: ["store"],
+    });
+
+    if (intent === "register" && existingUser) {
+      this.logger.log(
+        `رفض تسجيل حساب جديد (تخطي OTP) لرقم مسجل مسبقاً: ${maskPhoneNumber(cleanPhone)}`,
+      );
+      throw new ConflictException({
+        statusCode: HttpStatus.CONFLICT,
+        code: "GO_TO_LOGIN",
+        message:
+          "هذا الرقم مسجل لدينا بالفعل، يرجى تسجيل الدخول إلى حسابك بدلاً من إنشاء حساب جديد",
+      });
+    }
+
+    const resolvedName = fullName?.trim() || "مستخدم قطفة";
+    const targetRole =
+      role === "SELLER" || role === UserRole.SELLER
+        ? UserRole.SELLER
+        : UserRole.CUSTOMER;
+
+    return this.finalizeUserSession(
+      cleanPhone,
+      existingUser,
+      resolvedName,
+      fullName?.trim(),
+      targetRole,
+      context,
+      "تمت مصادقة المستخدم مباشرة مع تخطي OTP (وضع التطوير)",
+    );
+  }
+
+  private async finalizeUserSession(
+    cleanPhone: string,
+    existingUser: User | null,
+    resolvedName: string,
+    providedName: string | undefined,
+    targetRole: UserRole,
+    context: Partial<SessionRequestContext> | undefined,
+    logPrefix: string,
+  ): Promise<IssuedSessionResult> {
+    let user = existingUser;
+    let isNewUser = false;
 
     if (!user) {
       isNewUser = true;
@@ -443,10 +528,10 @@ export class AuthService {
     } else {
       let needsSave = false;
       if (
-        fullName?.trim() &&
+        providedName &&
         (user.fullName === "مستخدم قطفة" || !user.fullName)
       ) {
-        user.fullName = fullName.trim();
+        user.fullName = providedName;
         needsSave = true;
       }
       if (targetRole === UserRole.SELLER && user.role !== UserRole.SELLER) {
@@ -468,7 +553,7 @@ export class AuthService {
     });
 
     this.logger.log(
-      `تم التحقق ومصادقة المستخدم بنجاح لرقم الهاتف: ${maskPhoneNumber(cleanPhone)}`,
+      `${logPrefix} لرقم الهاتف: ${maskPhoneNumber(cleanPhone)}`,
     );
 
     return {

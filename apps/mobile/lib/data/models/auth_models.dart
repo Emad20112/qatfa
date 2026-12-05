@@ -152,7 +152,7 @@ class OtpRequestResult {
   });
 
   factory OtpRequestResult.fromJson(Map<String, dynamic> json) {
-    final demo = json['demoOtp']?.toString();
+    final demo = (json['devOtp'] ?? json['demoOtp'])?.toString();
     return OtpRequestResult(
       retryAfterSeconds: json['retryAfterSeconds'] ?? 60,
       demoOtp: demo,

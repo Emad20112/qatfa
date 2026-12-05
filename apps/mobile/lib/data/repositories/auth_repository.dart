@@ -89,6 +89,13 @@ abstract class IAuthRepository {
     String? role,
   });
 
+  Future<AuthResult> bypassOtpAuth({
+    required String phoneNumber,
+    String? fullName,
+    String? role,
+    String? mode,
+  });
+
   Future<AuthUser?> getCurrentUser();
   Future<void> logout();
 }
@@ -201,6 +208,32 @@ class AuthRepository implements IAuthRepository {
           if (fullName != null && fullName.trim().isNotEmpty)
             'fullName': fullName.trim(),
           'role': ?role,
+        },
+      );
+
+      final data = response.data['data'] as Map<String, dynamic>?;
+      return await _establishSessionFromPayload(data);
+    } on DioException catch (e) {
+      _handleDioError(e);
+    }
+  }
+
+  @override
+  Future<AuthResult> bypassOtpAuth({
+    required String phoneNumber,
+    String? fullName,
+    String? role,
+    String? mode,
+  }) async {
+    try {
+      final response = await _dioClient.dioInstance.post(
+        '/auth/bypass-otp',
+        data: {
+          'phoneNumber': phoneNumber,
+          if (fullName != null && fullName.trim().isNotEmpty)
+            'fullName': fullName.trim(),
+          'role': ?role,
+          if (mode != null && mode.isNotEmpty) 'mode': mode,
         },
       );
 
